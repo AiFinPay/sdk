@@ -51,8 +51,8 @@ step 5, only with a persistent, funded wallet, and never above the ceiling.
    receipt summary. Later requests reuse the batch.
 
 Polygon and Base are served on v1.4 today; `settlement_routes` lists them
-first, with `live: true`. Its `legacy_v13` section describes the older
-splitter v1.3 routes, which `payable_fetch` does not use.
+first, with `live: true`. Splitter v1.2 and v1.3 are deprecated and not
+recommended for use, so `settlement_routes` no longer lists v1.3 routes.
 
 ## Optional payment overrides
 
@@ -327,8 +327,8 @@ state file in chat. Unconfirmed payments consume the budget conservatively.
 | `agent_quota`            | Read the agent's quota.                                  |
 | `agent_passport_resolve` | Resolve the global Agent Passport identity.              |
 | `payment_setup_status`   | Setup checklist, owner's dashboard Controls, `next_step`. |
-| `settlement_routes`      | Splitter v1.4 routes (live now) first, then legacy v1.3. |
-| `settlement_invoice`     | Prepare a non-signing settlement invoice.                |
+| `settlement_routes`      | Splitter v1.4 routes (live now).                         |
+| `settlement_invoice`     | Deprecated (v1.3): prepare a non-signing settlement invoice. |
 | `agent_history`          | Read indexed settlements or retained receipt batches.    |
 | `settlement_solana`      | Build a non-signing Solana settlement invoice.           |
 | `settlement_casper`      | Build a non-signing Casper settlement invoice.           |

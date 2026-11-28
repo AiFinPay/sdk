@@ -84,8 +84,8 @@ export function settlementRoutesTool() {
   return {
     name: "settlement_routes",
     description:
-      "Where an agent can pay today. Lists the splitter v1.4 AIFP-1 routes payable_fetch uses first — one per chain the backend serves (read from the issuer's /api/health and /.well-known/x402.json, pinned against the SDK's deployment registry) with chain_id, assets, quote_endpoint and pay_endpoint — then the legacy splitter v1.3 routes from GET /v1/settlement/routes under legacy_v13. " +
-      '"live": true means payable now through payable_fetch on that chain; a v1.3 entry being disabled says nothing about v1.4. ' +
+      "Where an agent can pay today. Lists the splitter v1.4 AIFP-1 routes payable_fetch uses first — one per chain the backend serves (read from the issuer's /api/health and /.well-known/x402.json, pinned against the SDK's deployment registry) with chain_id, assets, quote_endpoint and pay_endpoint. " +
+      '"live": true means payable now through payable_fetch on that chain. Splitter v1.2 and v1.3 are deprecated, not recommended for use, and not listed. ' +
       "AIFP-1 is merchant monetisation: the protocol fee is included in the quoted price and each quote shows the exact split, creator 0%. AIFP-2/x402 is 100% provider / 0% AiFinPay / 0% creator.",
     inputSchema: {
       type: "object",
@@ -187,21 +187,11 @@ export async function runSettlementRoutes(ctx: ToolContext, args: Record<string,
           .sort(
             (a, b) => Number(b.live) - Number(a.live) || Number(a.chain !== "polygon") - Number(b.chain !== "polygon")
           );
-  let legacy: unknown;
-  try {
-    legacy = await api(ctx, `/v1/settlement/routes${route ? `?route_class=${encodeURIComponent(route)}` : ""}`);
-  } catch (e) {
-    legacy = { error: `Settlement route lookup failed: ${(e as Error).message}` };
-  }
   return result({
     v14: {
-      note: "Splitter v1.4 AIFP-1 routes: what payable_fetch pays with (402 → /v1/quote → signed transaction → /v1/pay → receipt). live:true is payable now on that chain; the owner selects it with AIFINPAY_PAY_CHAIN (polygon by default).",
+      note: "Splitter v1.4 AIFP-1 routes: what payable_fetch pays with (402 → /v1/quote → signed transaction → /v1/pay → receipt). live:true is payable now on that chain; the owner selects it with AIFINPAY_PAY_CHAIN (polygon by default). Splitter v1.2 and v1.3 are deprecated and not recommended for use.",
       served_from: served.sources,
       routes: v14,
-    },
-    legacy_v13: {
-      note: "Splitter v1.3 routes from GET /v1/settlement/routes. Not used by payable_fetch; a disabled v1.3 route does not mean the chain cannot be paid on v1.4.",
-      ...(legacy && typeof legacy === "object" ? (legacy as Record<string, unknown>) : { body: legacy }),
     },
   });
 }
@@ -210,7 +200,8 @@ export function settlementInvoiceTool() {
   return {
     name: "settlement_invoice",
     description:
-      "Build and validate a NON-SIGNING v1.3 settlement invoice for EVM chains. This tool never moves funds. " +
+      "DEPRECATED — not recommended for use: splitter v1.3 is superseded by v1.4 on every served network; pay with payable_fetch instead. " +
+      "Builds and validates a NON-SIGNING v1.3 settlement invoice for EVM chains. This tool never moves funds. " +
       "Use the published @aifinpay/agent v2 settlement executor to verify bytecode/profile and sign it.",
     inputSchema: {
       type: "object",

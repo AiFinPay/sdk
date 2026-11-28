@@ -1,4 +1,9 @@
-# B2BSplitter v1.2 — Legacy Deployments
+# B2BSplitter v1.2 — Legacy Deployments (deprecated)
+
+> **Deprecated — not recommended for use.** Splitter v1.2 is superseded by
+> **v1.4** on every served network. Do not build new integrations against it;
+> use the v1.4 records in this package (`@aifinpay/deployments`). These records
+> are kept for history and migration audits only.
 
 ## Interface and migration
 

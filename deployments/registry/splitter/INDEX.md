@@ -5,12 +5,16 @@ inputs to verification, not evidence of current runtime or backend availability.
 
 ## Registry lookup
 
+EVM splitter **v1.4** is the current version on every served network. v1.1,
+v1.2 and v1.3 are **deprecated and not recommended for use**; their records
+remain for history and migration audits only.
+
 | Registry | Machine-readable records | Guide |
 |----------|--------------------------|-------|
-| EVM v1.1 | [deployments.json](evm/v1.1/deployments.json) | [Legacy interface](evm/v1.1/README.md) |
-| EVM v1.2 | [deployments.json](evm/v1.2/deployments.json) | [Replay guard](evm/v1.2/README.md) |
-| EVM v1.3 | [deployments.json](evm/v1.3/deployments.json) | [Protocol routes](evm/v1.3/README.md) |
-| EVM v1.4 | [deployments.json](evm/v1.4/deployments.json) | [Contract suite](evm/v1.4/README.md) |
+| EVM v1.1 — **deprecated, not recommended** | [deployments.json](evm/v1.1/deployments.json) | [Legacy interface](evm/v1.1/README.md) |
+| EVM v1.2 — **deprecated, not recommended** | [deployments.json](evm/v1.2/deployments.json) | [Replay guard](evm/v1.2/README.md) |
+| EVM v1.3 — **deprecated, not recommended** | [deployments.json](evm/v1.3/deployments.json) | [Protocol routes](evm/v1.3/README.md) |
+| EVM v1.4 — **current** | [deployments.json](evm/v1.4/deployments.json) | [Contract suite](evm/v1.4/README.md) |
 | Solana | [deployments.json](solana/deployments.json) | [Program and IDL](solana/README.md) |
 | Casper | [deployments.json](casper/deployments.json) | [Contract schema](casper/README.md) |
 | Aptos | [deployments.json](aptos/deployments.json) · [multisig-deployments.json](aptos/multisig-deployments.json) | [Payment and multisig snapshots](aptos/README.md) |

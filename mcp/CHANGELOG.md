@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — splitter v1.2 and v1.3 deprecated
+
+- `settlement_routes` no longer queries `GET /v1/settlement/routes` and no
+  longer returns the `legacy_v13` section. Splitter v1.2 and v1.3 are
+  deprecated and not recommended for use; every served network settles on
+  v1.4 (source of truth: `@aifinpay/deployments`). The result is `{ v14 }`
+  only. Clients that read `legacy_v13` must stop doing so.
+- `settlement_invoice` (v1.3) is marked deprecated in its description; it
+  still works and still never moves funds.
+
 ## 2.20.1 — never sends the SDK's paid-call report; analytics 0.2.1
 
 - Every agent this server and `init` build passes `telemetry: false`, so

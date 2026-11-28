@@ -532,7 +532,7 @@ settlement profile and must not reduce the provider amount.
 > checks them against the live v1.4 profile, and the agent pays exactly that
 > gross. A new live merchant is registered on v1.4 unless it asks
 > for something else. Merchants registered before `settlement_version` existed
-> still read as the legacy v1.2 splitter, whose split is immutable in that
+> still read as the legacy v1.2 splitter (deprecated, not recommended), whose split is immutable in that
 > contract and whose quotes the backend grosses up so the merchant is made
 > whole. The MCP `payable_fetch`, Node `fetchPaid`,
 > Python `fetch_paid`) refuse v1.2 quotes, so such a merchant needs to move to

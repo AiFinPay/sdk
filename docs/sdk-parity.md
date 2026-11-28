@@ -31,7 +31,7 @@ The table cells use three markers:
   - the legacy `Agent` HTTP client.
 - **Node only:**
   - standard x402 (EIP-3009) payments;
-  - the v1.3 settlement client;
+  - the v1.3 settlement client (deprecated, not recommended);
   - Agent Passport;
   - the deployment resolvers;
   - a durable concurrent spend ledger;

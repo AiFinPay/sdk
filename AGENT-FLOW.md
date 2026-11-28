@@ -19,7 +19,7 @@ and npm `@aifinpay/skill` provide instructions, not an executor.
   when selected with `v14.chain: "base"`, in the native asset or a pinned
   stablecoin. Before signing it checks the pinned deployment, runtime, signer,
   profile, token and RPC chain; native payments need a fresh independent
-  `nativeUsdPrice`. The legacy Polygon v1.3 route still needs an independently
+  `nativeUsdPrice`. The legacy Polygon v1.3 route is deprecated and not recommended for use; it still needs an independently
   trusted deployment pin. See [node/PAYMENT_RECEIPTS.md](node/PAYMENT_RECEIPTS.md)
   for the journal and recovery.
 - **Python** `AiFinPayAgent.fetch_paid` covers the same v1.4 Polygon and

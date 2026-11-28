@@ -19,21 +19,11 @@ function ctx(overrides?: { fetchImpl?: typeof fetch; baseUrl?: string }): ToolCo
 }
 
 /**
- * The backend as the 2026-10-19 agent test saw it: GET /v1/settlement/routes
- * describes only splitter v1.3 and every one of its routes is disabled, while
- * the issuer's health and x402 documents name the chains served on v1.4.
+ * The issuer's health and x402 documents name the chains served on v1.4.
+ * Splitter v1.3 is deprecated: settlement_routes must not query it.
  */
 function backend(served: string[] = ["polygon-mainnet", "base-mainnet"]) {
   const calls: string[] = [];
-  const legacyRoutes = ["polygon", "base", "arbitrum", "optimism"].flatMap((chain) =>
-    ["AIFP-1", "AIFP-2"].map((route_class) => ({
-      route_class,
-      chain,
-      splitter_version: "1.3",
-      live: false,
-      reason: "settlement is not enabled",
-    }))
-  );
   const fetchImpl = (async (url: any, init?: any) => {
     const target = String(url);
     calls.push(target);
@@ -43,10 +33,6 @@ function backend(served: string[] = ["polygon-mainnet", "base-mainnet"]) {
         protocol: "AIFP-1",
         networks: Object.fromEntries(served.map((c) => [c, { live: true }])),
       });
-    if (target.includes("/v1/settlement/routes")) {
-      const wanted = new URL(target).searchParams.get("route_class");
-      return Response.json({ routes: legacyRoutes.filter((r) => !wanted || r.route_class === wanted) });
-    }
     throw new Error(`unexpected request ${target} ${init?.method ?? "GET"}`);
   }) as typeof fetch;
   return { fetchImpl, calls };
@@ -54,13 +40,13 @@ function backend(served: string[] = ["polygon-mainnet", "base-mainnet"]) {
 const parse = (result: { content: Array<{ text: string }> }) => JSON.parse(result.content[0].text);
 
 describe("settlement_routes", () => {
-  it("shows Polygon and Base v1.4 live first, even when every v1.3 route is disabled", async () => {
+  it("shows Polygon and Base v1.4 live first and lists no deprecated v1.3 routes", async () => {
     const b = backend();
     const result = await runSettlementRoutes(ctx({ fetchImpl: b.fetchImpl }), {});
     expect(result.isError).toBeFalsy();
-    const text = result.content[0].text;
-    expect(text.indexOf('"v14"')).toBeLessThan(text.indexOf('"legacy_v13"'));
-    const { v14, legacy_v13 } = parse(result);
+    const body = parse(result);
+    expect(Object.keys(body)).toEqual(["v14"]);
+    const { v14 } = body;
     expect(v14.routes[0]).toMatchObject({
       route_class: "AIFP-1",
       chain: "polygon",
@@ -89,15 +75,7 @@ describe("settlement_routes", () => {
       "https://aifinpay.io/api/health: read",
       "https://aifinpay.io/.well-known/x402.json: read",
     ]);
-    // The legacy answer is passed through unchanged, under its own name.
-    expect(legacy_v13.routes).toHaveLength(8);
-    expect(legacy_v13.routes.every((r: any) => r.live === false)).toBe(true);
-    expect(legacy_v13.note).toContain("v1.3");
-    expect(b.calls).toEqual([
-      "https://aifinpay.io/api/health",
-      "https://aifinpay.io/.well-known/x402.json",
-      "https://aifinpay.io/v1/settlement/routes",
-    ]);
+    expect(b.calls).toEqual(["https://aifinpay.io/api/health", "https://aifinpay.io/.well-known/x402.json"]);
   });
 
   it("marks a chain not live when the issuer's documents list other chains but not it", async () => {
@@ -107,24 +85,20 @@ describe("settlement_routes", () => {
     expect(v14.routes.find((r: any) => r.chain === "polygon")).toMatchObject({ live: false, served_by_backend: false });
   });
 
-  it("reports unreadable discovery as unknown rather than disabled, and a failed legacy lookup inline", async () => {
+  it("reports unreadable discovery as unknown rather than disabled", async () => {
     const fetchImpl = (async () => new Response("down", { status: 503 })) as typeof fetch;
     const result = await runSettlementRoutes(ctx({ fetchImpl }), {});
     expect(result.isError).toBeFalsy();
-    const { v14, legacy_v13 } = parse(result);
+    const { v14 } = parse(result);
     expect(v14.routes[0]).toMatchObject({ chain: "polygon", served_by_backend: "unknown", live: true });
     expect(v14.served_from[0]).toContain("HTTP 503");
-    expect(legacy_v13.error).toContain("Settlement route lookup failed");
   });
 
-  it("filters the legacy query and leaves v1.4 empty for AIFP-2", async () => {
+  it("leaves v1.4 empty for AIFP-2 and does not query deprecated v1.3 routes", async () => {
     const b = backend();
-    const { v14, legacy_v13 } = parse(
-      await runSettlementRoutes(ctx({ fetchImpl: b.fetchImpl }), { route_class: "AIFP-2" })
-    );
-    expect(b.calls.at(-1)).toContain("route_class=AIFP-2");
+    const { v14 } = parse(await runSettlementRoutes(ctx({ fetchImpl: b.fetchImpl }), { route_class: "AIFP-2" }));
     expect(v14.routes).toEqual([]);
-    expect(legacy_v13.routes.every((r: any) => r.route_class === "AIFP-2")).toBe(true);
+    expect(b.calls.some((c) => c.includes("/v1/settlement/routes"))).toBe(false);
   });
 
   it("uses the configured base for discovery and the API origin for quote/pay", async () => {

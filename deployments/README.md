@@ -80,8 +80,8 @@ registry/
 ├── splitter/                  # versioned registry with governance metadata
 │   ├── evm/
 │   │   ├── v1.4/deployments.json  # EVM v1.4 full contract suite
-│   │   ├── v1.3/deployments.json  # EVM v1.3 route table
-│   │   ├── v1.2/deployments.json  # EVM v1.2 legacy
+│   │   ├── v1.3/deployments.json  # EVM v1.3 route table (deprecated)
+│   │   ├── v1.2/deployments.json  # EVM v1.2 legacy (deprecated)
 │   │   └── v1.1/deployments.json  # EVM v1.1 legacy
 │   ├── solana/deployments.json # Solana v1.4 program deployments
 │   ├── casper/deployments.json # Casper deployments

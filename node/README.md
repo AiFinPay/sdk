@@ -156,7 +156,9 @@ Non-custodial payment client for autonomous AI agents on
 the quote. A protocol fee is included in the quoted price; each quote and the
 on-chain transaction show the exact split between the merchant and the
 protocol, and creator/referral receives 0%. AIFP-2/x402 currently charges 0% at the protocol layer. Legacy
-`/api/b2b` split-invoice methods are retired. The v1.3 executor checks the
+`/api/b2b` split-invoice methods are retired. Splitter v1.2 and v1.3 are
+deprecated and not recommended for use; new integrations use v1.4 via
+`fetchPaid`. The deprecated v1.3 executor checks the
 independently supplied deployment/runtime pin, chain, fee profile, merchant
 target and asset. A matching runtime value alone is not production approval;
 use the installed registry, capability APIs, executor tests and CI as evidence,

@@ -537,8 +537,8 @@ registry/
 ├── splitter/
 │   ├── evm/
 │   │   ├── v1.4/deployments.json  # Latest EVM
-│   │   ├── v1.3/deployments.json  # Historical
-│   │   ├── v1.2/deployments.json  # Historical
+│   │   ├── v1.3/deployments.json  # Historical (deprecated)
+│   │   ├── v1.2/deployments.json  # Historical (deprecated)
 │   │   └── v1.1/deployments.json  # Historical
 │   ├── solana/
 │   │   └── deployments.json       # Solana v1.4

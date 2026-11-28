@@ -11,7 +11,9 @@ revenue-share bookkeeping, no contracts to sign, no custodial arrangement.
 > **Status — read first.** This guide describes the reference **bridge**
 > examples in [`examples/`](./examples) (`exa-x402-bridge` and its
 > siblings). They settle on Polygon through the **legacy v1.2
-> `B2BSplitter`**, whose split is fixed in that contract.
+> `B2BSplitter`**, whose split is fixed in that contract. That contract is
+> deprecated and not recommended for use: every served network, Polygon mainnet included, now settles on
+> splitter **v1.4**, and `@aifinpay/deployments` is the source of truth for it.
 > Current AIFP-1 economics are gross-inclusive and settle on v1.4: a protocol
 > fee is included in the quoted price, and each quote and the on-chain
 > transaction show the exact split. To monetize your own site or API
