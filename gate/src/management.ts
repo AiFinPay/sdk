@@ -151,6 +151,7 @@ export class AifpMerchant {
       onExisting?: "replace" | "skip";
     } = {}
   ): Promise<AifpResource[]> {
+    await this.assertSelfHostedMetering();
     const onExisting = opts.onExisting ?? "replace";
     const existing =
       onExisting === "skip" ? new Map((await this.listResources()).map((r) => [r.route_pattern, r])) : null;
@@ -188,6 +189,19 @@ export class AifpMerchant {
 
   async merchant(): Promise<MerchantPublicView> {
     return this.request<MerchantPublicView>("GET", "");
+  }
+
+  /** Verify setup without changing an existing merchant's spending authority. */
+  async assertSelfHostedMetering(): Promise<MerchantPublicView> {
+    const merchant = await this.merchant();
+    if (merchant?.merchant_id !== this.merchantId || merchant.metering_authority !== "self_hosted") {
+      throw new AifpValidationError(
+        "Self-hosted gate setup requires metering_authority=self_hosted on this merchant. " +
+          "Do not switch an existing merchant automatically or ask its agents to pay again; " +
+          "reconcile outstanding entitlements with the merchant operator first."
+      );
+    }
+    return merchant;
   }
 
   async updateMerchant(patch: { name?: string; pay_to?: Record<string, string> }): Promise<MerchantPublicView> {

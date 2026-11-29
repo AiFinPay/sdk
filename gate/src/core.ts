@@ -702,6 +702,25 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
         `receipt type "${payload.typ_aifp}" is not spendable — this endpoint needs a quota receipt`
       );
     }
+    if (payload.metering_version === 3) {
+      if (payload.metering_authority !== "self_hosted") {
+        return forbid(resource, weight, "v3 quota receipt requires self_hosted metering authority");
+      }
+      // A process-local meter gives every worker a fresh copy of the budget.
+      // These capabilities are necessary, not proof that history survived a
+      // restore or eviction. Operators must reconcile any lost quota state.
+      if (store.durable !== true || store.sharedAcrossProcesses !== true) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { "Cache-Control": NO_STORE, "Retry-After": "30" },
+          body: {
+            error: "AIFP-503-METER",
+            detail: "v3 self-hosted receipts require one shared durable quota store; no units were spent",
+          },
+        };
+      }
+    }
     // Belt and braces for the same class: any future token that reaches here
     // without the meter's key must be refused rather than metered at
     // `used:undefined`. The meter has exactly one id and this is it.

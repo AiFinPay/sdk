@@ -189,12 +189,12 @@ crawler served free is silent and permanent.
 
 Who reads for free is one of three modes:
 
-| Mode               | `shouldCharge`    | Who pays                                                                                     |
-| ------------------ | ----------------- | -------------------------------------------------------------------------------------------- |
-| **AI agents only** | `knownAiAgent`    | Clients that say they are AI agents pay. Everyone else reads.                                |
-| **Strict**         | `unprovenPays(…)` | Only readers who passed a silent check and verified search engines read. Everyone else pays. |
-| **AiFinPay decides** | `hostedDetect(…)` | AiFinPay's detection service decides per request; on failure `knownAiAgent` decides.     |
-| **Everyone pays**  | omitted           | Every request without a receipt pays. For APIs, catalogs and data feeds.                     |
+| Mode                 | `shouldCharge`    | Who pays                                                                                     |
+| -------------------- | ----------------- | -------------------------------------------------------------------------------------------- |
+| **AI agents only**   | `knownAiAgent`    | Clients that say they are AI agents pay. Everyone else reads.                                |
+| **Strict**           | `unprovenPays(…)` | Only readers who passed a silent check and verified search engines read. Everyone else pays. |
+| **AiFinPay decides** | `hostedDetect(…)` | AiFinPay's detection service decides per request; on failure `knownAiAgent` decides.         |
+| **Everyone pays**    | omitted           | Every request without a receipt pays. For APIs, catalogs and data feeds.                     |
 
 `knownAiAgent` charges whoever names itself an agent. `unprovenPays` charges
 whoever has not proven it may read free: a reader with a signed cookie, or a
@@ -332,8 +332,31 @@ in your site and it guarantees zero revenue. Monetising AI traffic means
 
 Your routes live in code and change in pull requests. Their prices should too.
 
+For a **new self-hosted merchant**, include `metering_authority: "self_hosted"`
+in the `POST /v1/merchants` registration request. Keep the returned management
+credentials private. For an existing merchant, reconcile outstanding paid
+entitlements before any operator-approved authority change; this SDK never
+switches an existing merchant automatically.
+
+`ensureResources` first reads the merchant record and refuses
+setup if its authority is central, missing or unrecognized. You can run the same
+read-only check explicitly with `await merchant.assertSelfHostedMetering()`.
+A setup refusal must not be worked around by asking the agent to pay again.
+
+Authority-bound v3 quota receipts require a store with both `durable: true` and
+`sharedAcrossProcesses: true`. A process-local `MemoryStore` is refused for
+these receipts, even with `onStoreError: "open"`. Every worker and endpoint
+covered by one receipt must share the same authoritative store and namespace.
+These flags are necessary capabilities, not proof of retained history: avoid
+quota-key eviction and freeze/reconcile after a data-loss or restore event.
+Legacy receipt support is for coordinated migration and lacks this safeguard.
+
 ```js
-import { AifpMerchant, ResourceRegistry, aifpGate } from "@aifinpay/gate";
+import { AifpMerchant, ResourceRegistry, aifpGate, redisStore } from "@aifinpay/gate";
+import Redis from "ioredis"; // install your chosen Redis client separately
+
+if (!process.env.REDIS_URL) throw new Error("Set the merchant quota Redis URL");
+const redis = new Redis(process.env.REDIS_URL);
 
 // reads AIFP_MERCHANT_ID and AIFP_MERCHANT_SECRET from the environment
 const merchant = new AifpMerchant();
@@ -348,7 +371,7 @@ await merchant.ensureResources([
 const registry = new ResourceRegistry({ merchant });
 registry.start(); // refreshes every 60s
 
-app.use(aifpGate({ merchantId: merchant.merchantId, registry }));
+app.use(aifpGate({ merchantId: merchant.merchantId, registry, store: redisStore(redis) }));
 ```
 
 `ensureResources` is idempotent by `route_pattern`, so this belongs in your boot
@@ -805,12 +828,12 @@ poll made before any gate is built carries only the User-Agent.
 
 What each request contains:
 
-| Request | Contains |
-|---|---|
-| Identity | Package, version, platform, mode and charge rule. |
-| Events | Challenges and admissions on registered patterns, with the operator and class. Never a reader's page view. |
-| Receipt use | Receipt id and the units left. |
-| Traffic | Counts per five minutes, described below. |
+| Request     | Contains                                                                                                   |
+| ----------- | ---------------------------------------------------------------------------------------------------------- |
+| Identity    | Package, version, platform, mode and charge rule.                                                          |
+| Events      | Challenges and admissions on registered patterns, with the operator and class. Never a reader's page view. |
+| Receipt use | Receipt id and the units left.                                                                             |
+| Traffic     | Counts per five minutes, described below.                                                                  |
 
 Traffic summaries go out whenever a reporter is wired to the gate. Every
 request the gate decides is counted once, by class (`human`, `ai_crawler`, and

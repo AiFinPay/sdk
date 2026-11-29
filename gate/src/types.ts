@@ -47,6 +47,9 @@ export interface AifpReceiptClaims {
   quota?: number;
   /** Canonical: prepaid BILLING UNITS. */
   unit_quota?: number;
+  /** Authority-bound receipts use version 3. */
+  metering_version?: number;
+  metering_authority?: "central" | "self_hosted";
   /** "rcpt_" + 16 hex — the quota counter key, and the only id the meter uses. */
   receipt_id: string;
   nonce: string;
@@ -59,10 +62,11 @@ export interface AifpReceiptClaims {
   network_mode?: string;
   /** The content licence the quote bound; read through receiptLicense(). */
   lic?: unknown;
-  /** Absent on a quota receipt. The issuer signs other token kinds with the same
+  /** Absent on legacy quota receipts; "quota" on self-hosted v3 receipts.
+   *  The issuer signs other token kinds with the same
    *  key and the same audience — `"action"` is a per-call billing receipt, proof
    *  that a call was ALREADY served and charged. The gate refuses to spend
-   *  anything that carries this claim; see the type check in core.ts. */
+   *  anything whose type is neither absent nor "quota"; see core.ts. */
   typ_aifp?: string;
 }
 
@@ -245,6 +249,8 @@ export type NetworkMode = "live" | "test";
  *  here would make a server-side addition look like a client-side break. */
 export interface MerchantPublicView {
   merchant_id: string;
+  /** Spending authority selected on the server before accepting new purchases. */
+  metering_authority?: "central" | "self_hosted";
   name?: string;
   pay_to?: Record<string, string>;
   unit_prices?: Record<string, string | number>;

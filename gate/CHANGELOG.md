@@ -1,5 +1,19 @@
 # Changelog
 
+## @aifinpay/gate 0.16.0 — explicit self-hosted metering authority
+
+- `ensureResources` verifies that the merchant record explicitly
+  selects `metering_authority=self_hosted` before changing resources. The new
+  `assertSelfHostedMetering` helper can also run as a standalone setup check.
+  Existing merchant authority is never changed automatically.
+- Authority-bound v3 quota receipts require the self-hosted authority and a
+  shared durable store. Missing capabilities fail closed even with
+  `onStoreError: "open"`. Legacy receipt handling is retained for migration;
+  it does not provide the v3 storage safeguards.
+- Operators must coordinate merchant selection, SDK upgrade and outstanding
+  entitlement reconciliation. Store flags do not prove Redis data survived
+  eviction, restore or reset.
+
 ## @aifinpay/gate 0.15.0 — AiFinPay decides who pays
 
 - New `hostedDetect({ merchantId, merchantSecret })`, a `shouldCharge` that
