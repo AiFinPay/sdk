@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.0.2 — signed payment metadata types
+
+- Add optional `payment` metadata types for verified crypto settlement, with exact base-unit amounts and Unix-second settlement timestamps. Existing receipt handling is unchanged.
+- This is an additive SDK surface; it does not activate backend issuance, change metering authority, or add bearer-token replay protection.
+
 ## 3.0.1 — the paid-call report listens to the opt-out switches
 
 - With the `telemetry` option unset, `AIFINPAY_TELEMETRY=off` (also `0`,

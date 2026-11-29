@@ -384,3 +384,19 @@ Neither a descriptor nor a successful source test activates a production
 network. Availability requires an installed registry record, runtime checks
 and backend/merchant support. Check package manifests/lockfiles, registry
 inputs, capability APIs, executor tests and CI for current evidence.
+
+## Optional signed settlement metadata
+
+`Aifp1PayResult.payment` describes the optional `aifp.crypto-payment.v1`
+object also included in the issuer's signed receipt. It identifies the rail,
+chain, payer, merchant, purchase, catalog valuation and transaction. Unknown
+verified metadata is omitted. `amounts` uses exact decimal integer strings in
+asset base units; `valuation.amount` is a separate catalog value.
+`transaction.settled_at`, when present, is Unix seconds. `fee_policy` describes
+the quoted policy; actual verified amounts appear separately when available.
+
+The TypeScript shape does not authenticate the response or verify a JWT.
+Consumers must verify the signed receipt through the applicable verifier.
+This optional field does not add proof of possession, change quota spending,
+or activate backend receipt issuance. A bearer receipt can still be presented
+by someone holding it; metadata alone does not prevent theft or replay.

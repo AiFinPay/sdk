@@ -54,11 +54,11 @@ describe("v3 offline storage boundary", () => {
     const run = await fixture(new MemoryStore());
     expect((await run()).status).toBe(503);
   });
-  it("accepts a valid self-hosted receipt with shared durable storage capability", async () => {
+  it("refuses capability flags without an authoritative journal", async () => {
     const incrBy = vi.fn(async () => 1);
     const run = await fixture({ durable: true, sharedAcrossProcesses: true, incrBy });
-    expect((await run()).ok).toBe(true);
-    expect(incrBy).toHaveBeenCalledTimes(1);
+    expect((await run()).status).toBe(503);
+    expect(incrBy).not.toHaveBeenCalled();
   });
   it("refuses an inconsistent v3 authority before touching even a shared store", async () => {
     const incrBy = vi.fn(async () => 1);

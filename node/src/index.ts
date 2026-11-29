@@ -209,6 +209,7 @@ export type {
   Aifp1Challenge,
   Aifp1Quote,
   Aifp1PayResult,
+  CryptoPaymentMetadata,
   Aifp1CachedReceipt,
   Aifp1MerchantPinStore,
   Aifp1FetchOptions,

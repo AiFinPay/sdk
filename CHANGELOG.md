@@ -6,6 +6,17 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
+
+- Breaking security change: v3 self-hosted quota receipts require `receiptJournal`; durable/shared counter flags alone now return 503. Legacy counter behavior is retained for migration only.
+- Add the optional PostgreSQL journal adapter and explicitly applied migration. Atomic immutable grants, per-request usage IDs and nonce admission survive cache resets; ambiguous acknowledgements fail closed without compensating uncertain debits.
+- Journal refunds bind to a granted context and usage and apply at most once. Single-use nonces remain burned. Existing entitlements require reconciliation before adopting an empty journal; database history loss and token reissue need explicit recovery.
+
+## Agent 3.0.2 and gate 0.16.1 — signed payment metadata types
+
+- Mirror optional `aifp.crypto-payment.v1` settlement metadata in payment responses and receipt claims. Unknown evidence stays optional; chain amounts remain exact strings.
+- No runtime authorization, metering default or payment execution changes.
+
 ## @aifinpay/gate 0.16.0 — explicit self-hosted metering authority
 
 - `ensureResources` verifies that the merchant record explicitly

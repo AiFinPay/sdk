@@ -1,7 +1,7 @@
 # @aifinpay/gate
 
 Put your own API behind AIFP-1, in your own process. No proxy, no traffic
-through us, no round-trip per request.
+through us. Receipt signatures verify locally; v3 admission uses your shared durable database.
 
 An AI agent calls your endpoint. It has no account with you and no API key. It
 gets a `402` that tells it exactly what the call costs and how to buy a batch,
@@ -21,7 +21,9 @@ framework dependency at all.
 
 ```js
 import express from "express";
-import { aifpGate } from "@aifinpay/gate";
+import { aifpGate, postgresReceiptJournal } from "@aifinpay/gate";
+import { Pool } from "pg"; // install separately; migration must already be applied
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 const app = express();
 
@@ -31,6 +33,7 @@ app.get(
     merchantId: process.env.AIFP_MERCHANT_ID, // "mrch_…"
     resource: "/api/search",
     tier: "complex", // standard | complex | premium
+    receiptJournal: postgresReceiptJournal(pool),
   }),
   (req, res) => {
     res.json({ results: [], billed_units: req.aifp.weight });
@@ -40,9 +43,9 @@ app.get(
 app.listen(3000);
 ```
 
-That is a working paywall. Before you ship it, read §3 — the default quota
-store is per-process, and that is the one thing in this package that quietly
-costs money if you get it wrong.
+Before serving v3 receipts, apply the explicit journal migration and configure
+the runtime database permissions in §3. Every replica must share that journal.
+The default memory counter supports only legacy migration traffic.
 
 ---
 
@@ -126,7 +129,7 @@ import { createGate, knownAiAgent } from "@aifinpay/gate";
 const gate = createGate({
   merchantId: process.env.AIFP_MERCHANT_ID!,
   registry,
-  store, // shared, e.g. redisStore(redis) — see §3
+  receiptJournal, // shared authoritative journal — see §3
   shouldCharge: knownAiAgent, // ← see below
 });
 
@@ -343,20 +346,16 @@ setup if its authority is central, missing or unrecognized. You can run the same
 read-only check explicitly with `await merchant.assertSelfHostedMetering()`.
 A setup refusal must not be worked around by asking the agent to pay again.
 
-Authority-bound v3 quota receipts require a store with both `durable: true` and
-`sharedAcrossProcesses: true`. A process-local `MemoryStore` is refused for
-these receipts, even with `onStoreError: "open"`. Every worker and endpoint
-covered by one receipt must share the same authoritative store and namespace.
-These flags are necessary capabilities, not proof of retained history: avoid
-quota-key eviction and freeze/reconcile after a data-loss or restore event.
-Legacy receipt support is for coordinated migration and lacks this safeguard.
+Authority-bound v3 self-hosted receipts require `receiptJournal`. A store's
+`durable` / `sharedAcrossProcesses` flags do not satisfy this requirement.
+Missing or unavailable journals return 503 even with `onStoreError: "open"`.
+Every replica and endpoint covered by a receipt must use the same journal.
+Legacy counter support remains limited to coordinated migration.
 
 ```js
-import { AifpMerchant, ResourceRegistry, aifpGate, redisStore } from "@aifinpay/gate";
-import Redis from "ioredis"; // install your chosen Redis client separately
-
-if (!process.env.REDIS_URL) throw new Error("Set the merchant quota Redis URL");
-const redis = new Redis(process.env.REDIS_URL);
+import { AifpMerchant, ResourceRegistry, aifpGate, postgresReceiptJournal } from "@aifinpay/gate";
+import { Pool } from "pg"; // separately installed; apply migration before boot
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 
 // reads AIFP_MERCHANT_ID and AIFP_MERCHANT_SECRET from the environment
 const merchant = new AifpMerchant();
@@ -371,7 +370,7 @@ await merchant.ensureResources([
 const registry = new ResourceRegistry({ merchant });
 registry.start(); // refreshes every 60s
 
-app.use(aifpGate({ merchantId: merchant.merchantId, registry, store: redisStore(redis) }));
+app.use(aifpGate({ merchantId: merchant.merchantId, registry, receiptJournal: postgresReceiptJournal(pool) }));
 ```
 
 `ensureResources` is idempotent by `route_pattern`, so this belongs in your boot
@@ -427,7 +426,61 @@ The store is where that count lives, and it has exactly two rules:
    the receipt. A counter that outlives its receipt refuses paid calls; one that
    expires early makes the whole batch spendable a second time.
 
-**Default — `MemoryStore`.** Correct on one process, and only on one process.
+**V3 authoritative admission — `postgresReceiptJournal`.** The adapter takes an
+application-owned PostgreSQL Pool (or equivalent `query` interface), with no
+required `pg` dependency. It performs one atomic SQL function call for quota,
+usage identity and single-use nonce admission. Redis flushes and process
+restarts do not reset this SQL history. No memory/Redis fallback is permitted.
+
+Apply `POSTGRES_RECEIPT_JOURNAL_MIGRATION` once through your reviewed database
+migration pipeline, using the owner role. The adapter never creates tables or
+functions at runtime. The SQL creates fixed, schema-qualified `public.aifp_receipt_*_v1`
+objects; choose a dedicated database/schema security policy before applying it.
+It uses invoker security with a pinned search path. Revoke public function execution,
+and grant only the dedicated runtime role access. For example, replace
+`aifp_gate_runtime` with your separately provisioned role:
+
+```sql
+REVOKE EXECUTE ON FUNCTION public.aifp_receipt_admit_v1(text,text,text,bigint,bigint,text,text,bigint,text,integer) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.aifp_receipt_refund_v1(text,text,text,text,text) FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO aifp_gate_runtime;
+GRANT SELECT, INSERT ON public.aifp_receipt_grants_v1, public.aifp_receipt_usages_v1, public.aifp_receipt_nonces_v1 TO aifp_gate_runtime;
+GRANT UPDATE (used) ON public.aifp_receipt_grants_v1 TO aifp_gate_runtime;
+GRANT UPDATE (refunded) ON public.aifp_receipt_usages_v1 TO aifp_gate_runtime;
+GRANT EXECUTE ON FUNCTION public.aifp_receipt_admit_v1(text,text,text,bigint,bigint,text,text,bigint,text,integer) TO aifp_gate_runtime;
+GRANT EXECUTE ON FUNCTION public.aifp_receipt_refund_v1(text,text,text,text,text) TO aifp_gate_runtime;
+```
+
+Do not grant runtime DELETE, TRUNCATE, DDL, owner privileges or membership in an
+owner role. Admission assumes PostgreSQL autocommit, durable acknowledgements
+(`synchronous_commit=on`), and replication/failover that retains acknowledged
+writes. Do not inject a client already inside an application transaction.
+Database clock checks expiry, including a second check after waiting for a lock.
+Quota, usage, and nonce changes commit together.
+
+The immutable grant binds receipt ID, merchant, network, quota, signed expiry,
+and SHA-256 of the exact verified JWT. An issuer must retain and return that
+original JWT on recovery. Re-signing the same ID produces a conflict, including
+a key-rotation reissue. Reconcile such entitlements explicitly; never delete the
+grant to make a replacement pass. Existing spent receipts need a reconciled
+initial journal history before migration: an empty journal cannot infer their
+previous Redis consumption. Pause v3 admission during that migration.
+
+An uncertain database acknowledgement returns 503 and does not refund a possibly
+committed usage. Each granted request receives a server-generated `usage_id`.
+`refundUnits` accepts the exact context object returned by the gate, binds the
+refund to that usage, and refunds it at most once in SQL. A refund never releases
+a single-use nonce; reconstructed/serialized contexts cannot mint refunds.
+A failed/uncertain refund does not fall back to a legacy counter.
+
+There is no automatic deletion/TTL on journal history. Retain it through every
+receipt's acceptance window, including clock tolerance, and retain enough audit
+history to reconcile refunds and recovery. Database loss, rollback restore or
+unsafe failover requires stopping admission and reconciliation before resuming;
+this adapter cannot prove history survived a database disaster. JWTs remain
+bearer credentials; durable quota does not bind possession to the payer's key.
+
+**Legacy only — `MemoryStore`.** Correct on one process, and only on one process.
 It is genuinely atomic there (the read-add-write runs with no `await` in the
 middle, so the event loop serializes it), it is capped so a flood of receipt ids
 cannot exhaust memory, and it needs no infrastructure.
@@ -438,7 +491,7 @@ cannot exhaust memory, and it needs no infrastructure.
 > request path can detect it. If you run more than one process, use a shared
 > store.
 
-**Shared — `redisStore`.** Pass your own client; this package declares no redis
+**Legacy shared counter — `redisStore`.** Pass your own client; this package declares no redis
 dependency and will not touch your connection policy.
 
 ```js
@@ -584,6 +637,7 @@ genuinely more expensive than its tier.
 | `requireAgentMatch` | `true`        | Refuses a caller whose `AIFP-Agent-Id` names someone other than the receipt's payer. A caller naming nobody is served. `false` switches it off. Anti-accident, not anti-theft — the header is not authenticated. |
 | `caseSensitive`     | `false`       | Paths and patterns are compared in lower case, as most origins serve them. `true` for an origin where `/A` and `/a` are two pages.                                                                               |
 | `networkMode`       | from registry | `"live"` or `"test"`, or a function returning it, for a gate without a registry: a testnet receipt does not open a live site or the reverse. Unknown refuses a testnet receipt.                                  |
+| `receiptJournal`    | —             | Required authoritative admission journal for v3 self-hosted receipts.                                                                                                                                            |
 | `refundOnError`     | `false`       | Give the call's units back on a 5xx (Express adapter). Read the warning below first.                                                                                                                             |
 | `minBatchUnits`     | `20000`       | Minimum batch the 402 advertises, in 6-dp stable minor units ($0.02). Match the server's minimum; never go below it.                                                                                             |
 | `about`             | —             | `(req) => ({ title, description })` for the 402: what the page is, as plain text. See "Tell agents what a page is".                                                                                              |
@@ -735,7 +789,7 @@ reporter falls back to the four-field shape (and stops sending exempt serves)
 instead of stopping.
 
 ```ts
-import { createGateReporter, aifpGate, redisStore } from "@aifinpay/gate";
+import { createGateReporter, aifpGate } from "@aifinpay/gate";
 
 const merchantId = process.env.AIFP_MERCHANT_ID!;
 // Keep the existing server-side merchant secret in the environment.
@@ -749,7 +803,7 @@ app.use(
   aifpGate({
     merchantId,
     resource: "/api/agent/genres/list",
-    store: redisStore(redis),
+    receiptJournal, // existing shared authoritative journal
     onEvent: reporter.onEvent,
   })
 );
@@ -757,7 +811,7 @@ app.use(
 await reporter.close();
 ```
 
-Use your existing gate and shared quota store; adding `onEvent` is sufficient.
+Use your existing gate and authoritative journal; adding `onEvent` is sufficient.
 Register the same static or prefix pattern in the merchant dashboard first.
 Registry mode already emits its matched `route_pattern`; for a static mount,
 set `resource` explicitly. The reporter rejects full URLs, query strings,

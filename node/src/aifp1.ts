@@ -773,8 +773,65 @@ function formatUnits(raw: string, decimals: number): string {
   return frac ? `${whole}.${frac}` : `${whole}`;
 }
 
+/** Optional signed settlement presentation; absent on older receipts.
+ * Unknown chain evidence is omitted. These types do not verify a JWT or
+ * make a bearer receipt non-transferable. */
+export interface CryptoPaymentMetadata {
+  schema: "aifp.crypto-payment.v1";
+  method: {
+    rail: "onchain";
+    family: "evm" | "solana" | "aptos" | "near";
+    chain: string;
+    network_mode: "test" | "live";
+    asset?: string;
+    network?: string;
+    chain_id?: number | string;
+    token_address?: string;
+    decimals?: number;
+    native?: boolean;
+  };
+  parties: {
+    payer: string;
+    merchant_id: string;
+    merchant_address?: string;
+  };
+  purchase: {
+    resource: string;
+    scope: Aifp1Scope;
+    unit_quota: number;
+    requests?: number;
+  };
+  /** Catalog valuation, distinct from the chain amounts below. */
+  valuation: { amount: string; currency: string };
+  transaction: {
+    tx_ref: string;
+    quote_id?: string;
+    payment_id?: string;
+    route_id?: string;
+    contract?: string;
+    program?: string;
+    /** Exact unsigned integer string. */
+    block_number?: string;
+    block_hash?: string;
+    event_index?: number;
+    /** Verified settlement time in Unix seconds, when available. */
+    settled_at?: number;
+  };
+  /** Exact unsigned integer strings in the asset's smallest unit. */
+  amounts?: {
+    gross_base_units?: string;
+    merchant_base_units?: string;
+    treasury_base_units?: string;
+    creator_base_units?: string;
+  };
+  /** Quoted policy, not evidence of an actual fee split. */
+  fee_policy?: { policy_id?: string; quoted_bps?: number };
+}
+
 /** POST /v1/pay 200 body — routes/aifp.js. */
 export interface Aifp1PayResult {
+  /** Also included in the signed receipt when supplied by the issuer. */
+  payment?: CryptoPaymentMetadata;
   network?: string;
   program?: string;
   receipt_id: string;
