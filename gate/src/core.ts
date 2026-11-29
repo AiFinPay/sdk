@@ -76,8 +76,7 @@ export interface GateOptions {
    */
   mode?: GateMode;
   store?: GateStore;
-  /** Required authoritative admission journal for v3 self-hosted receipts.
-   * Redis/memory stores remain legacy counters, never a v3 fallback. */
+  /** Authoritative admission journal for v3 self-hosted receipts; without it only a shared durable store (Redis) meters them. */
   receiptJournal?: ReceiptJournal;
   issuer?: string;
   jwksUri?: string;
@@ -714,16 +713,16 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
       if (payload.metering_authority !== "self_hosted") {
         return forbid(resource, weight, "v3 quota receipt requires self_hosted metering authority");
       }
-      // Cache capabilities cannot prove admission history survived eviction.
-      // The journal is authoritative, including when onStoreError is open.
-      if (!options.receiptJournal) {
+      // Without a journal, only one shared durable store may meter v3; a process-local meter gives every worker its own budget.
+      if (!options.receiptJournal && (store.durable !== true || store.sharedAcrossProcesses !== true)) {
         return {
           ok: false,
           status: 503,
           headers: { "Cache-Control": NO_STORE, "Retry-After": "30" },
           body: {
             error: "AIFP-503-METER",
-            detail: "v3 self-hosted receipts require an authoritative durable receipt journal; no units were spent",
+            detail:
+              "v3 self-hosted receipts require a receipt journal or one shared durable quota store; no units were spent",
           },
         };
       }
@@ -839,8 +838,8 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
 
     let used: number;
     let grantedUsage: ReceiptRefund | undefined;
-    if (payload.metering_version === 3) {
-      const journal = options.receiptJournal!;
+    if (payload.metering_version === 3 && options.receiptJournal) {
+      const journal = options.receiptJournal;
       if (
         ![limit, weight, payload.exp, clockToleranceSec].every(Number.isSafeInteger) ||
         weight <= 0 ||

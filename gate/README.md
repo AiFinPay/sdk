@@ -346,11 +346,12 @@ setup if its authority is central, missing or unrecognized. You can run the same
 read-only check explicitly with `await merchant.assertSelfHostedMetering()`.
 A setup refusal must not be worked around by asking the agent to pay again.
 
-Authority-bound v3 self-hosted receipts require `receiptJournal`. A store's
-`durable` / `sharedAcrossProcesses` flags do not satisfy this requirement.
-Missing or unavailable journals return 503 even with `onStoreError: "open"`.
-Every replica and endpoint covered by a receipt must use the same journal.
-Legacy counter support remains limited to coordinated migration.
+v3 self-hosted receipts are metered by `receiptJournal` when you configure one.
+Without it they are metered by the store, but only by a store that is shared and
+durable (`RedisStore`); a process-local `MemoryStore` returns 503, since every
+worker would hold its own copy of the budget. A configured journal that is
+unavailable returns 503 even with `onStoreError: "open"`. Every replica and
+endpoint covered by a receipt must use the same journal or the same store.
 
 ```js
 import { AifpMerchant, ResourceRegistry, aifpGate, postgresReceiptJournal } from "@aifinpay/gate";
@@ -637,7 +638,7 @@ genuinely more expensive than its tier.
 | `requireAgentMatch` | `true`        | Refuses a caller whose `AIFP-Agent-Id` names someone other than the receipt's payer. A caller naming nobody is served. `false` switches it off. Anti-accident, not anti-theft — the header is not authenticated. |
 | `caseSensitive`     | `false`       | Paths and patterns are compared in lower case, as most origins serve them. `true` for an origin where `/A` and `/a` are two pages.                                                                               |
 | `networkMode`       | from registry | `"live"` or `"test"`, or a function returning it, for a gate without a registry: a testnet receipt does not open a live site or the reverse. Unknown refuses a testnet receipt.                                  |
-| `receiptJournal`    | —             | Required authoritative admission journal for v3 self-hosted receipts.                                                                                                                                            |
+| `receiptJournal`    | —             | Admission journal for v3 self-hosted receipts; without it a shared durable store meters them.                                                                                                                    |
 | `refundOnError`     | `false`       | Give the call's units back on a 5xx (Express adapter). Read the warning below first.                                                                                                                             |
 | `minBatchUnits`     | `20000`       | Minimum batch the 402 advertises, in 6-dp stable minor units ($0.02). Match the server's minimum; never go below it.                                                                                             |
 | `about`             | —             | `(req) => ({ title, description })` for the 402: what the page is, as plain text. See "Tell agents what a page is".                                                                                              |

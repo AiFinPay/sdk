@@ -2,7 +2,7 @@
 
 ## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
 
-- Breaking security change: v3 self-hosted quota receipts require `receiptJournal`; durable/shared counter flags alone now return 503. Legacy counter behavior is retained for migration only.
+- v3 self-hosted quota receipts are metered by `receiptJournal` when one is configured, otherwise by a shared durable store (`RedisStore`) as in 0.16; a process-local store still returns 503.
 - Add the optional PostgreSQL journal adapter and explicitly applied migration. Atomic immutable grants, per-request usage IDs and nonce admission survive cache resets; ambiguous acknowledgements fail closed without compensating uncertain debits.
 - Journal refunds bind to a granted context and usage and apply at most once. Single-use nonces remain burned. Existing entitlements require reconciliation before adopting an empty journal; database history loss and token reissue need explicit recovery.
 
