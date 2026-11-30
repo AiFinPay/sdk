@@ -6,6 +6,23 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## @aifinpay/gate 0.17.1 — hostedDetect sends what the service reads (unreleased)
+
+- `hostedDetect` sends `scheme` ("https" or "http") when the request knows it,
+  and the answer is cached per scheme. `GateRequest` gains the optional
+  `scheme`; `aifpGate` fills it from Express only when it can know it: a TLS
+  socket, a trusted proxy's `X-Forwarded-Proto`, or a request no proxy
+  forwarded. Without it the service cannot tell a browser missing its
+  secure-context headers over HTTPS from one on a plain-HTTP site.
+- A request without a client address is decided by `fallback` (default
+  `knownAiAgent`) instead of reading free: a hand-built `GateRequest` that
+  forgets `ip` no longer lets a crawler that names itself through.
+- The cache key reads `v` and `proto` of `AIFP-Edge-Signal` as well as `vb`,
+  `cat` and `score`: a v=2 signal carries the HTTP version the visitor spoke,
+  which changes the answer.
+- `examples/cloudflare-edge-signal` signs v=2 with `proto` from
+  `request.cf.httpProtocol`, available on every Cloudflare plan.
+
 ## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
 
 - v3 self-hosted quota receipts are metered by `receiptJournal` when one is configured, otherwise by a shared durable store (`RedisStore`) as in 0.16; a process-local store still returns 503.

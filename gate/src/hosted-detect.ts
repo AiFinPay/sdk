@@ -15,8 +15,8 @@
 // requests never wait for the network.
 //
 // What leaves the gate: the client address, the User-Agent, the method, the
-// path without its query, and the headers in DETECT_HEADERS. Never a cookie,
-// an Authorization header or a receipt.
+// scheme when the request knows it, the path without its query, and the
+// headers in DETECT_HEADERS. Never a cookie, an Authorization header or a receipt.
 // ──────────────────────────────────────────────────────────────────────────
 import { knownAiAgent } from "./agents.js";
 import { identityHeaders } from "./identity.js";
@@ -110,6 +110,9 @@ function apiOrigin(apiBase: string | undefined): string {
   return base.origin;
 }
 
+const schemeOf = (req: GateRequest): "https" | "http" | undefined =>
+  req.scheme === "https" || req.scheme === "http" ? req.scheme : undefined;
+
 function bodyOf(req: GateRequest, ip: string, ua: string | undefined): string {
   const headers: Record<string, string> = {};
   for (const name of DETECT_HEADERS) {
@@ -117,6 +120,7 @@ function bodyOf(req: GateRequest, ip: string, ua: string | undefined): string {
     if (typeof value === "string" && value.length <= HEADER_MAX) headers[name] = value;
   }
   const path = req.path.split(/[?#]/)[0];
+  const scheme = schemeOf(req);
   return JSON.stringify({
     v: 1,
     ip,
@@ -125,6 +129,7 @@ function bodyOf(req: GateRequest, ip: string, ua: string | undefined): string {
     path: path.startsWith("/") && path.length <= PATH_MAX ? path : null,
     headers,
     aifp: { receipt: false, agent_id: false },
+    ...(scheme ? { scheme } : {}),
   });
 }
 
@@ -141,7 +146,7 @@ async function headersDigest(req: GateRequest): Promise<string> {
     else if (name === "aifp-edge-signal")
       value = value
         .split(";")
-        .filter((field) => /^(vb|cat|score)=/.test(field))
+        .filter((field) => /^(v|vb|cat|score|proto)=/.test(field))
         .join(";");
     text += `${name}:${JSON.stringify(value)}\n`;
   }
@@ -256,11 +261,11 @@ export function hostedDetect(options: HostedDetectOptions): (req: GateRequest) =
     // A paying agent is charged without asking, so its receipt is always metered.
     if (req.header("AIFP-Receipt") || req.header("AIFP-Agent-Id")) return true;
     const ip = req.ip;
-    if (!ip) return false;
+    if (!ip) return fallBack(req);
     // Behind an undeclared proxy every visitor would share this address.
     if (!visitorAddress(ip)) return fallBack(req);
     const ua = req.header("user-agent");
-    const key = `${ip}\n${ua ?? ""}\n${await headersDigest(req)}`;
+    const key = `${ip}\n${ua ?? ""}\n${schemeOf(req) ?? ""}\n${await headersDigest(req)}`;
     const hit = cache.get(key);
     if (hit) {
       if (hit.until > now()) return hit.charge;

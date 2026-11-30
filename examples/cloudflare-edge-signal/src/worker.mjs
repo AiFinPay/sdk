@@ -4,13 +4,15 @@
 //
 // Cloudflare knows things about a request the origin cannot: whether the bot
 // is verified (Web Bot Auth signature, published IPs or reverse DNS), its
-// category, and on zones with Bot Management a bot score from TLS/HTTP
-// fingerprints. This Worker writes those facts into `AIFP-Edge-Signal`,
+// category, on zones with Bot Management a bot score from TLS/HTTP
+// fingerprints, and on every plan the HTTP version the visitor spoke (a
+// browser speaks HTTP/2 or 3; a script's default client often HTTP/1.1).
+// This Worker writes those facts into `AIFP-Edge-Signal`,
 // signed with the merchant's edge secret, and passes the request on. The gate
 // forwards the header to AiFinPay, which verifies it and decides who pays.
 // The Worker decides nothing itself: no 402, no block.
 //
-//   AIFP-Edge-Signal: v=1;ts=<unix s>;vb=<0|1>;cat=<category>;score=<1-99 or empty>;sig=<base64url>
+//   AIFP-Edge-Signal: v=2;ts=<unix s>;vb=<0|1>;cat=<category>;score=<1-99 or empty>;proto=<h1|h2|h3 or empty>;sig=<base64url>
 //
 // `sig` = HMAC-SHA-256(edge secret, "aifp-edge-signal\n" + everything before
 // ";sig="), base64url without padding. A client's own copy of the header is
@@ -20,6 +22,7 @@
 export const EDGE_SIGNAL_HEADER = "AIFP-Edge-Signal";
 const DOMAIN = "aifp-edge-signal\n";
 const CATEGORY_MAX = 64;
+const PROTOCOLS = { "HTTP/1.0": "h1", "HTTP/1.1": "h1", "HTTP/2": "h2", "HTTP/3": "h3" };
 const encoder = new TextEncoder();
 
 function base64url(bytes) {
@@ -28,11 +31,13 @@ function base64url(bytes) {
   return btoa(text).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** The header value for these facts. */
-export async function signEdgeSignal({ secret, verifiedBot, category = null, score = null, nowS }) {
+/** The header value for these facts; `proto` undefined writes v=1, null or a version writes v=2. */
+export async function signEdgeSignal({ secret, verifiedBot, category = null, score = null, proto, nowS }) {
   const cat = typeof category === "string" && category.length <= CATEGORY_MAX ? category : "";
   const sc = Number.isInteger(score) && score >= 1 && score <= 99 ? score : "";
-  const payload = `v=1;ts=${nowS};vb=${verifiedBot ? 1 : 0};cat=${encodeURIComponent(cat)};score=${sc}`;
+  const v = proto === undefined ? 1 : 2;
+  const tail = v === 2 ? `;proto=${["h1", "h2", "h3"].includes(proto) ? proto : ""}` : "";
+  const payload = `v=${v};ts=${nowS};vb=${verifiedBot ? 1 : 0};cat=${encodeURIComponent(cat)};score=${sc}${tail}`;
   const key = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, [
     "sign",
   ]);
@@ -48,6 +53,7 @@ export function factsOf(request, env) {
     verifiedBot: bot.verifiedBot === true,
     category: typeof cf.verifiedBotCategory === "string" && cf.verifiedBotCategory ? cf.verifiedBotCategory : null,
     score: env.AIFP_BOT_SCORE === "on" && Number.isInteger(bot.score) ? bot.score : null,
+    proto: PROTOCOLS[cf.httpProtocol] ?? null,
   };
 }
 

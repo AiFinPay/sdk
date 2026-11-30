@@ -34,14 +34,21 @@ AiFinPay decides the rest without a score.
   monitors uptime, and pays in every other category (AI crawlers, assistants…).
 - With Bot Management, a request Cloudflare scores as automated pays even when
   its User-Agent and headers look like a real browser.
+- On every plan, a browser User-Agent that spoke HTTP/1.1 to Cloudflare counts
+  against the request (every current browser speaks HTTP/2 or 3 there; a
+  script's default client often does not). It is one weight, never enough alone.
 - A signal that is missing, forged, edited or older than a minute changes
   nothing: the request is decided as it would be without the Worker.
 
 ## Header format
 
 ```
-AIFP-Edge-Signal: v=1;ts=<unix s>;vb=<0|1>;cat=<percent-encoded category>;score=<1-99 or empty>;sig=<base64url>
+AIFP-Edge-Signal: v=2;ts=<unix s>;vb=<0|1>;cat=<percent-encoded category>;score=<1-99 or empty>;proto=<h1|h2|h3 or empty>;sig=<base64url>
 ```
+
+`proto` is `request.cf.httpProtocol` (`HTTP/1.0` and `HTTP/1.1` → `h1`, `HTTP/2`
+→ `h2`, `HTTP/3` → `h3`). AiFinPay still accepts `v=1`, the same without
+`proto`, from Workers deployed before it.
 
 `sig` is HMAC-SHA-256 with the edge secret over `"aifp-edge-signal\n"` and
 everything before `;sig=`, base64url without padding. A client's own copy of the

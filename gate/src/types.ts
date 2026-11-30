@@ -247,6 +247,8 @@ export interface GateRequest {
   ip?: string;
   /** The HTTP method; `hostedDetect` sends it. */
   method?: string;
+  /** How the visitor reached the page, when known; `hostedDetect` sends it. */
+  scheme?: "https" | "http";
 }
 
 export type GateEventKind = "402" | "serve" | "403" | "meter_error" | "pricing_unavailable";
