@@ -9,6 +9,15 @@ function stubFetch(handler: (url: string, init: RequestInit) => { status: number
   const calls: Array<{ url: string; init: RequestInit }> = [];
   const fetchImpl = (async (url: string | URL, init: RequestInit = {}) => {
     calls.push({ url: String(url), init });
+    // Existing resource fixtures represent an explicitly configured offline
+    // merchant. Setup preflight reads this record before any resource writes.
+    const merchantPath = new URL(String(url)).pathname.match(/^\/v1\/merchants\/([^/]+)$/);
+    if (init.method === "GET" && merchantPath) {
+      return new Response(
+        JSON.stringify({ merchant_id: decodeURIComponent(merchantPath[1]), metering_authority: "self_hosted" }),
+        { status: 200 }
+      );
+    }
     const { status, body } = handler(String(url), init);
     return new Response(body === undefined ? "" : JSON.stringify(body), {
       status,
@@ -242,6 +251,11 @@ describe("ensureResources onExisting", () => {
       const path = String(url);
       const method = init?.method ?? "GET";
       calls.push({ method, path, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      if (method === "GET" && !path.includes("/resources")) {
+        return new Response(JSON.stringify({ merchant_id: "mrch_t", metering_authority: "self_hosted" }), {
+          status: 200,
+        });
+      }
       if (method === "GET" && path.includes("/resources")) {
         return new Response(JSON.stringify({ resources: existing }), { status: 200 });
       }
@@ -291,12 +305,13 @@ describe("ensureResources onExisting", () => {
     expect(calls.filter((c) => c.method === "POST").length).toBe(1);
   });
 
-  it("default stays replace — no listing round-trip, upsert on every input", async () => {
+  it("default stays replace — authority preflight, no resource listing, upsert on every input", async () => {
     const { calls, fetchImpl } = fakeApi([]);
     const m = new AifpMerchant({ merchantId: "mrch_t", secret: "msec_t", fetch: fetchImpl });
 
     await m.ensureResources([ROUTE]);
-    expect(calls.filter((c) => c.method === "GET").length).toBe(0);
+    expect(calls.filter((c) => c.method === "GET" && c.path.includes("/resources")).length).toBe(0);
+    expect(calls.filter((c) => c.method === "GET").length).toBe(1);
     const post = calls.find((c) => c.method === "POST");
     expect((post?.body as { upsert?: boolean })?.upsert).toBe(true);
   });

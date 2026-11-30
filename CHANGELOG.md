@@ -6,6 +6,31 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
+
+- v3 self-hosted quota receipts are metered by `receiptJournal` when one is configured, otherwise by a shared durable store (`RedisStore`) as in 0.16; a process-local store still returns 503.
+- Add the optional PostgreSQL journal adapter and explicitly applied migration. Atomic immutable grants, per-request usage IDs and nonce admission survive cache resets; ambiguous acknowledgements fail closed without compensating uncertain debits.
+- Journal refunds bind to a granted context and usage and apply at most once. Single-use nonces remain burned. Existing entitlements require reconciliation before adopting an empty journal; database history loss and token reissue need explicit recovery.
+
+## Agent 3.0.2 and gate 0.16.1 — signed payment metadata types
+
+- Mirror optional `aifp.crypto-payment.v1` settlement metadata in payment responses and receipt claims. Unknown evidence stays optional; chain amounts remain exact strings.
+- No runtime authorization, metering default or payment execution changes.
+
+## @aifinpay/gate 0.16.0 — explicit self-hosted metering authority
+
+- `ensureResources` verifies that the merchant record explicitly
+  selects `metering_authority=self_hosted` before changing resources. The new
+  `assertSelfHostedMetering` helper can also run as a standalone setup check.
+  Existing merchant authority is never changed automatically.
+- Authority-bound v3 quota receipts require the self-hosted authority and a
+  shared durable store. Missing capabilities fail closed even with
+  `onStoreError: "open"`. Legacy receipt handling is retained for migration;
+  it does not provide the v3 storage safeguards.
+- Operators must coordinate merchant selection, SDK upgrade and outstanding
+  entitlement reconciliation. Store flags do not prove Redis data survived
+  eviction, restore or reset.
+
 ## Telemetry opt-out reaches the SDK report — agent 3.0.1, MCP 2.20.1
 
 - `@aifinpay/agent` turns off its paid-call report to `/api/telemetry` on
@@ -119,6 +144,7 @@ from the corresponding CI or payment artifacts.
   `AIFINPAY_PAY_ASSET` alone keeps one asset. The answer names `paid_with`, and
   `payment_setup_status` lists the options. A paid request with more than one
   allowed option makes one extra GET to read the price first.
+
 ## MCP 2.18.0 — usage telemetry
 
 - The MCP server sends usage events through `@aifinpay/analytics` 0.2.0: wallet
@@ -335,7 +361,7 @@ from the corresponding CI or payment artifacts.
 - `@aifinpay/gate` and `aifinpay-gate` stamp `operator`, `ua_class` and
   `verified` on every gate event from one shared marker table (operator ids
   `openai, anthropic, perplexity, google, microsoft, meta, bytedance, apple,
-  amazon, commoncrawl, aifinpay, unknown`). `verified` only after the receipt
+amazon, commoncrawl, aifinpay, unknown`). `verified` only after the receipt
   verified; never a raw User-Agent, IP or header. Reporters forward the fields
   to `POST /v1/merchants/:id/gate-events`, which the backend reads back as
   `by_operator` in the merchant funnel.

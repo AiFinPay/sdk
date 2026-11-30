@@ -42,3 +42,7 @@ export type { RedisLike, RedisStoreOptions } from "./redis.js";
 //   import { assertStoreContract } from "@aifinpay/gate/testing";
 //   await assertStoreContract(() => myStore(), { equal: assert.equal, ok: assert.ok });
 // ──────────────────────────────────────────────────────────────────────────
+
+export type { ReceiptJournal, ReceiptAdmission, ReceiptAdmissionResult, ReceiptRefund } from "./receipt-journal.js";
+export { postgresReceiptJournal, POSTGRES_RECEIPT_JOURNAL_MIGRATION } from "./postgres-journal.js";
+export type { JournalPostgresQuery } from "./postgres-journal.js";
