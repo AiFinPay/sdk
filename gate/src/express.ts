@@ -63,6 +63,16 @@ function keepPaidUnstored(res: Response): void {
   } as Response["writeHead"];
 }
 
+// Headers a proxy in front of the app adds; without `trust proxy` they leave the scheme unknown.
+const PROXY_HEADERS = ["x-forwarded-for", "x-forwarded-proto", "forwarded", "cf-connecting-ip", "via", "x-real-ip"];
+
+/** "https" or "http" only when Express can know it: its own socket, or a proxy it trusts that says so. */
+function schemeOf(req: Request): "https" | "http" | undefined {
+  if (req.protocol === "https") return "https";
+  if (req.app?.get("trust proxy")) return req.header("x-forwarded-proto") ? "http" : undefined;
+  return PROXY_HEADERS.some((name) => req.header(name)) ? undefined : "http";
+}
+
 /**
  * Express 4 and 5 middleware.
  *
@@ -117,6 +127,7 @@ export function aifpGate(options: GateOptions): RequestHandler {
           header: (name: string) => req.header(name) ?? undefined,
           ip: req.ip,
           method: req.method,
+          scheme: schemeOf(req),
         });
 
         if (options.reporting && result.reportingResource && !reportingResponses.has(res)) {

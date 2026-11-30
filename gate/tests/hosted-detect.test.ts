@@ -1,10 +1,11 @@
 // ──────────────────────────────────────────────────────────────────────────
-// hostedDetect: the gate asks AiFinPay who pays, and fails free.
+// hostedDetect: the gate asks AiFinPay who pays, and falls back to a local rule.
 //
 // The failure that matters is our outage: every reader of every merchant
 // would meet a 402 at once. So every way the call can go wrong — network
-// error, timeout, a non-200, a body that is not an answer — serves the
-// request free, and none of those is cached.
+// error, timeout, a non-200, a body that is not an answer — is decided by the
+// fallback (by default knownAiAgent, which never charges a browser), and none
+// of those answers is cached.
 // ──────────────────────────────────────────────────────────────────────────
 import { describe, expect, it } from "vitest";
 import { createGate, hostedDetect, MemoryStore } from "../src/index.js";
@@ -154,10 +155,11 @@ describe("hostedDetect — fails free", () => {
     expect(Date.now() - started).toBeLessThan(1000);
   });
 
-  it("no client address: served free without a call", async () => {
+  it("no client address: the local rule decides without a call", async () => {
     const { calls, fetch } = service(() => json({ charge: true, cache_ttl_s: 60 }));
     const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
     expect(await detect(visitor({}, null))).toBe(false);
+    expect(await detect(visitor({ "user-agent": "GPTBot/1.2" }, null))).toBe(true);
     expect(calls).toHaveLength(0);
   });
 });
@@ -237,6 +239,17 @@ describe("hostedDetect — the cache key covers what the service reads", () => {
     await detect(visitor({ "AIFP-Edge-Signal": signal(1760000060, 95, "b") }));
     expect(calls).toHaveLength(1);
     await detect(visitor({ "AIFP-Edge-Signal": signal(1760000120, 3, "c") }));
+    expect(calls).toHaveLength(2);
+  });
+
+  it("a v=2 edge signal differing only in the HTTP version does not hit the cache", async () => {
+    const { calls, fetch } = service(() => json({ charge: false, cache_ttl_s: 60 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    const signal = (ts: number, proto: string) => `v=2;ts=${ts};vb=0;cat=;score=;proto=${proto};sig=${"a".repeat(43)}`;
+    await detect(visitor({ "AIFP-Edge-Signal": signal(1760000000, "h2") }));
+    await detect(visitor({ "AIFP-Edge-Signal": signal(1760000030, "h2") }));
+    expect(calls).toHaveLength(1);
+    await detect(visitor({ "AIFP-Edge-Signal": signal(1760000060, "h1") }));
     expect(calls).toHaveLength(2);
   });
 });
@@ -361,6 +374,19 @@ describe("hostedDetect — the request method", () => {
     await detect(visitor());
     expect(calls[0].body.method).toBe("POST");
     expect("method" in calls[1].body).toBe(false);
+  });
+});
+
+describe("hostedDetect — the scheme", () => {
+  it("is sent when the request knows it, and the answer is cached per scheme", async () => {
+    const { calls, fetch } = service(() => json({ charge: false, cache_ttl_s: 60 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    await detect({ ...visitor(), scheme: "https" });
+    await detect({ ...visitor(), scheme: "https" });
+    await detect({ ...visitor(), scheme: "http" });
+    await detect(visitor());
+    expect(calls.map((c) => c.body.scheme)).toEqual(["https", "http", undefined]);
+    expect("scheme" in calls[2].body).toBe(false);
   });
 });
 

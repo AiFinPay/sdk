@@ -259,13 +259,17 @@ app.use("/articles", aifpGate({ merchantId, registry, shouldCharge }));
   pause decides whether it resumes.
 - **It caches.** An answer is reused for the same address, User-Agent and
   forwarded headers (`Signature`, `Signature-Agent` and `Signature-Input` only
-  as present or absent; `AIFP-Edge-Signal` only by its `vb`, `cat` and `score`)
+  as present or absent; `AIFP-Edge-Signal` only by its `v`, `vb`, `cat`, `score`
+  and `proto`)
   for the time the service allows, in memory, at most `cacheMax` (10000) entries.
 - **What leaves your server:** the visitor's address, User-Agent, the request
-  method, the path without its query and the headers in `DETECT_HEADERS`.
+  method, the scheme when the request knows it (`aifpGate` fills it from
+  Express when the socket is TLS, a trusted proxy says so, or no proxy is in
+  front), the path without its query and the headers in `DETECT_HEADERS`.
   Never cookies, an Authorization header or a receipt. AiFinPay stores these
   requests for a limited time to improve detection.
 - A request carrying `AIFP-Receipt` or `AIFP-Agent-Id` is charged without a call.
+- A hand-built `GateRequest` without `ip` makes no call: the fallback decides.
 - **Behind a proxy**, `req.ip` must be the visitor. A loopback, private,
   link-local or unspecified address is never sent: the fallback decides and
   nothing is cached. `aifpGate` warns once if Express `trust proxy` is `true`,
@@ -273,8 +277,9 @@ app.use("/articles", aifpGate({ merchantId, registry, shouldCharge }));
   `CF-Connecting-IP`: `req.ip` is then your proxy for every visitor.
 - **Behind Cloudflare** it gets better: deploy the
   [edge signal Worker](../examples/cloudflare-edge-signal) with the secret from
-  `POST /v1/merchants/:id/edge-secret`. Cloudflare's verified-bot flag and, with
-  Bot Management, its bot score then reach the detection service signed, so a
+  `POST /v1/merchants/:id/edge-secret`. Cloudflare's verified-bot flag, the
+  HTTP version the visitor spoke and, with Bot Management, its bot score then
+  reach the detection service signed, so a
   stealth browser with a perfect User-Agent still pays when Cloudflare scores it
   as automated.
 

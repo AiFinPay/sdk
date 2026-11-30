@@ -105,3 +105,29 @@ describe("proxy not declared warning", () => {
     expect(count(warn)).toBe(0);
   });
 });
+
+describe("the request's scheme", () => {
+  async function schemeSeen(trustProxy: unknown, headers: Record<string, string> = {}): Promise<unknown> {
+    let seen: unknown = "not called";
+    const rule = (req: { scheme?: unknown }) => {
+      seen = req.scheme;
+      return false;
+    };
+    await hit(trustProxy, rule, 1, headers);
+    return seen;
+  }
+
+  it("is http for a direct plain-HTTP request and unknown behind an undeclared proxy", async () => {
+    warnings();
+    expect(await schemeSeen(undefined)).toBe("http");
+    expect(await schemeSeen(undefined, { "X-Forwarded-For": "203.0.113.7" })).toBeUndefined();
+    expect(await schemeSeen(undefined, { "X-Forwarded-Proto": "https" })).toBeUndefined();
+  });
+
+  it("follows a trusted proxy's X-Forwarded-Proto, and is unknown when it sends none", async () => {
+    warnings();
+    expect(await schemeSeen("loopback", { "X-Forwarded-Proto": "https" })).toBe("https");
+    expect(await schemeSeen("loopback", { "X-Forwarded-Proto": "http" })).toBe("http");
+    expect(await schemeSeen("loopback")).toBeUndefined();
+  });
+});
