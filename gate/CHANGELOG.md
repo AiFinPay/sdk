@@ -1,5 +1,10 @@
 # Changelog
 
+## @aifinpay/gate 0.16.0 — dependency security overrides
+
+- `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only
+  through the dev toolchain). `GATE_VERSION` carries 0.16.0. No API change.
+
 ## @aifinpay/gate 0.15.0 — AiFinPay decides who pays
 
 - New `hostedDetect({ merchantId, merchantSecret })`, a `shouldCharge` that

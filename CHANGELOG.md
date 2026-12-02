@@ -6,6 +6,15 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Dependency security overrides — MCP 2.21.0, wallet 2.1.0, gate 0.16.0
+
+- `cross-spawn` (GHSA-ghv9-86vm-4v8m, critical) is pinned to `^7.1.0` in `mcp/`, `mcp-http/`,
+  `wallet/` and `gate/`; `ws` (GHSA-37g9-w4hg-h9qr, high) to `^7.5.14` / `^8.23.0` in `mcp/`
+  and `>=8.23.0` in `mcp-http/` (2.2.0, private). Verify with
+  `npm audit --omit=dev --audit-level=high` in each package.
+- MCP 2.21.0 also releases the splitter v1.2/v1.3 deprecation
+  (`settlement_routes` returns `{ v14 }` only).
+
 ## Telemetry opt-out reaches the SDK report — agent 3.0.1, MCP 2.20.1
 
 - `@aifinpay/agent` turns off its paid-call report to `/api/telemetry` on
