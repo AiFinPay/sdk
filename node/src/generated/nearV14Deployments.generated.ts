@@ -48,7 +48,7 @@ export const NEAR_V14_DEPLOYMENTS: Readonly<Record<NearNetwork, NearV14Deploymen
     "environment": "dev",
     "testnet": true,
     "splitterVersion": "1.4",
-    "settlementEnabled": false,
+    "settlementEnabled": true,
     "source": {
       "repo": "AiFinPay/near-contract",
       "commit": "479a8bfa28fff0f1971a5f082f3b3b48713487b6",
