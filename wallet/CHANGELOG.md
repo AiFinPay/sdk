@@ -1,5 +1,14 @@
 # @aifinpay/wallet — changelog
 
+## 2.1.1 — encrypted `mcp init` keystore refused by name
+
+- `show` and `export` refuse the encrypted keystore `npx @aifinpay/mcp init`
+  writes with the legacy-solana message that points to `@aifinpay/wallet@1`,
+  as they already did for the plaintext one. Before, they stopped with
+  `seedHex required in encrypted keystore`, or with a passphrase-strength
+  error when the passphrase `init` generated had no `-` or `_`.
+  `@aifinpay/wallet@1` opens these keystores from 1.8.1.
+
 ## 2.1.0 — dependency security overrides
 
 - `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only

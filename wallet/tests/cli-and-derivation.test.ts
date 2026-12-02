@@ -524,6 +524,32 @@ describe("interoperability with @aifinpay/mcp", () => {
     expect(readFileSync(keystorePath(), "utf8")).toBe(bare);
   });
 
+  // With a passphrase `init` seals the same secret and still records no seed
+  // and no mode.
+  it("show and export refuse the encrypted `npx @aifinpay/mcp init` keystore the same way", async () => {
+    mkdirSync(home(), { recursive: true, mode: 0o700 });
+    const passphrase = "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi";
+    const salt = randomBytes(16);
+    const iv = randomBytes(12);
+    const cipher = createCipheriv("aes-256-gcm", mcpKey(passphrase, salt.toString("base64")), iv);
+    const ct = Buffer.concat([cipher.update(legacySolanaSecret("11".repeat(32)), "utf8"), cipher.final()]);
+    const sealed = JSON.stringify({
+      enc: "scrypt-aes-256-gcm",
+      salt: salt.toString("base64"),
+      iv: iv.toString("base64"),
+      tag: cipher.getAuthTag().toString("base64"),
+      ct: ct.toString("base64"),
+      created: "2026-09-01T00:00:00.000Z",
+    });
+    writeFileSync(keystorePath(), sealed, { mode: 0o600 });
+    process.env.AIFINPAY_WALLET_PASSPHRASE = passphrase;
+    await expect(run("show", [])).rejects.toThrow("Open it with `npx @aifinpay/wallet@1`");
+    await expect(run("export", [])).rejects.toThrow("holds a legacy-solana wallet");
+    await expect(run("new", ["node", "wallet"])).rejects.toEqual(new Exit(1));
+    expect(out.join("")).toBe("");
+    expect(readFileSync(keystorePath(), "utf8")).toBe(sealed);
+  });
+
   // Indexed derivation never depended on the Solana mode, so 1.x
   // `--legacy-solana --index N` keystores — the ones MCP runs — open unchanged.
   it("still opens a 1.x legacy-solana keystore at its index, and siblings with --index", async () => {
