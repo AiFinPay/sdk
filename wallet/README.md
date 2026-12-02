@@ -101,8 +101,11 @@ scrypt-aes-256-gcm.
 - If it is not set, the CLI generates a passphrase and saves it to
   `~/.aifinpay/.env` and `~/.aifinpay/secrets/passphrase` (both mode 600). It
   does not prompt.
-- `show` needs `AIFINPAY_WALLET_PASSPHRASE` in the environment to open an
-  encrypted keystore; the CLI does not read `.env` itself. `@aifinpay/mcp`
+- `show` and `export` need `AIFINPAY_WALLET_PASSPHRASE` in the environment to
+  open an encrypted keystore; the CLI does not read `.env` itself. Any
+  passphrase that opens the keystore is accepted: the rules above apply to
+  `new` only, so the keystore `npx @aifinpay/mcp init` encrypts opens with the
+  passphrase `init` printed. `@aifinpay/mcp`
   needs the same variable in its `env`. The seed itself is stored encrypted (`seedEnc`) — no plaintext key material is written to the keystore.
 
 Tests cover encrypted seed storage, passphrase requirements for export,

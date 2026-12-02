@@ -131,8 +131,12 @@ function decrypt(store: Pick<EncryptedKeystore, "salt" | "iv" | "tag" | "ct">, p
     maxmem: 64 * 1024 * 1024,
   });
   const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(store.iv, "base64"));
-  decipher.setAuthTag(Buffer.from(store.tag, "base64"));
-  return Buffer.concat([decipher.update(Buffer.from(store.ct, "base64")), decipher.final()]).toString("utf8");
+  try {
+    decipher.setAuthTag(Buffer.from(store.tag, "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(store.ct, "base64")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new Error("AIFINPAY_WALLET_PASSPHRASE does not open this keystore");
+  }
 }
 
 function print(w: DerivedWallet, created: boolean, isEncrypted: boolean = false) {
@@ -328,14 +332,15 @@ function storedSeed(store: KeystoreFile): string | undefined {
   return "seedHex" in store && typeof store.seedHex === "string" && store.seedHex ? store.seedHex : undefined;
 }
 
-/** 1.1.0 encrypted keystore: Solana secret sealed, seed in the clear next to
- *  it. The plaintext seed sits outside the GCM tag, so it is only trusted
- *  after it re-derives the sealed key. */
+/** Encrypted keystore without `seedEnc`. 1.1.0 kept the seed in the clear next
+ *  to the sealed Solana secret: it sits outside the GCM tag, so it is only
+ *  trusted after it re-derives the sealed key. `mcp init` stores neither seed
+ *  nor mode: its Solana key is the seed. */
 function loadLegacyEncrypted(store: EncryptedKeystore, passphrase: string, index?: number): DerivedWallet {
   const { KEYSTORE } = getPaths();
   const secretB58 = decrypt(store, passphrase);
   const seedHex = storedSeed(store as KeystoreFile);
-  const mode = storedMode(store as KeystoreFile) ?? "standard";
+  const mode = storedMode(store as KeystoreFile) ?? (seedHex ? "standard" : "legacy-solana");
   if (index !== undefined && !seedHex) throw new Error("seedHex required to recover an indexed wallet");
   if (seedHex) {
     const w = walletFromSeed(seedHex, { mode, index });
@@ -370,13 +375,13 @@ function loadWalletFromStore(store: KeystoreFile, indexOverride?: number): Deriv
     return walletFromSeed(seedHex, { mode });
   }
   if ("enc" in store) {
-    const envPass = process.env.AIFINPAY_WALLET_PASSPHRASE;
-    if (!envPass) {
+    // Strength rules apply when a keystore is created, not when one is opened.
+    const passphrase = process.env.AIFINPAY_WALLET_PASSPHRASE;
+    if (!passphrase) {
       throw new Error(
         "AIFINPAY_WALLET_PASSPHRASE is required to decrypt the keystore. " + "Set it in the environment or .env file."
       );
     }
-    const passphrase = validatePassphrase(envPass);
     const mode = storedMode(store) ?? "standard";
     // New format (1.1.1+): the seed itself is encrypted — no plaintext key material.
     if ("seedEnc" in store && store.seedEnc) {
@@ -522,11 +527,10 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { mode?: D
     }
     let seedHex: string | undefined;
     if ("enc" in s) {
-      const envPass = process.env.AIFINPAY_WALLET_PASSPHRASE;
-      if (!envPass) {
+      const passphrase = process.env.AIFINPAY_WALLET_PASSPHRASE;
+      if (!passphrase) {
         throw new Error("AIFINPAY_WALLET_PASSPHRASE is required to decrypt the keystore.");
       }
-      const passphrase = validatePassphrase(envPass);
       if ("seedEnc" in s && s.seedEnc) {
         seedHex = decrypt(s.seedEnc, passphrase);
         if (!/^(0x)?[0-9a-fA-F]{64}$/.test(seedHex)) throw new Error("invalid keystore.");

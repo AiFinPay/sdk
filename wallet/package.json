@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/wallet",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "description": "Derive an AiFinPay agent wallet (Solana + EVM + NEAR + Aptos + Tron) with four tiny crypto deps — no viem, no @solana/web3.js, ~4.5 MB. The light way to give an agent a wallet where the full SDK will not install.",
   "type": "module",
   "main": "dist/index.js",
@@ -59,7 +59,8 @@
     "node": ">=22"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "v1"
   },
   "dependencies": {
     "@noble/curves": "^1.9.0",

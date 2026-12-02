@@ -1,5 +1,19 @@
 # @aifinpay/wallet — changelog
 
+## 1.8.1 — open the encrypted keystore `mcp init` writes
+
+- `show` and `export` open an encrypted keystore that holds only the sealed
+  Solana secret, as `npx @aifinpay/mcp init` writes it: with no seed and no
+  mode recorded its Solana key is the seed (legacy-solana), the rule the
+  plaintext `mcp init` keystore already followed. Before, both commands
+  stopped with a `seedHex required` error.
+- Opening a keystore no longer applies the passphrase strength rules, which
+  are for `new`. A passphrase `mcp init` generated without `-` or `_` was
+  refused before it was tried.
+- A passphrase that does not decrypt the keystore is reported as
+  `AIFINPAY_WALLET_PASSPHRASE does not open this keystore`.
+- Published under the `v1` dist-tag: `latest` stays on 2.x.
+
 ## 1.8.0 — per-chain accounts
 
 - One `ChainAccount` per chain on `DerivedWallet`: `evm`, `solana`, `near`,
