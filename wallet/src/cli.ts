@@ -310,15 +310,16 @@ function storedSeed(store: KeystoreFile): string | undefined {
 
 /**
  * 1.x legacy-solana keystores: marked `derivationMode: "legacy-solana"`, or a
- * bare `mcp init` `{ secretB58 }` with no seed and no mode. Their unindexed
- * Solana key was the raw seed, which 2.x does not derive. Indexed derivation
- * never depended on that mode, so indexed use of them is still exact.
+ * bare `mcp init` keystore, plain or encrypted, with no seed and no mode. Their
+ * unindexed Solana key was the raw seed, which 2.x does not derive. Indexed
+ * derivation never depended on that mode, so indexed use of them is still exact.
  */
 function assertNotLegacySolana(store: KeystoreFile, index: number | undefined): void {
   if (index !== undefined) return;
+  const sealedSeed = "seedEnc" in store && store.seedEnc;
   const legacy =
     store.derivationMode === "legacy-solana" ||
-    ("secretB58" in store && !storedSeed(store) && store.derivationMode === undefined);
+    (!storedSeed(store) && !sealedSeed && store.derivationMode === undefined);
   if (legacy) {
     const { KEYSTORE } = getPaths();
     throw new Error(
