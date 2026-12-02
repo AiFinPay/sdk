@@ -1,11 +1,11 @@
 # MCP install — one config block per client
 
-`@aifinpay/mcp` is the AiFinPay MCP server for wallet discovery, payment history, quotas, Agent Passport resolution, deployment/route inspection and **non-signing** settlement preparation — and, only when the owner enables it, `payable_fetch` for AIFP-1 purchases on an explicitly configured and verified route.
+`@aifinpay/mcp` is the AiFinPay MCP server for wallet discovery, payment history, quotas, Agent Passport resolution, deployment/route inspection and **non-signing** settlement preparation — and `payable_fetch` for AIFP-1 purchases on splitter v1.4, on by default since 2.12.1 within a built-in $5 per payment / $20 per 24 hours ceiling.
 
 Source version: [package manifest](mcp/package.json). Installed SDK and skill
 inputs: [lockfile](mcp/package-lock.json). Verify publication in npm separately.
 
-Without owner payment configuration the server signs no payment, and a quote or settlement invoice is not a completed payment. With it, `payable_fetch` signs and broadcasts locally within the owner's limits — see [Enabling payments](#enabling-payments).
+Only a persistent, funded wallet signs: an ephemeral wallet signs nothing, and a quote or settlement invoice is not a completed payment. `payable_fetch` signs and broadcasts locally within the ceiling and the owner's dashboard limits — see [Payment defaults and overrides](#payment-defaults-and-overrides).
 
 ## Claude Desktop
 
@@ -168,23 +168,30 @@ With `AIFINPAY_MODE=dev`, the server additionally exposes `dev_payment_quote`.
 
 Legacy `agent_call`, `agent_quote`, `pay_with_split` and `quote_split` are not registered by the current server.
 
-## Enabling payments
+## Payment defaults and overrides
 
-`payable_fetch` is registered only with owner-enabled payments and a persistent
-wallet. [config.ts](mcp/src/config.ts) validates limits, exact origins and
-family-specific network/fee settings before startup. The block below is a
-Polygon example, not payment authorization. See the
-[payment guide](mcp/README.md) for other chains and environments.
+Since 2.12.1 no env is needed to pay: a persistent wallet created with `init`
+pays within a built-in ceiling of $5 per payment and $20 per 24 hours, only to
+merchants whose site AiFinPay reports as verified. The owner sets working
+limits in the dashboard Controls (**My Agents → Claim via MCP**, then
+`agent_claim_self`). First payment: init → fund → link → pay;
+`payment_setup_status` names the next missing step.
+
+The overrides below are optional and only narrow the defaults;
+[config.ts](mcp/src/config.ts) validates them before startup, and a value above
+the built-in ceiling refuses startup:
 
 ```json
 {
-  "AIFINPAY_PAYMENTS_ENABLED": "1",
   "AIFINPAY_GATEWAY_ORIGINS": "https://merchant.example",
   "AIFINPAY_MAX_USD": "0.50",
   "AIFINPAY_DAILY_USD": "5",
   "AIFINPAY_MAX_GAS_POL": "0.3"
 }
 ```
+
+Set `AIFINPAY_PAYMENTS_ENABLED=0` to turn payments off. Env is read only when
+the server starts.
 
 The full payment guide, including stablecoin payments and network access, is in [mcp/README.md](./mcp/README.md).
 
@@ -200,14 +207,14 @@ The full payment guide, including stablecoin payments and network access, is in 
 | `AIFINPAY_WALLET_PASSPHRASE` | — | Encrypt/decrypt the `agent.json` keystore. |
 | `AIFINPAY_BASE_URL` | `https://aifinpay.io` | Backend origin. When unset, `payable_fetch` uses `https://api.aifinpay.io` for quotes and receipts. |
 | `AIFINPAY_TIMEOUT_MS` | `30000` | SDK/MCP request timeout. |
-| `AIFINPAY_PAYMENTS_ENABLED` | `0` | `1` registers `payable_fetch` (requires the limits below). Only `0` or `1` is accepted. |
-| `AIFINPAY_MAX_USD` | — | Per-payment cap for `payable_fetch`; required when payments are enabled. A tool argument can lower it, never raise it. |
-| `AIFINPAY_DAILY_USD` | — | Rolling 24-hour cap; required when payments are enabled. |
-| `AIFINPAY_GATEWAY_ORIGINS` | — | Comma-separated exact HTTPS origins the agent may pay; required when payments are enabled. No wildcards. |
+| `AIFINPAY_PAYMENTS_ENABLED` | on | `0` turns payments off. Only `0` or `1` is accepted. |
+| `AIFINPAY_MAX_USD` | `5` | Per-payment cap for `payable_fetch`; can only lower the built-in ceiling. A tool argument can lower it, never raise it. |
+| `AIFINPAY_DAILY_USD` | `20` | Rolling 24-hour cap; can only lower the built-in ceiling. |
+| `AIFINPAY_GATEWAY_ORIGINS` | — | Comma-separated exact HTTPS origins the agent may pay. No wildcards. Unset: only merchants AiFinPay reports as site-verified, on that site. |
 | `AIFINPAY_GATEWAY_PATH_MODE` | `gateway` | `gateway` for merchant-slug identity or `direct` for full request-path identity. |
 | `AIFINPAY_PAY_CHAIN` | `polygon` | Owner-selected chain; accepted names come from [pay-chains.ts](mcp/src/pay-chains.ts). |
 | `AIFINPAY_MAX_GAS` | — | EVM gas cap in the selected chain's native currency. |
-| `AIFINPAY_MAX_GAS_POL` | — | Legacy Polygon-only gas cap in POL, e.g. `0.3`; never interpreted as another chain's gas allowance. |
+| `AIFINPAY_MAX_GAS_POL` | `0.3` | Polygon-only gas cap in POL; never interpreted as another chain's gas allowance. |
 | `AIFINPAY_SOLANA_NETWORK` | — | Explicit cluster, bound to the selected environment; does not override deployment availability. |
 | `AIFINPAY_MAX_FEE_LAMPORTS` | — | Solana transaction-fee plus account-rent cap in integer lamports. |
 | `AIFINPAY_RPC_URL` | Chain-specific | Owner RPC; Solana requires an explicit trusted RPC. |
