@@ -34,7 +34,7 @@
   },
   "homepage": "https://aifinpay.io",
   "dependencies": {
-    "@aifinpay/agent": "^2.5.1",
+    "@aifinpay/agent": "^3.0.1",
     "@aifinpay/mcp": "file:../mcp",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "express": "^5.0.0",

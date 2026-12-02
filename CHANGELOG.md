@@ -12,7 +12,7 @@ from the corresponding CI or payment artifacts.
   `wallet/` and `gate/`; `ws` (GHSA-37g9-w4hg-h9qr, high) to `^7.5.14` / `^8.23.0` in `mcp/`
   and `>=8.23.0` in `mcp-http/` (2.2.0, private). Verify with
   `npm audit --omit=dev --audit-level=high` in each package.
-- MCP 2.21.0 depends on `@aifinpay/agent` 3.0.1 and also releases the splitter v1.2/v1.3 deprecation
+- MCP 2.21.0 and `mcp-http` 2.2.0 depend on `@aifinpay/agent` 3.0.1 and also releases the splitter v1.2/v1.3 deprecation
   (`settlement_routes` returns `{ v14 }` only).
 
 ## Telemetry opt-out reaches the SDK report — agent 3.0.1, MCP 2.20.1
