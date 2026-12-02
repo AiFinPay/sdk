@@ -173,6 +173,82 @@ jobs:
       - name: Verify publishable tarball
         run: npm pack --dry-run
 
+  # gate-conformance only builds the gate; its own unit suite runs here.
+  # tests/contract-parity.test.ts skips without the sibling aifinpay-web
+  # checkout, so the hosted-gate parity is checked on developer machines only.
+  gate:
+    name: gate — @aifinpay/gate (build + test)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    defaults:
+      run:
+        working-directory: gate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: gate/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build (tsc)
+        run: npm run build
+      - name: Test (vitest)
+        run: npm test
+      - name: Verify publishable tarball
+        run: npm pack --dry-run
+
+  deployments:
+    name: deployments — @aifinpay/deployments (build + test)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+    defaults:
+      run:
+        working-directory: deployments
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: deployments/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build (tsc)
+        run: npm run build
+      # Offline only: registry:build fetches upstream and is not run in CI.
+      - name: Test (vitest)
+        run: npm test
+      - name: Verify publishable tarball
+        run: npm pack --dry-run
+
+  mcp-http:
+    name: mcp-http — transport shim (test)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+      # server.js imports the linked ../mcp build; install that package first.
+      - name: Install linked mcp package
+        working-directory: mcp
+        run: npm ci --no-audit --no-fund
+      - name: Install dependencies
+        working-directory: mcp-http
+        run: npm ci --no-audit --no-fund
+      # pretest rebuilds ../mcp (including its bundled skill) before vitest.
+      - name: Test (vitest)
+        working-directory: mcp-http
+        run: npm test
+
   mcp-server:
     name: mcp — @aifinpay/mcp (build)
     runs-on: ubuntu-latest
@@ -332,7 +408,7 @@ jobs:
 
       - name: Build the Node gate the fixtures are recorded from
         working-directory: gate
-        run: npm ci && npm run build
+        run: npm ci --no-audit --no-fund && npm run build
 
       - name: Parity fixture matches the Node gate
         working-directory: python-gate

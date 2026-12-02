@@ -40,7 +40,9 @@ describe("the hosted gate integration contract", () => {
     const src = readFileSync(REFERENCE, "utf8");
     // The hosted gate spends the payer:merchant credit balance. The
     // self-hosted gate instead meters unit_quota on each signed receipt.
-    expect(src).toContain("store.spendCredit(payload.sub, merchantId, w)");
+    // Match the call, not its full argument list: the backend may pass extra
+    // options (e.g. `{ creditScope }`) without changing what is spent.
+    expect(src).toMatch(/store\.spendCredit\(\s*payload\.sub,\s*merchantId,\s*w\b/);
     expect(src).toContain('"credit exhausted — prepay the next batch"');
     expect(src).toContain('res.set("AIFP-Quota-Remaining", String(spend.balance))');
     expect(DETAIL_QUOTA_EXHAUSTED).toBe("quota exhausted — prepay the next batch");

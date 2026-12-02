@@ -6,6 +6,21 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## CI runs the gate, deployments and mcp-http suites; agent notes corrected
+
+- CI gains `gate`, `deployments` (Node 22/24/26) and `mcp-http` jobs. Before,
+  `gate/` was only built for conformance and its unit suite never ran;
+  `deployments/` and `mcp-http/` tests did not run at all. No package version
+  changes.
+- `gate/tests/contract-parity.test.ts` matches the hosted gate's
+  `store.spendCredit(payload.sub, merchantId, w, …)` call without pinning its
+  full argument list, so an added options argument no longer fails parity.
+- Agent notes: root `AGENTS.md` lists `python-gate/`, `conformance/`,
+  `contract-fixtures/`, `scripts/` and `docs/`; `python-gate/AGENTS.md` is new;
+  `wallet/AGENTS.md` names the real source files and no longer advises exporting
+  the wallet passphrase from `~/.bashrc`; `python/AGENTS.md` states the
+  CHANGELOG-based version rule and reads networks from `payment_chains.py`.
+
 ## Catalog GETs report package versions — mcp-http 2.3.0
 
 - `GET /` and `GET /mcp` (without a session) on `@aifinpay/mcp-http` return

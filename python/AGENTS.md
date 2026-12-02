@@ -1,6 +1,6 @@
 # aifinpay-agent (Python) — agent guide
 
-Unified chain-opaque agent SDK: `AiFinPayAgent` call/balance/verify over Polygon + Solana. Non-custodial, x402-native.
+Unified chain-opaque agent SDK: `AiFinPayAgent` call/balance/verify over the EVM networks in `aifinpay/payment_chains.py` and Solana. Non-custodial, x402-native.
 
 ## Scope
 
@@ -10,15 +10,15 @@ Unified chain-opaque agent SDK: `AiFinPayAgent` call/balance/verify over Polygon
 ## Commands
 
 - Install: `pip install -e .` (from `python/`); legacy light install: `pip install -e .[legacy]` (Solana-only `Agent`, skips `AiFinPayAgent`)
-- Tests: `pytest` / `python -m pytest tests/` (from `python/`)
-- Python >= 3.9
+- Tests: `python -m pip install -e . pytest`, then `python -m pytest tests -q` (from `python/`)
+- Supports Python >= 3.9 (`requires-python`); CI runs 3.13
 
 ## Rules
 
 - Keep the `legacy` extra working: `aifinpay/__init__.py` must import without `web3`/`eth-account`/`solders` installed.
 - No live network in tests; mock HTTP/RPC at `client.py` / facilitator boundaries.
 - Never log or persist seeds/secret keys; non-custodial stays non-custodial.
-- Version bumps touch `pyproject.toml` + `README.md` together.
+- Changing published files (`aifinpay/`, `pyproject.toml`, `README.md`) needs a `pyproject.toml` version bump plus a `CHANGELOG.md` entry; CI checks via `scripts/check-version-bump.mjs`.
 
 ## Runtime and release evidence
 
