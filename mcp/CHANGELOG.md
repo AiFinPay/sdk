@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.21.1 — directory `quote_cost` follows the published fee profile
+
+- The read-only directory server's `quote_cost` no longer wraps the legacy
+  `/b2b/quote-split` route, which answers for the deprecated v1.2 bridge (fee
+  added on top of the price, plus a creator share). It reads the AIFP-1 profile
+  from the backend's `/.well-known/x402.json` and splits the quoted price by
+  it: the fee is inside the price, floored as the settlement contract divides.
+  No fee figure is restated in this package.
+- `chain` is any network the discovery document lists as served, in either
+  the `polygon` or the `polygon-mainnet` form; an unserved network, a profile
+  that is not gross-inclusive, or an amount too small to carry the fee is an
+  error with no figures.
+- The directory instructions and the tool description no longer say
+  "fee-on-top" or name networks of their own.
+- `server.json` and `smithery.yaml` carry 2.21.1.
+
 ## 2.21.0 — splitter v1.2 and v1.3 deprecated; dependency security overrides
 
 - `overrides` pins `ws` to `^7.5.14` / `^8.23.0` (GHSA-37g9-w4hg-h9qr, high; reached

@@ -34,9 +34,27 @@ describe("GET /", () => {
     expect(res.body.description).toBeTruthy();
     expect(res.body.install).toBeDefined();
     expect(res.body.install.http.method).toBe("POST");
-    expect(res.body.tools).toBeInstanceOf(Array);
-    expect(res.body.tools.length).toBeGreaterThan(0);
     expect(res.body.links).toBeDefined();
+  });
+
+  it("lists the tools the server registers, not a list of its own", async () => {
+    const res = await request(app).get("/");
+    expect(res.body.tools).toEqual(MOCK_TOOLS.map((t) => ({ name: t.name, description: t.description })));
+  });
+});
+
+describe("catalog descriptions", () => {
+  it.each([
+    ["GET /", () => request(app).get("/")],
+    ["GET /mcp", () => request(app).get("/mcp")],
+    ["crawler POST /mcp", () => request(app).post("/mcp").set("user-agent", "SomeBot/1.0").send({})],
+  ])("%s restates no tool count, network, provider or fee", async (_route, get) => {
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(res.body.description).toBeTruthy();
+    expect(res.body.description).not.toMatch(
+      /\b(five|seven|\d+) tools\b|polygon|solana|exa|venice|io\.net|99\/1|on top|agent_quote|quote_split/i,
+    );
   });
 });
 

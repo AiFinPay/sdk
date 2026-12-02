@@ -6,6 +6,19 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Remote MCP catalog and directory calculator state the current model — mcp-http 2.3.1, MCP 2.21.1
+
+- `GET /`, `GET /mcp` and the crawler answer on `@aifinpay/mcp-http` listed a
+  fixed set of tool names and described "Five" or "Seven tools" settling on
+  "Polygon and Solana mainnet" with a "99/1" split. The description now names
+  no tool count, network, provider or fee, and `GET /` carries the tool list
+  the installed `@aifinpay/mcp` registers, as `GET /mcp` already did; each
+  entry is `{ name, description }` (the fixed list used `desc`).
+- The directory server's `quote_cost` splits a price by the fee profile the
+  backend publishes instead of the deprecated fee-on-top route: see
+  `mcp/CHANGELOG.md` 2.21.1.
+- A host serving an older build keeps the old text until it is redeployed.
+
 ## CI runs the gate, deployments and mcp-http suites; agent notes corrected
 
 - CI gains `gate`, `deployments` (Node 22/24/26) and `mcp-http` jobs. Before,

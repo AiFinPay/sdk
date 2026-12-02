@@ -59,6 +59,14 @@ describe("createDirectoryServer", () => {
     expect(client.getInstructions()).toContain("does NOT move money");
   });
 
+  it("describes the current fee model and names no network of its own", async () => {
+    const client = await connect();
+    const { tools } = await client.listTools();
+    const text = [client.getInstructions(), ...tools.map((t) => t.description)].join("\n");
+    expect(text).not.toMatch(/fee-on-top|on top of|creator fee|Solana mainnet/i);
+    expect(tools.find((t) => t.name === "quote_cost")?.description).toContain("inside the quoted price");
+  });
+
   it("wraps a public GET and returns structuredContent", async () => {
     const calls = stubFetch({ providers: [{ name: "exa" }] });
     const client = await connect();
@@ -75,25 +83,103 @@ describe("createDirectoryServer", () => {
     expect(calls).toEqual(["https://api.example.test/providers/..%2Fadmin%3Fx%3D1"]);
   });
 
-  it("maps quote_cost to the quote-split units of each chain and asset", async () => {
-    const calls = stubFetch({});
+  const DISCOVERY = {
+    served_networks: ["polygon", "base"],
+    settlement: {
+      economics: {
+        aifp1: {
+          model: "gross-inclusive",
+          profile_id: "aifp1-gross-inclusive-100-0-v1",
+          treasury_bps: 100,
+          ip_creator_bps: 0,
+        },
+      },
+    },
+  };
+
+  it("quote_cost splits the quoted price by the published fee profile, nothing on top", async () => {
+    const calls = stubFetch(DISCOVERY);
     const client = await connect();
-    await client.callTool({ name: "quote_cost", arguments: { chain: "solana", amount: "1000" } });
-    await client.callTool({ name: "quote_cost", arguments: { chain: "polygon", amount: "2000", asset: "usdc" } });
-    await client.callTool({ name: "quote_cost", arguments: { chain: "polygon", amount: "3000" } });
-    expect(calls).toEqual([
-      "https://api.example.test/b2b/quote-split?merchant_amount_lamports=1000",
-      "https://api.example.test/b2b/quote-split?merchant_amount_units=2000&asset=USDC",
-      "https://api.example.test/b2b/quote-split?merchant_amount_wei=3000",
-    ]);
+    const res = await client.callTool({
+      name: "quote_cost",
+      arguments: { chain: "Polygon", amount: "1000000", asset: "usdc" },
+    });
+    expect(res.isError).toBeFalsy();
+    expect(calls).toEqual(["https://api.example.test/.well-known/x402.json"]);
+    expect(res.structuredContent).toMatchObject({
+      protocol: "AIFP-1",
+      model: "gross-inclusive",
+      profile_id: "aifp1-gross-inclusive-100-0-v1",
+      chain: "polygon",
+      asset: "USDC",
+      bps: { treasury: 100, ip_creator: 0, denominator: 10000 },
+      total: "1000000",
+      treasury_fee: "10000",
+      ip_creator_fee: "0",
+      merchant: "990000",
+    });
+    expect(JSON.stringify(res.structuredContent)).not.toMatch(/fee-on-top|quote-split/i);
   });
 
-  it("refuses an unknown chain without calling upstream", async () => {
-    const calls = stubFetch({});
+  it("quote_cost floors the fee as the settlement contract does", async () => {
+    stubFetch(DISCOVERY);
     const client = await connect();
-    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "base", amount: "1" } });
+    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "base", amount: "199" } });
+    expect(res.structuredContent).toMatchObject({ total: "199", treasury_fee: "1", merchant: "198" });
+  });
+
+  it("quote_cost takes a network name in the form network_stats prints", async () => {
+    stubFetch(DISCOVERY);
+    const client = await connect();
+    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "base-mainnet", amount: "1000" } });
+    expect(res.structuredContent).toMatchObject({ chain: "base", merchant: "990" });
+  });
+
+  it("quote_cost refuses a network the backend does not serve", async () => {
+    stubFetch(DISCOVERY);
+    const client = await connect();
+    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "solana", amount: "1000" } });
     expect(res.isError).toBe(true);
-    expect(calls).toEqual([]);
+    expect(JSON.stringify(res.content)).toContain("polygon, base");
+  });
+
+  it.each([
+    ["no economics", { served_networks: ["polygon"], settlement: {} }],
+    [
+      "another model",
+      {
+        ...DISCOVERY,
+        settlement: { economics: { aifp1: { model: "fee-on-top", treasury_bps: 100, ip_creator_bps: 1 } } },
+      },
+    ],
+    [
+      "a fee that is not basis points",
+      { ...DISCOVERY, settlement: { economics: { aifp1: { model: "gross-inclusive", treasury_bps: "1%" } } } },
+    ],
+  ])("quote_cost gives no figures when discovery has %s", async (_why, body) => {
+    stubFetch(body);
+    const client = await connect();
+    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "polygon", amount: "1000" } });
+    expect(res.isError).toBe(true);
+    expect(res.structuredContent).toBeUndefined();
+  });
+
+  it.each(["0", "-5", "1.5", "1e6", ""])(
+    "quote_cost refuses the amount %j without calling upstream",
+    async (amount) => {
+      const calls = stubFetch(DISCOVERY);
+      const client = await connect();
+      const res = await client.callTool({ name: "quote_cost", arguments: { chain: "polygon", amount } });
+      expect(res.isError).toBe(true);
+      expect(calls).toEqual([]);
+    }
+  );
+
+  it("quote_cost refuses an amount too small to carry the fee", async () => {
+    stubFetch(DISCOVERY);
+    const client = await connect();
+    const res = await client.callTool({ name: "quote_cost", arguments: { chain: "polygon", amount: "50" } });
+    expect(res.isError).toBe(true);
   });
 
   it("reports an upstream error as a tool error", async () => {
