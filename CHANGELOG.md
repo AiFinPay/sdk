@@ -17,6 +17,11 @@ from the corresponding CI or payment artifacts.
 - The directory server's `quote_cost` splits a price by the fee profile the
   backend publishes instead of the deprecated fee-on-top route: see
   `mcp/CHANGELOG.md` 2.21.1.
+- `node server.js` (and `npm start`) exited at once without opening a port:
+  the run-directly check compared against a property that does not exist, so
+  only the tests, which import `app`, ever served a request. The check now
+  compares the resolved script path, and a test starts the program the way
+  the service units do, also through a symlinked directory.
 - A host serving an older build keeps the old text until it is redeployed.
 
 ## CI runs the gate, deployments and mcp-http suites; agent notes corrected

@@ -23,9 +23,10 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createServer, createDirectoryServer } from "@aifinpay/mcp";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const PORT = process.env.PORT || 3010;
 const PUBLIC_URL = process.env.MCP_PUBLIC_URL || "https://mcp.aifinpay.io/mcp";
@@ -436,9 +437,9 @@ app.delete("/mcp", async (req, res) => {
 });
 
 // Only start the server when run directly (not imported for testing).
-const _isMain = process.argv[1] &&
-  new URL(process.argv[1], "file://").href === import.meta.url.href;
-if (_isMain) {
+const isMain =
+  Boolean(process.argv[1]) && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
+if (isMain) {
   app.listen(PORT, () => {
     sessionLog("info", `listening on :${PORT}, profile=${MCP_PROFILE}, public URL ${PUBLIC_URL}`);
     sessionLog("info", `oauth: required=${AUTH_REQUIRED} issuer=${ISSUER || "(none)"} resource=${RESOURCE}`);
