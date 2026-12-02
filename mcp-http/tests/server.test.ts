@@ -26,6 +26,8 @@ describe("GET /", () => {
     const res = await request(app).get("/");
     expect(res.status).toBe(200);
     expect(res.body.server).toBe("@aifinpay/mcp-http");
+    expect(res.body.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(res.body.mcp_version).toMatch(/^\d+\.\d+\.\d+/);
     expect(res.body.protocol).toBe("Model Context Protocol");
     expect(res.body.transport).toBe("Streamable HTTP");
     expect(res.body.mcp_endpoint).toContain("/mcp");
@@ -137,6 +139,8 @@ describe("GET /mcp", () => {
     const res = await request(app).get("/mcp");
     expect(res.status).toBe(200);
     expect(res.body.server).toBe("@aifinpay/mcp-http");
+    expect(res.body.version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(res.body.mcp_version).toMatch(/^\d+\.\d+\.\d+/);
     expect(res.body.tools).toBeInstanceOf(Array);
     expect(res.body.tools.length).toBeGreaterThan(0);
   });

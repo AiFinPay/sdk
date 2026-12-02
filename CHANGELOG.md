@@ -6,6 +6,13 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Catalog GETs report package versions — mcp-http 2.3.0
+
+- `GET /` and `GET /mcp` (without a session) on `@aifinpay/mcp-http` return
+  `version` (this transport) and `mcp_version` (the `@aifinpay/mcp` build it
+  serves), read from the installed package manifests. Check a deployment with
+  `curl -s https://mcp.aifinpay.io/mcp | jq '{version, mcp_version}'`.
+
 ## Dependency security overrides — MCP 2.21.0, wallet 2.1.0, gate 0.16.0
 
 - `cross-spawn` (GHSA-ghv9-86vm-4v8m, critical) is pinned to `^7.1.0` in `mcp/`, `mcp-http/`,

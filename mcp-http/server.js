@@ -24,9 +24,21 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createServer, createDirectoryServer } from "@aifinpay/mcp";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 
 const PORT = process.env.PORT || 3010;
 const PUBLIC_URL = process.env.MCP_PUBLIC_URL || "https://mcp.aifinpay.io/mcp";
+
+// Versions reported by the public catalog GETs: this transport and the
+// @aifinpay/mcp build it actually serves (its exports hide package.json, so
+// read it next to the resolved entry point, dist/index.js).
+const readVersion = (file) => JSON.parse(readFileSync(file, "utf8")).version;
+const VERSION = readVersion(new URL("./package.json", import.meta.url));
+const MCP_VERSION = readVersion(
+  join(dirname(createRequire(import.meta.url).resolve("@aifinpay/mcp")), "..", "package.json"),
+);
 
 // Profile selects WHICH MCP server this process serves:
 //   connector (default) — full BYO-MCP server (createServer), payment execution,
@@ -84,6 +96,8 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/", (_req, res) =>
   res.json({
     server: "@aifinpay/mcp-http",
+    version: VERSION,
+    mcp_version: MCP_VERSION,
     protocol: "Model Context Protocol",
     transport: "Streamable HTTP",
     mcp_endpoint: PUBLIC_URL,
@@ -395,6 +409,8 @@ app.get("/mcp", async (req, res) => {
     res.set("cache-control", "public, max-age=300");
     res.json({
       server:          "@aifinpay/mcp-http",
+      version:         VERSION,
+      mcp_version:     MCP_VERSION,
       protocol:        "Model Context Protocol",
       transport:       "Streamable HTTP",
       protocol_version: "2024-11-05",
