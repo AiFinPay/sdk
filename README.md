@@ -16,18 +16,18 @@ npm/PyPI for published versions and CI artifacts for the exact source/pack input
 that were exercised. Neither a source version nor this README proves publication
 or production readiness.
 
-| Package                                |   Install                        |
-| -------------------------------------- | | ------------------------------ |
-| `aifinpay-agent` (Python)              |                                                                                                                                    | `pip install aifinpay-agent`   |
-| `aifinpay-gate` (Python merchant gate) |                                                                                                                                               | `pip install aifinpay-gate`    |
-| `@aifinpay/agent` (Node / TypeScript)  |                                                                                                                                    | `npm install @aifinpay/agent`  |
-| `@aifinpay/mcp`                        |                                                                                                                             | `npx @aifinpay/mcp`            |
-| `@aifinpay/mcp-http`                   |                                                                                                                                              | Streamable HTTP wrapper        |
-| `@aifinpay/skill`                      | | `npm install @aifinpay/skill`  |
-| `@aifinpay/gate`                       |                                                                                                                                               | `npm install @aifinpay/gate`   |
-| `@aifinpay/wallet`                     |                                                                                                                                              | `npm install @aifinpay/wallet` |
-| `@aifinpay/analytics`                  |                                                                                                                                    | SDK telemetry, on by default   |
-| `@aifinpay/deployments`                |                                                                                                                                            | deployment registry package    |
+| Package                                | Install                          |
+| -------------------------------------- | -------------------------------- |
+| `aifinpay-agent` (Python)              | `pip install aifinpay-agent`     |
+| `aifinpay-gate` (Python merchant gate) | `pip install aifinpay-gate`      |
+| `@aifinpay/agent` (Node / TypeScript)  | `npm install @aifinpay/agent`    |
+| `@aifinpay/mcp`                        | `npx -y @aifinpay/mcp@latest`    |
+| `@aifinpay/mcp-http`                   | Streamable HTTP wrapper          |
+| `@aifinpay/skill`                      | `npx skills add AiFinPay/skill`  |
+| `@aifinpay/gate`                       | `npm install @aifinpay/gate`     |
+| `@aifinpay/wallet`                     | `npm install @aifinpay/wallet`   |
+| `@aifinpay/analytics`                  | SDK telemetry, on by default     |
+| `@aifinpay/deployments`                | deployment registry package      |
 
 ## Solana paid access
 
@@ -75,7 +75,8 @@ The current `@aifinpay/mcp` source registers these tools:
 | `agent_address`          | Read the current EVM, Solana and Casper public addresses.                                                                                                                                                                   |
 | `agent_reload`           | Reload configured local wallet files without starting a new conversation.                                                                                                                                                   |
 | `agent_claim_self`       | Link the agent to its owner's dashboard with a one-time URL from dash.aifinpay.io. Signs only an AiFinPay claim challenge for the agent's own address; moves no funds.                                                      |
-| `payable_fetch`          | **Only when the owner enables payments.** Fetch a GET resource from an owner-approved AIFP-1 merchant, buying a prepaid batch on the explicitly configured EVM v1.4 chain within owner limits; Polygon remains the default. |
+| `payable_fetch`          | Fetch a GET resource from an AIFP-1 merchant, buying a prepaid batch on splitter v1.4 within the owner's limits. Polygon is the default; another chain needs explicit owner selection. Signs only with a persistent wallet. |
+| `payment_setup_status`   | Report what a payment still needs: wallet (persistent or ephemeral), ceiling and limit sources, balance, `funding`, dashboard Controls and `next_step`. Signs nothing. |
 | `agent_quota`            | Read the agent's quota.                                                                                                                                                                                                     |
 | `agent_history`          | Read indexed AiFinPay payment history or retained receipt history.                                                                                                                                                          |
 | `agent_passport_resolve` | Resolve a public Agent Passport identity and verified wallet bindings.                                                                                                                                                      |
@@ -87,7 +88,9 @@ The current `@aifinpay/mcp` source registers these tools:
 
 With `AIFINPAY_MODE=dev`, an additional `dev_payment_quote` tool is available for dev-only quote inspection.
 
-**Without owner payment configuration the MCP server is read-only:** it signs no payment, and creating an invoice or quote is not a completed payment. `payable_fetch` is registered — and signs and broadcasts locally — only when the owner sets `AIFINPAY_PAYMENTS_ENABLED=1` together with `AIFINPAY_MAX_USD`, `AIFINPAY_DAILY_USD`, `AIFINPAY_GATEWAY_ORIGINS` and a native gas cap (`AIFINPAY_MAX_GAS`; legacy `AIFINPAY_MAX_GAS_POL` is Polygon-only). Incomplete enabled configuration refuses startup. See [mcp/README.md](./mcp/README.md).
+**Since MCP 2.12.1 payments are on by default.** A persistent wallet created with `init` can pay with no payment env at all, within a built-in ceiling of **$5 per payment and $20 per 24 hours**, and only to merchants whose site AiFinPay reports as verified (the payee comes from the backend-signed quote, never from the 402). An ephemeral wallet signs nothing, and an unfunded one has nothing to spend. The working limits are the owner's dashboard Controls. First payment: **init → fund → link (`agent_claim_self`) → pay (`payable_fetch`)**; `payment_setup_status` names the next missing step.
+
+Env values are optional and only narrow the defaults: `AIFINPAY_MAX_USD` / `AIFINPAY_DAILY_USD` can only lower the ceiling (a higher value refuses startup), `AIFINPAY_GATEWAY_ORIGINS` limits payable sites to exact HTTPS origins, `AIFINPAY_MAX_GAS_POL` (Polygon, default `0.3`) or `AIFINPAY_MAX_GAS` (other chains) caps gas, and `AIFINPAY_PAYMENTS_ENABLED=0` turns payments off. A quote or settlement invoice alone is not a completed payment. See [mcp/README.md](./mcp/README.md).
 
 Legacy tools such as `agent_call`, `agent_quote`, `pay_with_split` and `quote_split` are not registered by the current MCP server.
 

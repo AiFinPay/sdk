@@ -1,5 +1,10 @@
 # @aifinpay/wallet — changelog
 
+## 2.1.0 — dependency security overrides
+
+- `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only
+  through the dev toolchain). No API or keystore change.
+
 ## 2.0.0 — deprecated API and legacy-solana removed
 
 Breaking. Standard and indexed addresses and the keystore format are

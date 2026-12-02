@@ -5,7 +5,7 @@ Light agent wallet (Solana + EVM + NEAR + Aptos + Tron) with 4 tiny crypto deps 
 ## Scope
 
 - This package only. Do not touch `gate/`, `mcp/`, `mcp-http/`, `node/`, `python/`.
-- Source is 4 files: `src/derive.ts`, `src/index.ts`, `src/cli.ts`, `scripts/check-libsecret.js`.
+- Source: `src/derive.ts`, `src/index.ts`, `src/cli.ts`; dev helper `scripts/create-wallet.ts`.
 
 ## Commands
 
@@ -42,11 +42,10 @@ export AIFINPAY_WALLET_PASSPHRASE=$(cat ~/.aifinpay/secrets/passphrase)
 npx @aifinpay/wallet show
 ```
 
-**Recommended:** Store passphrase in `~/.aifinpay/secrets/passphrase` (mode 600) for persistence across reboots. Add to `~/.bashrc` for auto-load:
-
-```bash
-echo 'export AIFINPAY_WALLET_PASSPHRASE=$(cat ~/.aifinpay/secrets/passphrase)' >> ~/.bashrc
-```
+**Recommended:** Store the passphrase in `~/.aifinpay/secrets/passphrase` (mode 600) and
+export it only in the environment of the agent process that needs it (its launcher or
+service unit). Do not export it from `~/.bashrc`: that hands it to every process started
+from any shell.
 
 ## Library Usage
 

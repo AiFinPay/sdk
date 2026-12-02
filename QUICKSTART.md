@@ -44,7 +44,8 @@ Then ask the MCP client to call `agent_reload` and `agent_address`.
 - `agent_address`
 - `agent_reload`
 - `agent_claim_self` — link the agent to its owner's dashboard; signs only an AiFinPay claim challenge for its own address
-- `payable_fetch` — registered only when the owner enables payments (see below)
+- `payable_fetch` — buy access within the owner's limits (on by default since MCP 2.12.1, see below)
+- `payment_setup_status` — what a payment still needs and the next step; signs nothing
 - `agent_quota`
 - `agent_history`
 - `agent_passport_resolve`
@@ -56,7 +57,7 @@ Then ask the MCP client to call `agent_reload` and `agent_address`.
 
 `dev_payment_quote` is available only when `AIFINPAY_MODE=dev`.
 
-Without owner payment configuration no MCP tool signs or broadcasts a payment, and the settlement invoice tools only prepare and validate non-signing instructions. `payable_fetch` signs locally only when the owner enables payments with exact origins, purchase/daily limits and the selected family's gas or fee/rent cap. Configuration does not activate a route; the SDK also checks deployment and quote bindings. See [mcp/README.md](./mcp/README.md) and [configuration validation](mcp/src/config.ts).
+Since MCP 2.12.1 payments are on by default: with a persistent wallet, `payable_fetch` signs locally within a built-in ceiling of $5 per payment and $20 per 24 hours, and pays only merchants whose site AiFinPay reports as verified. An ephemeral wallet signs nothing. The owner sets the working limits in the dashboard Controls; env overrides (`AIFINPAY_MAX_USD`, `AIFINPAY_DAILY_USD`, `AIFINPAY_GATEWAY_ORIGINS`, gas caps) can only narrow them, and `AIFINPAY_PAYMENTS_ENABLED=0` turns payments off. The settlement invoice tools only prepare and validate non-signing instructions. Configuration does not activate a route; the SDK also checks deployment and quote bindings. See [mcp/README.md](./mcp/README.md) and [configuration validation](mcp/src/config.ts).
 
 Legacy `agent_call`, `agent_quote`, `pay_with_split` and `quote_split` are not registered by the current MCP server.
 

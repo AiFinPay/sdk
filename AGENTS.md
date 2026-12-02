@@ -55,6 +55,11 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `deployments/` — `@aifinpay/deployments` (canonical registry grabber).
 - `python/` — `aifinpay-agent` (Python SDK).
 - `skill/` — moved-repo README only. Canonical `@aifinpay/skill` is the sibling `aifinpay-skill/agent/skills/`; the MCP build copies its installed payer guide into `mcp/skills/SKILL.md`.
+- `python-gate/` — `aifinpay-gate` (Python port of `@aifinpay/gate`, ASGI/WSGI). Held to the Node gate by `tests/fixtures/parity.json`, regenerated from the built `gate/`.
+- `conformance/` — language-neutral gate vectors and an HTTP runner (`SPEC.md`); drives both the Node and Python gates in CI. Not published.
+- `contract-fixtures/` — backend-generated AIFP-1 402/quote/receipt fixtures (produced in aifinpay-web), replayed by `node/` and `python/` tests. Do not hand-edit; regenerate upstream.
+- `scripts/` — repo-level CI checks (version gate, MCP source cohort, compat checks).
+- `docs/` — ADRs, architecture, security and review notes.
 - `examples/` — working reference bridges and framework integrations; syntax-checked in CI, not installed.
 - There is no authored root `skills/` mirror; `.agents/skills/` contains local development skills.
 
@@ -64,6 +69,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - Each package is built/tested independently from its own directory:
   - `npm run build` then `npm test` in `node/`, `wallet/`, `mcp/`, `gate/`, `analytics/`, `deployments/`.
   - `python -m pip install -e . pytest` then `python -m pytest tests -q` in `python/`.
+  - `python-gate/`: build `gate/` first, then `node scripts/gen-parity-fixtures.mjs --check`, `python -m pip install -e . -e ../python pytest flask fastapi httpx`, `python -m pytest tests -q`.
 - `node/`: run `npm run registry:check` **before** `npm run build`. It verifies `src/generated/*.generated.ts` against the installed `@aifinpay/deployments` package. Never hand-edit generated files; change the `@aifinpay/deployments` inputs or `scripts/generate-*.mjs`, then run `registry:sync`.
 - `node/`: `npm run registry:sync` regenerates `src/generated/splitterRoutes.generated.ts` and the EVM/Solana/Aptos/NEAR deployment tables in `src/generated/` from `@aifinpay/deployments`. `npm run registry:check` verifies them in CI.
 - `deployments/`: run `npm run build` then `npm run registry:build` to refresh `registry/splitter/evm/v1.4/deployments.json` and `registry/splitter/solana/deployments.json` from upstream repos.

@@ -1,5 +1,10 @@
 # Changelog
 
+## @aifinpay/gate 0.18.0 — dependency security overrides
+
+- `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only
+  through the dev toolchain). `GATE_VERSION` carries 0.16.0. No API change.
+
 ## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
 
 - v3 self-hosted quota receipts are metered by `receiptJournal` when one is configured, otherwise by a shared durable store (`RedisStore`) as in 0.16; a process-local store still returns 503.

@@ -4,29 +4,31 @@ Project memory. Root `AGENTS.md` is the single source of truth — read it first
 
 @AGENTS.md
 @node_modules/@daochild/agents-config/AGENTS.md
-@node_modules/@daochild/agents-config/.claude/rules/programming-best-practices.md
-@node_modules/@daochild/agents-config/.agents/rules/sdlc-gates.md
+@node_modules/@daochild/agents-config/instructions/rules/sdlc-gates.md
 
 ## Shared SDLC wiring (from `@daochild/agents-config`)
 
-Unlike `opencode.json`, Claude Code has no config hook to inherit agents/skills
-from `node_modules` — so start sessions with the shared package as an added
-directory instead:
+The shared package keeps its agents, commands, rules and skills under
+`node_modules/@daochild/agents-config/instructions/` (`agent/`, `command/`,
+`rules/`, `skills/`). It ships them in OpenCode form, wired by `opencode.json`;
+it ships no `.claude/` agents or commands, so `claude --add-dir` does not
+register them in Claude Code.
 
-```bash
-claude --add-dir node_modules/@daochild/agents-config
-```
+- SDLC roles: read the role prompt in `instructions/agent/sdlc-*.md` and the
+  flow in `instructions/command/sdlc.md` when a task asks for that role or flow.
+- Shared skills (`sdlc-regulatory`, `senior-*`, …): read
+  `instructions/skills/<name>/SKILL.md` from the package.
 
-That loads its `.claude/skills/` (`sdlc-regulatory`), `.claude/commands/`
-(`/sdlc`), and `.claude/agents/` (orchestrator + 9 roles) for the session.
-Do not copy those files into this repo — inherit, don't duplicate.
+Do not copy those files into this repo — inherit, don't duplicate. When the
+package is updated, check that every path above and in `opencode.json` still
+exists.
 
 ## Claude Code-specific notes
 
-- Repo skills live in `.agents/skills/` (`yagni-principle`, `grill-me`); shared
-  domain skills (auditors, `sdlc-regulatory`) are inherited from
-  `node_modules/@daochild/agents-config/.agents/skills/` — load via the Skill
-  tool, do not copy them into this repo.
+- Repo skills live in `.agents/skills/` (`yagni-principle`, `grill-me`,
+  `node-developer`); the shared `security-audit` skill is in
+  `node_modules/@daochild/agents-config/.agents/skills/`. Do not copy shared
+  skills into this repo.
 - Always verify against the `node/`, `python/`, `gate/`, `mcp/`, `wallet/`
   package scopes in root `AGENTS.md` before editing outside the task's package.
 - Keystore `~/.aifinpay/agent.json` is off-limits: never read, edit, or print it.

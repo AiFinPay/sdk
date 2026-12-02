@@ -6,6 +6,37 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## CI runs the gate, deployments and mcp-http suites; agent notes corrected
+
+- CI gains `gate`, `deployments` (Node 22/24/26) and `mcp-http` jobs. Before,
+  `gate/` was only built for conformance and its unit suite never ran;
+  `deployments/` and `mcp-http/` tests did not run at all. No package version
+  changes.
+- `gate/tests/contract-parity.test.ts` matches the hosted gate's
+  `store.spendCredit(payload.sub, merchantId, w, …)` call without pinning its
+  full argument list, so an added options argument no longer fails parity.
+- Agent notes: root `AGENTS.md` lists `python-gate/`, `conformance/`,
+  `contract-fixtures/`, `scripts/` and `docs/`; `python-gate/AGENTS.md` is new;
+  `wallet/AGENTS.md` names the real source files and no longer advises exporting
+  the wallet passphrase from `~/.bashrc`; `python/AGENTS.md` states the
+  CHANGELOG-based version rule and reads networks from `payment_chains.py`.
+
+## Catalog GETs report package versions — mcp-http 2.3.0
+
+- `GET /` and `GET /mcp` (without a session) on `@aifinpay/mcp-http` return
+  `version` (this transport) and `mcp_version` (the `@aifinpay/mcp` build it
+  serves), read from the installed package manifests. Check a deployment with
+  `curl -s https://mcp.aifinpay.io/mcp | jq '{version, mcp_version}'`.
+
+## Dependency security overrides — MCP 2.21.0, wallet 2.1.0, gate 0.16.0
+
+- `cross-spawn` (GHSA-ghv9-86vm-4v8m, critical) is pinned to `^7.1.0` in `mcp/`, `mcp-http/`,
+  `wallet/` and `gate/`; `ws` (GHSA-37g9-w4hg-h9qr, high) to `^7.5.14` / `^8.23.0` in `mcp/`
+  and `>=8.23.0` in `mcp-http/` (2.2.0, private). Verify with
+  `npm audit --omit=dev --audit-level=high` in each package.
+- MCP 2.21.0 and `mcp-http` 2.2.0 depend on `@aifinpay/agent` 3.0.1 and also releases the splitter v1.2/v1.3 deprecation
+  (`settlement_routes` returns `{ v14 }` only).
+
 ## @aifinpay/gate 0.17.0 — authoritative receipt admission (unreleased)
 
 - v3 self-hosted quota receipts are metered by `receiptJournal` when one is configured, otherwise by a shared durable store (`RedisStore`) as in 0.16; a process-local store still returns 503.

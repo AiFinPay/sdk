@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased — splitter v1.2 and v1.3 deprecated
+## 2.21.0 — splitter v1.2 and v1.3 deprecated; dependency security overrides
 
+- `overrides` pins `ws` to `^7.5.14` / `^8.23.0` (GHSA-37g9-w4hg-h9qr, high; reached
+  through `viem` and `@solana/web3.js`) and `cross-spawn` to `^7.1.0`
+  (GHSA-ghv9-86vm-4v8m, critical; reached through `@modelcontextprotocol/sdk`). Overrides
+  apply to this package's own install and CI, not to consumers installing it
+  from npm. `server.json` and `smithery.yaml` carry 2.21.0.
+- Depends on `@aifinpay/agent` 3.0.1 (was 2.18.0), which brings
+  `@aifinpay/wallet` 2.0.0. The MCP reads addresses only through the agent
+  (`evmAddress`, `solanaAddress`, `casperAddress`), which 3.x keeps.
 - `settlement_routes` no longer queries `GET /v1/settlement/routes` and no
   longer returns the `legacy_v13` section. Splitter v1.2 and v1.3 are
   deprecated and not recommended for use; every served network settles on
