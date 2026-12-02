@@ -459,6 +459,21 @@ function wallet110Keystore(seedHex: string, passphrase: string) {
   };
 }
 
+/** An encrypted keystore as `npx @aifinpay/mcp init` writes it: the Solana
+ *  secret sealed, no seed, no mode (mcp/bin/aifinpay-mcp.js). */
+function mcpInitKeystore(seedHex: string, passphrase: string) {
+  const { seedHex: _seed, derivationMode: _mode, ...store } = wallet110Keystore(seedHex, passphrase);
+  const salt = Buffer.from(store.salt, "base64");
+  const iv = Buffer.from(store.iv, "base64");
+  const secret = deriveWallet(seedHex, { mode: "legacy-solana" }).keys.solanaSecretKeyB58;
+  const cipher = createCipheriv("aes-256-gcm", mcpKey(passphrase, salt.toString("base64")), iv);
+  const ct = Buffer.concat([cipher.update(secret, "utf8"), cipher.final()]);
+  return { ...store, tag: cipher.getAuthTag().toString("base64"), ct: ct.toString("base64") };
+}
+
+/** `randomBytes(24).toString("base64url")` often has no "-" or "_". */
+const MCP_INIT_PASSPHRASE = "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFi";
+
 describe("the encrypted keystore format", () => {
   it.each([
     ["standard", []],
@@ -538,6 +553,34 @@ describe("interoperability with @aifinpay/mcp", () => {
     writeFileSync(keystorePath(), JSON.stringify({ secretB58, created: "2026-09-01T00:00:00.000Z" }), { mode: 0o600 });
     await run("show", []);
     expect(printed("EVM")).toBe(SDK["11".repeat(32)].evm);
+  });
+
+  it("show and export read the encrypted keystore `npx @aifinpay/mcp init` writes", async () => {
+    mkdirSync(home(), { recursive: true, mode: 0o700 });
+    const seed = "11".repeat(32);
+    const written = JSON.stringify(mcpInitKeystore(seed, MCP_INIT_PASSPHRASE));
+    writeFileSync(keystorePath(), written, { mode: 0o600 });
+    process.env.AIFINPAY_WALLET_PASSPHRASE = MCP_INIT_PASSPHRASE;
+    await run("show", []);
+    expect(printed("EVM")).toBe(SDK[seed].evm);
+    expect(printed("Solana")).toBe(SDK[seed].solana);
+    out = [];
+    await run("export", []);
+    expect(out.join("")).toBe(`${seed}\n`);
+    expect(readFileSync(keystorePath(), "utf8")).toBe(written);
+  });
+
+  it("a passphrase that does not open the keystore is refused as such, whatever its strength", async () => {
+    mkdirSync(home(), { recursive: true, mode: 0o700 });
+    writeFileSync(keystorePath(), JSON.stringify(mcpInitKeystore("11".repeat(32), MCP_INIT_PASSPHRASE)), {
+      mode: 0o600,
+    });
+    for (const wrong of ["short", "Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFj", STRONG]) {
+      process.env.AIFINPAY_WALLET_PASSPHRASE = wrong;
+      await expect(run("show", [])).rejects.toThrow("does not open this keystore");
+      await expect(run("export", [])).rejects.toThrow("does not open this keystore");
+    }
+    expect(out.join("")).toBe("");
   });
 });
 
