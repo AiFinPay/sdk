@@ -4,7 +4,7 @@
 //   const merchant = new AifpMerchant();                       // env: AIFP_MERCHANT_ID / _SECRET
 //   await merchant.ensureResources([{ route_pattern: "/api/search", type: "api", tier: "complex" }]);
 //   const registry = new ResourceRegistry({ merchant }); registry.start();
-//   app.use(aifpGate({ merchantId: merchant.merchantId, registry, store: redisStore(redis) }));
+//   app.use(aifpGate({ merchantId: merchant.merchantId, registry, receiptJournal: postgresReceiptJournal(pool) }));
 //
 // Line 2 also makes the endpoint appear in the AiFinPay dashboard — the SDK
 // and the panel write the same registry, so there is nothing to sync.
@@ -109,6 +109,7 @@ export {
 export type {
   AifpContext,
   AifpReceiptClaims,
+  CryptoPaymentMetadata,
   AifpResource,
   GateErrorBody,
   GateEvent,
@@ -159,3 +160,12 @@ export type {
   UUID,
   UTC,
 } from "./reporter.js";
+
+export type {
+  ReceiptJournal,
+  ReceiptAdmission,
+  ReceiptAdmissionResult,
+  ReceiptRefund,
+} from "./stores/receipt-journal.js";
+export { postgresReceiptJournal, POSTGRES_RECEIPT_JOURNAL_MIGRATION } from "./stores/postgres-journal.js";
+export type { JournalPostgresQuery } from "./stores/postgres-journal.js";

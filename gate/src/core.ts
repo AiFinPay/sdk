@@ -26,6 +26,11 @@ import type {
 } from "./types.js";
 import { MemoryStore } from "./stores/memory.js";
 import type { GateStore } from "./stores/types.js";
+import type { ReceiptJournal, ReceiptRefund } from "./stores/receipt-journal.js";
+
+// A handler can refund only the exact context this gate granted. Neither a
+// request header nor a reconstructed context can mint a journal refund.
+const journalRefunds = new WeakMap<AifpContext, { journal: ReceiptJournal; input: ReceiptRefund }>();
 import { createVerifier } from "./verify.js";
 import { buildChallenge } from "./challenge.js";
 import { licenseHeaders, receiptLicense } from "./license.js";
@@ -71,6 +76,8 @@ export interface GateOptions {
    */
   mode?: GateMode;
   store?: GateStore;
+  /** Authoritative admission journal for v3 self-hosted receipts; without it only a shared durable store (Redis) meters them. */
+  receiptJournal?: ReceiptJournal;
   issuer?: string;
   jwksUri?: string;
   /** Pin the key set; skips all network I/O. */
@@ -702,6 +709,24 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
         `receipt type "${payload.typ_aifp}" is not spendable — this endpoint needs a quota receipt`
       );
     }
+    if (payload.metering_version === 3) {
+      if (payload.metering_authority !== "self_hosted") {
+        return forbid(resource, weight, "v3 quota receipt requires self_hosted metering authority");
+      }
+      // Without a journal, only one shared durable store may meter v3; a process-local meter gives every worker its own budget.
+      if (!options.receiptJournal && (store.durable !== true || store.sharedAcrossProcesses !== true)) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { "Cache-Control": NO_STORE, "Retry-After": "30" },
+          body: {
+            error: "AIFP-503-METER",
+            detail:
+              "v3 self-hosted receipts require a receipt journal or one shared durable quota store; no units were spent",
+          },
+        };
+      }
+    }
     // Belt and braces for the same class: any future token that reaches here
     // without the meter's key must be refused rather than metered at
     // `used:undefined`. The meter has exactly one id and this is it.
@@ -773,7 +798,10 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
     // A single-use receipt has no counter headroom to protect it, so replay is
     // checked explicitly. A multi-use batch does not need it: replaying it just
     // spends it, which is what it is for.
-    const wantsReplayCheck = replayMode === "always" || (replayMode === "auto" && limit <= 1);
+    const wantsReplayCheck =
+      (payload.metering_version === 3 && limit <= 1) ||
+      replayMode === "always" ||
+      (replayMode === "auto" && limit <= 1);
     // No nonce means no way to tell a first spend from a replay. Keying on
     // `undefined` would not fail open, it would fail WEIRD: every nonce-less
     // receipt in the process shares one counter, so the first is served and
@@ -808,40 +836,99 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
       };
     }
 
-    let nonceKey: string | undefined;
-    if (wantsReplayCheck) {
-      nonceKey = `${keyPrefix}nonce:${payload.nonce}`;
-      let seen: number;
+    let used: number;
+    let grantedUsage: ReceiptRefund | undefined;
+    if (payload.metering_version === 3 && options.receiptJournal) {
+      const journal = options.receiptJournal;
+      if (
+        ![limit, weight, payload.exp, clockToleranceSec].every(Number.isSafeInteger) ||
+        weight <= 0 ||
+        payload.exp < 0 ||
+        clockToleranceSec < 0 ||
+        clockToleranceSec > 86400
+      ) {
+        return forbid(resource, weight, "invalid v3 journal quota, weight, expiry or tolerance");
+      }
       try {
-        seen = await store.incrBy(nonceKey, 1, ttlMs);
+        const digest = await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+        const signedIdentity = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join(
+          ""
+        );
+        const usageId = globalThis.crypto.randomUUID();
+        const input = {
+          receiptId: payload.receipt_id,
+          merchantId,
+          network: payload.network_mode === "test" ? ("test" as const) : ("live" as const),
+          quota: limit,
+          expiresAt: payload.exp,
+          clockToleranceSec,
+          signedIdentity,
+          nonce: wantsReplayCheck ? payload.nonce : null,
+          weight,
+          usageId,
+        };
+        const admission = await journal.admit(input);
+        if (admission.status === "exhausted") return challenge(resource, weight, effectiveTier, DETAIL_QUOTA_EXHAUSTED);
+        if (admission.status === "replay") return forbid(resource, weight, "receipt already spent (single-use)");
+        if (admission.status === "conflict")
+          return forbid(resource, weight, "receipt conflicts with its immutable journal grant");
+        if (admission.status === "expired") return forbid(resource, weight, "receipt expired at the journal");
+        if (
+          admission.status !== "granted" ||
+          !Number.isSafeInteger(admission.used) ||
+          admission.used < weight ||
+          admission.used > limit
+        )
+          throw new Error("invalid journal grant");
+        used = admission.used;
+        grantedUsage = { receiptId: input.receiptId, merchantId, network: input.network, signedIdentity, usageId };
+      } catch {
+        // The database may have committed before its acknowledgement was lost.
+        // Refuse access, retain any committed debit, never compensate or retry
+        // through Redis/memory. Recovery requires durable journal evidence.
+        note({ kind: "meter_error", resource, weight, detail: "authoritative receipt journal unavailable" });
+        return {
+          ok: false,
+          status: 503,
+          headers: { "Cache-Control": NO_STORE, "Retry-After": "30" },
+          body: { error: "AIFP-503-METER", detail: "receipt journal admission could not be confirmed; access refused" },
+        };
+      }
+    } else {
+      let nonceKey: string | undefined;
+      if (wantsReplayCheck) {
+        nonceKey = `${keyPrefix}nonce:${payload.nonce}`;
+        let seen: number;
+        try {
+          seen = await store.incrBy(nonceKey, 1, ttlMs);
+        } catch (e) {
+          return storeFailure(e);
+        }
+        if (seen > 1) return forbid(resource, weight, "receipt already spent (single-use)");
+      }
+
+      const usedKey = `${keyPrefix}used:${payload.receipt_id}`;
+      try {
+        used = await store.incrBy(usedKey, weight, ttlMs);
       } catch (e) {
+        // The nonce is recorded but nothing was metered. Closed, the agent is
+        // told to retry — which a burned nonce would refuse as already spent.
+        // Open, the call is served, so the nonce stays spent.
+        if (onStoreError !== "open") await undo(store, nonceKey, 1);
         return storeFailure(e);
       }
-      if (seen > 1) return forbid(resource, weight, "receipt already spent (single-use)");
-    }
 
-    const usedKey = `${keyPrefix}used:${payload.receipt_id}`;
-    let used: number;
-    try {
-      used = await store.incrBy(usedKey, weight, ttlMs);
-    } catch (e) {
-      // The nonce is recorded but nothing was metered. Closed, the agent is
-      // told to retry — which a burned nonce would refuse as already spent.
-      // Open, the call is served, so the nonce stays spent.
-      if (onStoreError !== "open") await undo(store, nonceKey, 1);
-      return storeFailure(e);
-    }
-
-    // Post-increment compare: whichever concurrent request receives the value
-    // that crosses the limit is the one refused, exactly once. Reading first
-    // and deciding second is how a batch gets overspent. The refused call then
-    // takes back its own increment (and nonce), so the units that remain stay
-    // spendable by a call that fits; only refused increments are undone, so
-    // the units served can never exceed the limit.
-    if (used > limit) {
-      await undo(store, usedKey, weight);
-      await undo(store, nonceKey, 1);
-      return challenge(resource, weight, effectiveTier, DETAIL_QUOTA_EXHAUSTED);
+      // Post-increment compare: whichever concurrent request receives the value
+      // that crosses the limit is the one refused, exactly once. Reading first
+      // and deciding second is how a batch gets overspent. The refused call then
+      // takes back its own increment (and nonce), so the units that remain stay
+      // spendable by a call that fits; only refused increments are undone, so
+      // the units served can never exceed the limit.
+      if (used > limit) {
+        await undo(store, usedKey, weight);
+        await undo(store, nonceKey, 1);
+        return challenge(resource, weight, effectiveTier, DETAIL_QUOTA_EXHAUSTED);
+      }
     }
 
     note({
@@ -863,6 +950,10 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
       mode: "paid",
       ...(license ? { license } : {}),
     };
+    if (grantedUsage) {
+      aifp.usage_id = grantedUsage.usageId;
+      journalRefunds.set(aifp, { journal: options.receiptJournal!, input: grantedUsage });
+    }
     return {
       ok: true,
       status: 200,
@@ -979,6 +1070,17 @@ async function safeAllow(
  *  default (a refund after the response has gone out is a unit served free). */
 export async function refundUnits(store: GateStore, ctx: AifpContext, keyPrefix = "aifp:"): Promise<void> {
   if (ctx.mode !== "paid" || ctx.weight <= 0) return;
+  const admission = journalRefunds.get(ctx);
+  if (admission) {
+    try {
+      await admission.journal.refund(admission.input);
+    } catch {
+      // An uncertain refund never falls back to a counter or creates access.
+      // Safe for the Express finish callback, which cannot await a response.
+    }
+    return;
+  }
+  if (ctx.usage_id) return; // reconstructed journal context cannot refund
   await undo(store, `${keyPrefix}used:${ctx.receipt_id}`, ctx.weight);
 }
 

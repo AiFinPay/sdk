@@ -15,11 +15,11 @@ Light agent wallet (Solana + EVM + NEAR + Aptos + Tron) with 4 tiny crypto deps 
 ## CLI Usage
 
 ```bash
-npx @aifinpay/wallet              # create if absent, else show (encrypted by default)
-npx @aifinpay/wallet new          # create encrypted keystore (won't overwrite existing)
+npx @aifinpay/wallet new --index 0  # create encrypted keystore: same addresses in MCP and the full SDK
+npx @aifinpay/wallet new          # unindexed keystore: MCP runs it at different addresses
 npx @aifinpay/wallet new --plain  # create unencrypted legacy keystore (not recommended)
-npx @aifinpay/wallet new --index 0  # indexed wallet: same addresses in MCP and the full SDK
 npx @aifinpay/wallet show         # print addresses
+npx @aifinpay/wallet --help       # usage; a bare `npx @aifinpay/wallet` exits with "command required"
 npx @aifinpay/wallet export       # print the seed to back up
 ```
 
@@ -35,7 +35,7 @@ npx @aifinpay/wallet export       # print the seed to back up
 ```bash
 # First-time setup (human)
 export AIFINPAY_WALLET_PASSPHRASE="your-secure-passphrase"
-npx @aifinpay/wallet new
+npx @aifinpay/wallet new --index 0
 
 # Agent auto-decrypt (no human interaction)
 export AIFINPAY_WALLET_PASSPHRASE=$(cat ~/.aifinpay/secrets/passphrase)

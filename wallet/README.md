@@ -4,13 +4,13 @@ Derive an AiFinPay agent wallet — Solana, EVM, NEAR, Aptos and Tron addresses 
 one seed — with four tiny crypto dependencies and nothing else.
 
 ```
-npx @aifinpay/wallet new
+npx @aifinpay/wallet new --index 0
 ```
 
 ```
 Generated strong passphrase and saved to ~/.aifinpay/.env
 
-Your agent's addresses — the EVM one is the same on every EVM chain:
+Your agent's addresses (index 0) — the EVM one is the same on every EVM chain:
 
   EVM     0x…
   Solana  …
@@ -50,9 +50,9 @@ above about which wallets MCP runs at the same addresses.
 ## CLI
 
 ```
-npx @aifinpay/wallet new                    create an encrypted keystore (refuses to overwrite an existing one)
+npx @aifinpay/wallet new --index 0          create an encrypted keystore, same addresses as MCP (refuses to overwrite an existing one)
+npx @aifinpay/wallet new                    unindexed keystore: MCP runs it at different addresses
 npx @aifinpay/wallet new --plain            create an unencrypted keystore (not recommended)
-npx @aifinpay/wallet new --index 0         create indexed wallet 0
 npx @aifinpay/wallet show                   print the addresses
 npx @aifinpay/wallet show --index 1         show child wallet 1 without changing the keystore
 npx @aifinpay/wallet export                 print the seed to back up

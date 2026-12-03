@@ -2,7 +2,9 @@
 /**
  * `npx @aifinpay/wallet` — create or show an agent wallet, no heavy install.
  *
- *   npx @aifinpay/wallet new          create (refuses to overwrite, encrypted by default)
+ *   npx @aifinpay/wallet new --index 0  create (refuses to overwrite, encrypted by default),
+ *                                       same addresses as @aifinpay/mcp
+ *   npx @aifinpay/wallet new          unindexed: MCP runs it at different addresses
  *   npx @aifinpay/wallet new --plain  create unencrypted legacy keystore
  *   npx @aifinpay/wallet show         print the existing wallet's addresses
  *   npx @aifinpay/wallet export       print the seed to back up
@@ -310,15 +312,16 @@ function storedSeed(store: KeystoreFile): string | undefined {
 
 /**
  * 1.x legacy-solana keystores: marked `derivationMode: "legacy-solana"`, or a
- * bare `mcp init` `{ secretB58 }` with no seed and no mode. Their unindexed
- * Solana key was the raw seed, which 2.x does not derive. Indexed derivation
- * never depended on that mode, so indexed use of them is still exact.
+ * bare `mcp init` keystore, plain or encrypted, with no seed and no mode. Their
+ * unindexed Solana key was the raw seed, which 2.x does not derive. Indexed
+ * derivation never depended on that mode, so indexed use of them is still exact.
  */
 function assertNotLegacySolana(store: KeystoreFile, index: number | undefined): void {
   if (index !== undefined) return;
+  const sealedSeed = "seedEnc" in store && store.seedEnc;
   const legacy =
     store.derivationMode === "legacy-solana" ||
-    ("secretB58" in store && !storedSeed(store) && store.derivationMode === undefined);
+    (!storedSeed(store) && !sealedSeed && store.derivationMode === undefined);
   if (legacy) {
     const { KEYSTORE } = getPaths();
     throw new Error(
@@ -471,8 +474,8 @@ const isMain = !!(process.argv[1] && import.meta.url === pathToFileURL(process.a
 
 if (isMain && (cmd === "-h" || cmd === "--help" || cmd === "help")) {
   process.stdout.write(
-    `npx @aifinpay/wallet new                   create encrypted keystore (won't overwrite existing)\n` +
-      `npx @aifinpay/wallet new --index N         derive child N from the chain domains\n` +
+    `npx @aifinpay/wallet new --index 0         create encrypted keystore, same addresses as MCP (won't overwrite)\n` +
+      `npx @aifinpay/wallet new                   unindexed keystore: MCP runs it at different addresses\n` +
       `npx @aifinpay/wallet new --plain           create unencrypted legacy keystore\n` +
       `npx @aifinpay/wallet show                  print addresses\n` +
       `npx @aifinpay/wallet show --index N        show child N without changing the keystore\n` +
@@ -507,7 +510,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
   if (localCmd === "export") {
     const s = readStore();
     if (!s) {
-      process.stderr.write("no wallet found — run `npx @aifinpay/wallet new` first.\n");
+      process.stderr.write("no wallet found — run `npx @aifinpay/wallet new --index 0` first.\n");
       process.exit(1);
     }
     assertNotLegacySolana(s, s.derivationIndex);
@@ -539,7 +542,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
   if (localCmd === "show") {
     const s = readStore();
     if (!s) {
-      process.stderr.write("no wallet yet — run `npx @aifinpay/wallet new`.\n");
+      process.stderr.write("no wallet yet — run `npx @aifinpay/wallet new --index 0`.\n");
       process.exit(1);
     }
     const w = loadWalletFromStore(s, index);
@@ -551,7 +554,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
     process.exit(2);
   }
   if (!localCmd) {
-    process.stderr.write("command required — use `npx @aifinpay/wallet new`.\n");
+    process.stderr.write("command required — use `npx @aifinpay/wallet new --index 0`, or --help.\n");
     process.exit(2);
   }
   const { KEYSTORE } = getPaths();

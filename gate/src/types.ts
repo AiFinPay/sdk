@@ -26,14 +26,73 @@ export type ResourceType = "page" | "api" | "dataset" | "mcp_tool" | "product";
  *  site can watch its agent traffic before it charges for it. */
 export type GateMode = "shadow" | "enforce";
 
+/** Optional signed settlement presentation; absent on older receipts.
+ * Unknown chain evidence is omitted. These types do not verify a JWT or
+ * make a bearer receipt non-transferable. */
+export interface CryptoPaymentMetadata {
+  schema: "aifp.crypto-payment.v1";
+  method: {
+    rail: "onchain";
+    family: "evm" | "solana" | "aptos" | "near";
+    chain: string;
+    network_mode: "test" | "live";
+    asset?: string;
+    network?: string;
+    chain_id?: number | string;
+    token_address?: string;
+    decimals?: number;
+    native?: boolean;
+  };
+  parties: {
+    payer: string;
+    merchant_id: string;
+    merchant_address?: string;
+  };
+  purchase: {
+    resource: string;
+    scope: Scope;
+    unit_quota: number;
+    requests?: number;
+  };
+  /** Catalog valuation, distinct from the chain amounts below. */
+  valuation: { amount: string; currency: string };
+  transaction: {
+    tx_ref: string;
+    quote_id?: string;
+    payment_id?: string;
+    route_id?: string;
+    contract?: string;
+    program?: string;
+    /** Exact unsigned integer string. */
+    block_number?: string;
+    block_hash?: string;
+    event_index?: number;
+    /** Verified settlement time in Unix seconds, when available. */
+    settled_at?: number;
+  };
+  /** Exact unsigned integer strings in the asset's smallest unit. */
+  amounts?: {
+    gross_base_units?: string;
+    merchant_base_units?: string;
+    treasury_base_units?: string;
+    creator_base_units?: string;
+  };
+  /** Quoted policy, not evidence of an actual fee split. */
+  fee_policy?: { policy_id?: string; quoted_bps?: number };
+}
+
 /** Claims our issuer actually signs. Optional fields are optional in the
  *  signer too — `quota` predates billing units and still appears on old
  *  receipts, which is why the gate falls back to it rather than requiring
  *  `unit_quota`. */
 export interface AifpReceiptClaims {
+  /** Optional verified settlement details covered by the JWT signature. */
+  payment?: CryptoPaymentMetadata;
+  /** Issuer token identifier; receipt_id remains the quota counter key. */
+  jti?: string;
   iss: string;
   aud: string;
-  /** Agent id ("agt_…") — the payer, not the caller. See README on bearer risk. */
+  /** Payer wallet address; a bearer token does not authenticate its caller. */
   sub: string;
   iat: number;
   exp: number;
@@ -47,6 +106,9 @@ export interface AifpReceiptClaims {
   quota?: number;
   /** Canonical: prepaid BILLING UNITS. */
   unit_quota?: number;
+  /** Authority-bound receipts use version 3. */
+  metering_version?: number;
+  metering_authority?: "central" | "self_hosted";
   /** "rcpt_" + 16 hex — the quota counter key, and the only id the meter uses. */
   receipt_id: string;
   nonce: string;
@@ -59,10 +121,11 @@ export interface AifpReceiptClaims {
   network_mode?: string;
   /** The content licence the quote bound; read through receiptLicense(). */
   lic?: unknown;
-  /** Absent on a quota receipt. The issuer signs other token kinds with the same
+  /** Absent on legacy quota receipts; "quota" on self-hosted v3 receipts.
+   *  The issuer signs other token kinds with the same
    *  key and the same audience — `"action"` is a per-call billing receipt, proof
    *  that a call was ALREADY served and charged. The gate refuses to spend
-   *  anything that carries this claim; see the type check in core.ts. */
+   *  anything whose type is neither absent nor "quota"; see core.ts. */
   typ_aifp?: string;
 }
 
@@ -98,7 +161,9 @@ export interface ResourceInput {
 
 /** What the gate hands your handler once a call is paid for. */
 export interface AifpContext {
-  /** payload.sub — the agent that PAID. Advisory only; see requireAgentMatch. */
+  /** Server-generated durable journal usage, present only after v3 admission. */
+  usage_id?: string;
+  /** payload.sub — the payer wallet. Advisory only; see requireAgentMatch. */
   agent: string | null;
   receipt_id: string;
   /** The resource this call was metered against (route_pattern in registry mode). */
@@ -245,6 +310,8 @@ export type NetworkMode = "live" | "test";
  *  here would make a server-side addition look like a client-side break. */
 export interface MerchantPublicView {
   merchant_id: string;
+  /** Spending authority selected on the server before accepting new purchases. */
+  metering_authority?: "central" | "self_hosted";
   name?: string;
   pay_to?: Record<string, string>;
   unit_prices?: Record<string, string | number>;
