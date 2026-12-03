@@ -2,7 +2,9 @@
 /**
  * `npx @aifinpay/wallet` — create or show an agent wallet, no heavy install.
  *
- *   npx @aifinpay/wallet new          create (refuses to overwrite, encrypted by default)
+ *   npx @aifinpay/wallet new --index 0  create (refuses to overwrite, encrypted by default),
+ *                                       same addresses as @aifinpay/mcp
+ *   npx @aifinpay/wallet new          unindexed: MCP runs it at different addresses
  *   npx @aifinpay/wallet new --plain  create unencrypted legacy keystore
  *   npx @aifinpay/wallet show         print the existing wallet's addresses
  *   npx @aifinpay/wallet export       print the seed to back up
