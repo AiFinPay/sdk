@@ -3,8 +3,7 @@
 //
 // Exposes the AiFinPay MCP server at a public URL so catalogs (Smithery,
 // mcp.so, LobeHub MCP) that require an HTTP endpoint can list us. The
-// underlying tools are the same as the stdio @aifinpay/mcp package —
-// payable_fetch, agent_address, agent_quote, pay_with_split, quote_split.
+// tools are the ones the installed @aifinpay/mcp registers.
 // AIFINPAY_MCP_PROFILE=directory serves the read-only directory server
 // instead (OpenAI ChatGPT App Directory, mcp.aifinpay.io/directory/mcp).
 //
@@ -24,9 +23,10 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { isInitializeRequest, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createServer, createDirectoryServer } from "@aifinpay/mcp";
 import { createRemoteJWKSet, jwtVerify } from "jose";
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const PORT = process.env.PORT || 3010;
 const PUBLIC_URL = process.env.MCP_PUBLIC_URL || "https://mcp.aifinpay.io/mcp";
@@ -53,6 +53,11 @@ if (MCP_PROFILE !== "connector" && MCP_PROFILE !== "directory") {
   throw new Error(`AIFINPAY_MCP_PROFILE must be "connector" or "directory", got "${MCP_PROFILE}"`);
 }
 const IS_DIRECTORY = MCP_PROFILE === "directory";
+
+// No tool count, network, provider or fee here: the catalog carries the live tool list.
+const DESCRIPTION = IS_DIRECTORY
+  ? "AiFinPay read-only directory for AI agents: providers, prices and public statistics. It never moves money."
+  : "AiFinPay MCP server: an AI agent pays for HTTP APIs that answer 402, within the limits its owner sets.";
 
 // Build the per-session MCP server for the active profile. Directory has no agent.
 async function buildMcpServer(opts) {
@@ -93,7 +98,13 @@ app.use(express.json({ limit: "1mb" }));
 
 // Public catalog GET — lets Smithery/mcp.so crawlers see what we are
 // without spawning a full MCP session.
-app.get("/", (_req, res) =>
+app.get("/", async (_req, res) => {
+  let tools;
+  try {
+    tools = (await buildToolspec()).map(({ name, description }) => ({ name, description }));
+  } catch (e) {
+    return res.status(500).json({ error: "toolspec_build_failed", detail: String(e?.message || e) });
+  }
   res.json({
     server: "@aifinpay/mcp-http",
     version: VERSION,
@@ -101,8 +112,7 @@ app.get("/", (_req, res) =>
     protocol: "Model Context Protocol",
     transport: "Streamable HTTP",
     mcp_endpoint: PUBLIC_URL,
-    description:
-      "Pay-per-call MCP server. Five tools (payable_fetch, agent_address, agent_quote, pay_with_split, quote_split) let agents settle on-chain payments on Polygon and Solana mainnet.",
+    description: DESCRIPTION,
     install: {
       stdio_alternative: {
         package: "@aifinpay/mcp",
@@ -115,13 +125,7 @@ app.get("/", (_req, res) =>
         headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
       },
     },
-    tools: [
-      { name: "payable_fetch", desc: "Fetch any URL; auto-pay on 402." },
-      { name: "agent_address", desc: "Show the session's wallet address." },
-      { name: "agent_quote",   desc: "Preview the cost of a paid URL." },
-      { name: "pay_with_split", desc: "Settle a B2B payment through the splitter." },
-      { name: "quote_split",   desc: "Compute the atomic 99/1 fee breakdown." },
-    ],
+    tools,
     links: {
       site:    "https://aifinpay.io",
       docs:    "https://aifinpay.io/docs",
@@ -129,8 +133,8 @@ app.get("/", (_req, res) =>
       status:  "https://aifinpay.io/status",
       network: "https://aifinpay.io/network",
     },
-  }),
-);
+  });
+});
 
 // ── OAuth 2.1 discovery (RFC 9728) — required by ChatGPT Apps for the
 //    account-linking flow. protected-resource lives here and points ChatGPT at
@@ -363,8 +367,7 @@ app.post("/mcp", mcpLimiter, maybeAuth, async (req, res) => {
           transport:        "Streamable HTTP",
           protocol_version: "2024-11-05",
           mcp_endpoint:     PUBLIC_URL,
-          description:
-            "Pay-per-call MCP server. Seven tools let autonomous AI agents settle on-chain payments on Polygon and Solana mainnet through registered providers (Exa, io.net, Venice).",
+          description:      DESCRIPTION,
           tools,
         });
       } catch (e) {
@@ -415,8 +418,7 @@ app.get("/mcp", async (req, res) => {
       transport:       "Streamable HTTP",
       protocol_version: "2024-11-05",
       mcp_endpoint:    PUBLIC_URL,
-      description:
-        "Pay-per-call MCP server. Seven tools let autonomous AI agents settle on-chain payments on Polygon and Solana mainnet through registered providers (Exa, io.net, Venice).",
+      description:     DESCRIPTION,
       tools,
     });
   } catch (e) {
@@ -435,9 +437,9 @@ app.delete("/mcp", async (req, res) => {
 });
 
 // Only start the server when run directly (not imported for testing).
-const _isMain = process.argv[1] &&
-  new URL(process.argv[1], "file://").href === import.meta.url.href;
-if (_isMain) {
+const isMain =
+  Boolean(process.argv[1]) && pathToFileURL(realpathSync(process.argv[1])).href === import.meta.url;
+if (isMain) {
   app.listen(PORT, () => {
     sessionLog("info", `listening on :${PORT}, profile=${MCP_PROFILE}, public URL ${PUBLIC_URL}`);
     sessionLog("info", `oauth: required=${AUTH_REQUIRED} issuer=${ISSUER || "(none)"} resource=${RESOURCE}`);

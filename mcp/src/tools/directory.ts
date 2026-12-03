@@ -153,25 +153,27 @@ export function directoryTools() {
     {
       name: "quote_cost",
       description:
-        "Preview the fee-on-top breakdown (merchant amount + protocol fee + " +
-        "creator fee + total) for a given price, WITHOUT making any payment. " +
-        "Read-only price calculator.",
+        "Preview how a quoted price splits between the merchant and the " +
+        "AiFinPay fee under the default fee profile, WITHOUT making any " +
+        "payment. The fee is inside the quoted price: the agent pays the " +
+        "price and nothing more, apart from network gas. Read-only price " +
+        "calculator.",
       inputSchema: {
         type: "object",
         properties: {
-          chain: { type: "string", enum: ["solana", "polygon"] },
+          chain: {
+            type: "string",
+            description: "A network the backend serves, for example polygon. network_stats lists them.",
+          },
           amount: {
             type: "string",
             description:
-              "Merchant's quoted price in base units: lamports (Solana SOL), " +
-              "wei (Polygon POL), or 6-decimal units (Polygon USDC/USDT).",
+              "The quoted price in the asset's base units (wei for a native " +
+              "coin, 6-decimal units for USDC or USDT), as a whole number.",
           },
           asset: {
             type: "string",
-            enum: ["SOL", "POL", "USDC", "USDT"],
-            description:
-              "Settlement asset. Defaults to SOL on Solana, POL on Polygon. " +
-              "Use USDC/USDT for Polygon stablecoin quotes.",
+            description: "Asset symbol, repeated in the answer. The split does not depend on it.",
           },
         },
         required: ["chain", "amount"],
@@ -217,6 +219,49 @@ export function directoryTools() {
   ];
 }
 
+const BPS_DENOMINATOR = 10000;
+const isBps = (v: unknown): v is number =>
+  Number.isInteger(v) && (v as number) >= 0 && (v as number) <= BPS_DENOMINATOR;
+
+/** Splits a quoted price by the fee profile the backend publishes; no figure is restated here. */
+async function quoteCost(ctx: DirectoryContext, chain: string, total: bigint, asset: string): Promise<ToolResult> {
+  const discovery = await apiGet(ctx, "/.well-known/x402.json");
+  if (discovery.isError) return discovery;
+  const doc = discovery.structuredContent as {
+    served_networks?: unknown;
+    settlement?: { economics?: { aifp1?: Record<string, unknown> } };
+  };
+  const served = Array.isArray(doc.served_networks) ? doc.served_networks.map(String) : [];
+  if (!served.includes(chain)) {
+    return fail(`chain "${chain}" is not served; served networks: ${served.join(", ") || "none listed"}`);
+  }
+  const profile = doc.settlement?.economics?.aifp1;
+  const treasuryBps = profile?.treasury_bps;
+  const creatorBps = profile?.ip_creator_bps ?? 0;
+  if (profile?.model !== "gross-inclusive" || !isBps(treasuryBps) || !isBps(creatorBps)) {
+    return fail("the backend did not publish a fee profile this calculator understands");
+  }
+  // Floor, as the settlement contract divides.
+  const treasuryFee = (total * BigInt(treasuryBps)) / BigInt(BPS_DENOMINATOR);
+  const creatorFee = (total * BigInt(creatorBps)) / BigInt(BPS_DENOMINATOR);
+  if (treasuryBps > 0 && treasuryFee === 0n) return fail("amount too small to carry the fee");
+  return ok({
+    protocol: "AIFP-1",
+    model: "gross-inclusive",
+    ...(typeof profile.profile_id === "string" ? { profile_id: profile.profile_id } : {}),
+    chain,
+    ...(asset ? { asset } : {}),
+    bps: { treasury: treasuryBps, ip_creator: creatorBps, denominator: BPS_DENOMINATOR },
+    total: total.toString(),
+    treasury_fee: treasuryFee.toString(),
+    ip_creator_fee: creatorFee.toString(),
+    merchant: (total - treasuryFee - creatorFee).toString(),
+    note:
+      "The fee is inside the quoted price: the agent pays `total` and the merchant receives `merchant`. " +
+      "This is the default profile; a merchant's own quote states its fee. Network gas is separate.",
+  });
+}
+
 // ── Dispatch ────────────────────────────────────────────────────────────────
 
 export async function runDirectoryTool(
@@ -249,20 +294,9 @@ export async function runDirectoryTool(
         .trim()
         .toUpperCase();
       if (!chain || !amount) return fail("missing required args: chain, amount");
-      const qs = new URLSearchParams();
-      if (chain === "solana") {
-        qs.set("merchant_amount_lamports", amount);
-      } else if (chain === "polygon") {
-        if (asset === "USDC" || asset === "USDT") {
-          qs.set("merchant_amount_units", amount);
-          qs.set("asset", asset);
-        } else {
-          qs.set("merchant_amount_wei", amount);
-        }
-      } else {
-        return fail("chain must be 'solana' or 'polygon'");
-      }
-      return apiGet(ctx, `/b2b/quote-split?${qs.toString()}`);
+      if (!/^[1-9][0-9]{0,77}$/.test(amount)) return fail("amount must be a positive whole number of base units");
+      // network_stats names networks "polygon-mainnet"; discovery names them "polygon".
+      return quoteCost(ctx, chain.replace(/-mainnet$/, ""), BigInt(amount), asset);
     }
     case "verify_passport": {
       const pk = String(args.pubkey ?? "").trim();
