@@ -2,7 +2,7 @@
 
 ## Quick Start
 
-1. **Create wallet**: `npx @aifinpay/wallet new`
+1. **Create wallet**: `npx @aifinpay/wallet new --index 0` (same addresses as `@aifinpay/mcp`)
 2. **View addresses**: `npx @aifinpay/wallet show`
 3. **Export seed**: `npx @aifinpay/wallet export`
 
@@ -27,9 +27,9 @@
 ## Commands
 
 ```bash
-npx @aifinpay/wallet new                    # create encrypted keystore
+npx @aifinpay/wallet new --index 0          # create encrypted keystore (MCP-compatible)
+npx @aifinpay/wallet new                    # unindexed: MCP runs it at different addresses
 npx @aifinpay/wallet new --plain            # create unencrypted keystore (legacy)
-npx @aifinpay/wallet new --index 0          # indexed wallet (MCP-compatible)
 npx @aifinpay/wallet show                   # print addresses
 npx @aifinpay/wallet export                 # print seed hex
 ```

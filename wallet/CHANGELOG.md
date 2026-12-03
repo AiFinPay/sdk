@@ -1,6 +1,6 @@
 # @aifinpay/wallet — changelog
 
-## 2.1.1 — encrypted `mcp init` keystore refused by name
+## 2.1.2 — encrypted `mcp init` keystore refused by name
 
 - `show` and `export` refuse the encrypted keystore `npx @aifinpay/mcp init`
   writes with the legacy-solana message that points to `@aifinpay/wallet@1`,
@@ -8,6 +8,14 @@
   `seedHex required in encrypted keystore`, or with a passphrase-strength
   error when the passphrase `init` generated had no `-` or `_`.
   `@aifinpay/wallet@1` opens these keystores from 1.8.1.
+
+## 2.1.1 — guidance creates MCP-compatible wallets
+
+- `.aifinpay/instructions.md`, README, `--help` and the CLI's "no wallet" /
+  "command required" hints now say `new --index 0`. A bare `new` creates an
+  unindexed keystore that `@aifinpay/mcp` runs at different addresses.
+- `AGENTS.md` no longer claims a bare `npx @aifinpay/wallet` creates or shows a
+  wallet: it exits with "command required". No API or keystore change.
 
 ## 2.1.0 — dependency security overrides
 
