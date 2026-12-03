@@ -15,6 +15,7 @@ import {
   SettlementClient,
   executeSettlementInvoice,
   validateSettlementInvoice,
+  validateSettlementRoute,
   validateTrustedSettlementRoutePin,
   type NativeSettlementInvoice,
   type StableSettlementInvoice,
@@ -256,19 +257,20 @@ describe("v1.3 contract calldata and confirmation", () => {
 });
 
 describe("canonical v1.3 settlement invoice", () => {
-  it("pins nine mainnet chain IDs and Amoy", () => {
-     expect(SETTLEMENT_CHAIN_IDS).toEqual({
-       amoy: 80002,
-       polygon: 137,
-       avalanche: 43114,
-       arbitrum: 42161,
-       bnb: 56,
-       base: 8453,
-       unichain: 130,
-       optimism: 10,
-       robinhood: 4663,
-       xrplevm: 1440000,
-     });
+  it("pins ten mainnet chain IDs, including botchain, and Amoy", () => {
+    expect(SETTLEMENT_CHAIN_IDS).toEqual({
+      amoy: 80002,
+      polygon: 137,
+      avalanche: 43114,
+      arbitrum: 42161,
+      bnb: 56,
+      base: 8453,
+      unichain: 130,
+      optimism: 10,
+      robinhood: 4663,
+      xrplevm: 1440000,
+      botchain: 677,
+    });
   });
 
   it("pins AIFP-1 100/0 and AIFP-2 0/0", () => {
@@ -388,6 +390,49 @@ describe("canonical v1.3 settlement invoice", () => {
     const invoice = stableAifp2();
     invoice.transaction.approve.spender = merchant;
     expect(() => validateSettlementInvoice(invoice)).toThrow(/approval/);
+  });
+});
+
+describe("settlement route validation", () => {
+  const route = () => ({
+    route_class: "AIFP-1",
+    profile: {
+      route_class: "AIFP-1",
+      settlement_semantics: "gross-inclusive",
+      treasury_bps: 100,
+      creator_bps: 0,
+      fee_on_top: false,
+      required_splitter_version: "1.3",
+    },
+    network: "base",
+    chain_id: 8453,
+    name: "Base",
+    native_asset: "ETH",
+    stable_assets: { USDC: { address: `0x${"11".repeat(20)}`, decimals: 6, issuer: "circle" } },
+    explorer: "https://basescan.org",
+    live: true,
+  });
+  it("accepts a well-formed route", () => {
+    expect(validateSettlementRoute(route()).network).toBe("base");
+  });
+  it.each([
+    ["fee_on_top", (r: ReturnType<typeof route>) => Object.assign(r.profile, { fee_on_top: true }), /profile/],
+    ["unknown network", (r: ReturnType<typeof route>) => Object.assign(r, { network: "mars" }), /network/],
+    ["chain id drift", (r: ReturnType<typeof route>) => Object.assign(r, { chain_id: 1 }), /chain_id/],
+    [
+      "bad asset address",
+      (r: ReturnType<typeof route>) => Object.assign(r.stable_assets.USDC, { address: "0x12" }),
+      /stable_assets/,
+    ],
+  ])("rejects %s", (_name, mutate, error) => {
+    const r = route();
+    mutate(r);
+    expect(() => validateSettlementRoute(r)).toThrow(error);
+  });
+  it("routes() validates every entry", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json({ routes: [{ ...route(), live: "yes" }] }));
+    const client = new SettlementClient({ baseUrl: "https://api.aifinpay.io", fetchImpl });
+    await expect(client.routes()).rejects.toThrow(/invalid settlement route: live/);
   });
 });
 

@@ -8,6 +8,16 @@
   keep their signatures. `executeSolanaV14Settlement` now takes a web3.js 3
   `Keypair`.
 - Signed wire format, digests and settlement checks are unchanged.
+- `bridgeQuote` converts `amount_usdc` with the source token's pinned
+  decimals (BNB Chain USDC is 18, not 6) and refuses unpinned tokens.
+- `USDC_NATIVE.robinhood` is optional; the registry pins no USDC there, and
+  `bridgeQuote` now refuses instead of sending an undefined token.
+- `SettlementClient.routes()` validates each route, including its chain id
+  against the registry.
+- botchain is a supported network: its `@deprecated` tags are removed and
+  v1.3 settlement accepts its chain id (677).
+- `AgentPassportNetwork` adds `robinhood` and `arc`.
+- `SplitterDeployment.nativeUsdDefault` is deprecated; no SDK code reads it.
 
 ## 3.0.2 — signed payment metadata types
 

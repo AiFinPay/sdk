@@ -60,6 +60,7 @@ import {
   verifyHistoricalSolanaV14Quote,
   solanaStableMint,
   SOLANA_GENESIS,
+  SOLANA_STABLE_ASSETS,
 } from "./settlementSolanaV14.js";
 import {
   accountV14PublicKeyString,
@@ -94,6 +95,8 @@ import {
   bridgeWaitForArrival,
   EVM_CHAINS,
   USDC_NATIVE,
+  bridgeTokenDecimals,
+  usdcToBaseUnits,
   type BridgeQuote,
   type BridgeReceipt,
   type BridgeQuoteOptions,
@@ -238,7 +241,7 @@ export interface AiFinPayAgentOptions extends AgentOptions {
   merchantPins?: Aifp1MerchantPinStore;
   solanaRpc?: string; // default: env AIFINPAY_SOLANA_RPC or mainnet-beta
   /** RPC overrides for non-Polygon EVM chains — both bridge-flow chains
-   *  and splitter-settlement chains (base, optimism, unichain, botchain (deprecated),
+   *  and splitter-settlement chains (base, optimism, unichain, botchain,
    *  xrplevm). Splitter chains fall back to the public RPC listed in
    *  SPLITTER_DEPLOYMENTS when no override is given. */
   evmRpcUrls?: Partial<Record<AnyEvmChainName, string>>;
@@ -397,7 +400,6 @@ export function paymentIdFor(orderId: string): `0x${string}` {
 
 /**
  * EVM chains with a live, on-chain-verified B2BSplitter deployment.
- * @deprecated "botchain" is deprecated and will be removed in a future version. Use "robinhood" instead.
  */
 // Legacy deployments only. Robinhood is supported by the v1.4 registry, not this retired table.
 export type SplitterChainName = "polygon" | "base" | "optimism" | "unichain" | "robinhood" | "botchain" | "xrplevm";
@@ -433,6 +435,7 @@ export interface SplitterDeployment {
    *  at 0.70 here while trading near 0.073, so every quote looked ten times
    *  its cost and BudgetCapExceededError fired before any money moved. */
   nativeUsdEnv: string;
+  /** @deprecated Compiled-in price snapshot; no SDK code reads it. Use a live price feed. */
   nativeUsdDefault: number;
 }
 // Legacy v1.2 splitter addresses and versions. These predate the v1.3 route
@@ -499,12 +502,10 @@ const NATIVE_USD_DEFAULT: Record<SplitterChainName, number> = {
   botchain: 1,
 };
 
-// Transport overrides for chains where the legacy v1.2 RPC/explorer differs
-// from the v1.3 generated registry (polygon) or where no v1.3 route exists
-// (botchain, deprecated).
+// Transport overrides for chains where the legacy v1.2 RPC differs from the
+// v1.3 generated registry (polygon) or where no v1.3 route exists (robinhood).
 const TRANSPORT_OVERRIDE: Partial<Record<SplitterChainName, { defaultRpc?: string; explorer?: string }>> = {
   polygon: { defaultRpc: "https://polygon.drpc.org" },
-  botchain: { defaultRpc: "https://rpc.botchain.ai", explorer: "https://scan.botchain.ai" },
   robinhood: {
     defaultRpc: "https://rpc.mainnet.chain.robinhood.com",
     explorer: "https://robinhoodchain.blockscout.com",
@@ -515,8 +516,8 @@ function buildSplitterDeployments(): Record<SplitterChainName, SplitterDeploymen
   const result = {} as Record<SplitterChainName, SplitterDeployment>;
   for (const name of Object.keys(CHAIN_OBJECTS) as SplitterChainName[]) {
     const legacy = LEGACY_SPLITTER[name];
-    // botchain is deprecated and has no v1.3 route entry; every other chain
-    // resolves transport metadata from the generated route table.
+    // Transport metadata comes from the generated v1.3 route table; robinhood
+    // has no route entry and falls back to TRANSPORT_OVERRIDE / its chain object.
     const route = SPLITTER_ROUTES[`${name}:merchant-aifp1` as keyof typeof SPLITTER_ROUTES];
     const chainObj = CHAIN_OBJECTS[name];
     const override = TRANSPORT_OVERRIDE[name];
@@ -572,7 +573,7 @@ function evmChainObject(name: AnyEvmChainName): Chain | undefined {
 }
 
 // Mainnet USDC SPL mint on Solana (Circle native, not Wormhole-wrapped USDCet)
-const USDC_SOLANA_MINT = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const USDC_SOLANA_MINT: string = SOLANA_STABLE_ASSETS.mainnet.USDC;
 
 // Native Polygon USDC ERC20 — read from the generated v1.4 deployment table
 // (Circle-native, not bridged USDC.e).
@@ -1548,11 +1549,21 @@ export class AiFinPayAgent {
   }): Promise<BridgeQuote> {
     const fromToken = opts.fromToken ?? USDC_NATIVE[opts.fromChain];
     const toToken = opts.toToken ?? USDC_NATIVE[opts.toChain];
-    const fromAmount =
-      opts.fromAmount ??
-      (opts.amount_usdc !== undefined
-        ? Math.round(opts.amount_usdc * 1e6).toString() // USDC has 6 decimals
-        : undefined);
+    if (!fromToken || !toToken) {
+      throw new AiFinPayError(
+        `bridgeQuote: no pinned USDC on ${fromToken ? opts.toChain : opts.fromChain}; pass fromToken/toToken explicitly`
+      );
+    }
+    let fromAmount = opts.fromAmount;
+    if (fromAmount === undefined && opts.amount_usdc !== undefined) {
+      const decimals = bridgeTokenDecimals(opts.fromChain, fromToken);
+      if (decimals === undefined) {
+        throw new AiFinPayError(
+          `bridgeQuote: decimals of ${fromToken} on ${opts.fromChain} are not pinned; pass fromAmount in base units`
+        );
+      }
+      fromAmount = usdcToBaseUnits(opts.amount_usdc, decimals);
+    }
     if (!fromAmount) {
       throw new AiFinPayError(`bridgeQuote: provide either amount_usdc OR fromAmount (in base units)`);
     }

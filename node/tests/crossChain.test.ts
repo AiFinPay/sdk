@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { bridgeQuote, EVM_CHAINS, USDC_NATIVE, AiFinPayAgent } from "../src/index.js";
+import { bridgeTokenDecimals, usdcToBaseUnits } from "../src/crossChain.js";
 
 // ── LiFi quote response fixture — modeled after a real Base→Polygon USDC
 //    call captured from li.quest/v1/quote. Trimmed to the fields the SDK
@@ -165,6 +166,46 @@ describe("AiFinPayAgent.bridgeQuote (high-level USDC convenience)", () => {
   });
 });
 
+describe("bridge token decimals", () => {
+  it("scales amount_usdc by the pinned decimals of the source token (BNB Chain USDC is 18dp)", async () => {
+    const agent = await AiFinPayAgent.new({ telemetry: false });
+    await agent.bridgeQuote({ fromChain: "bsc", toChain: "base", amount_usdc: 2.5 }).catch(() => undefined);
+    const u = new URL(capturedUrls[0]!);
+    expect(u.searchParams.get("fromToken")?.toLowerCase()).toBe(USDC_NATIVE.bsc.toLowerCase());
+    expect(u.searchParams.get("fromAmount")).toBe("2500000000000000000");
+  });
+
+  it("refuses amount_usdc for an unpinned token instead of assuming 6 decimals", async () => {
+    const agent = await AiFinPayAgent.new({ telemetry: false });
+    await expect(
+      agent.bridgeQuote({
+        fromChain: "base",
+        toChain: "polygon",
+        fromToken: "0x1111111111111111111111111111111111111111",
+        amount_usdc: 1,
+      })
+    ).rejects.toThrow(/not pinned/);
+    expect(capturedUrls).toHaveLength(0);
+  });
+
+  it("never sends an undefined token when a chain has no pinned USDC", async () => {
+    const agent = await AiFinPayAgent.new({ telemetry: false });
+    expect(USDC_NATIVE.robinhood).toBeUndefined();
+    await expect(agent.bridgeQuote({ fromChain: "robinhood", toChain: "base", amount_usdc: 1 })).rejects.toThrow(
+      /no pinned USDC on robinhood/
+    );
+    expect(capturedUrls).toHaveLength(0);
+  });
+
+  it("knows Ethereum and 6-decimal registry USDC", () => {
+    expect(bridgeTokenDecimals("ethereum", USDC_NATIVE.ethereum)).toBe(6);
+    expect(bridgeTokenDecimals("base", USDC_NATIVE.base)).toBe(6);
+    expect(bridgeTokenDecimals("bsc", USDC_NATIVE.bsc)).toBe(18);
+    expect(usdcToBaseUnits(0.1, 6)).toBe("100000");
+    expect(() => usdcToBaseUnits(0, 6)).toThrow(/positive/);
+  });
+});
+
 // ── A rate limit is not a failed bridge ──────────────────────────────────
 //
 // LiFi allows callers without an API key 75 requests per two hours, and this
@@ -178,7 +219,7 @@ describe("AiFinPayAgent.bridgeQuote (high-level USDC convenience)", () => {
 // These assert the distinction the old code could not make: refusing to answer
 // and answering "not yet" are different facts.
 describe("bridgeWaitForArrival under a rate limit", () => {
-  const TX = "0x" + "ab".repeat(32) as `0x${string}`;
+  const TX = ("0x" + "ab".repeat(32)) as `0x${string}`;
 
   const answer = (status: number, body: unknown = {}, headers: Record<string, string> = {}) =>
     new Response(JSON.stringify(body), {
@@ -194,14 +235,12 @@ describe("bridgeWaitForArrival under a rate limit", () => {
     }) as typeof fetch;
 
     const { bridgeWaitForArrival } = await import("../src/crossChain.js");
-    await expect(
-      bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 }),
-    ).rejects.toThrow(/cannot READ/);
+    await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(/cannot READ/);
 
     // and it says why, and where to look, rather than declaring a failure
-    await expect(
-      bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 }),
-    ).rejects.toThrow(/RATE LIMIT|75 requests per two hours/);
+    await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(
+      /RATE LIMIT|75 requests per two hours/
+    );
 
     // it also stops early rather than spending the whole window on 429s
     expect(calls).toBeLessThan(20);
@@ -210,9 +249,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
   it("does not claim the transfer failed — the wording is about observation", async () => {
     globalThis.fetch = (async () => answer(429, {})) as typeof fetch;
     const { bridgeWaitForArrival } = await import("../src/crossChain.js");
-    const err = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 3_000 }).catch(
-      (e) => e as Error,
-    );
+    const err = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 3_000 }).catch((e) => e as Error);
     expect(err.message).toMatch(/NOT evidence that it failed/);
     expect(err.message).not.toMatch(/did not finalise/);
   });
@@ -236,9 +273,9 @@ describe("bridgeWaitForArrival under a rate limit", () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch;
     const { bridgeWaitForArrival } = await import("../src/crossChain.js");
-    await expect(
-      bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 }),
-    ).rejects.toThrow(/cannot REACH LiFi/);
+    await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(
+      /cannot REACH LiFi/
+    );
   });
 
   it("the default poll interval fits the quota it is given", async () => {
@@ -246,11 +283,11 @@ describe("bridgeWaitForArrival under a rate limit", () => {
     // to be a number that does not guarantee exhaustion; this fails if someone
     // lowers it back for responsiveness without reading the header.
     const src = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("../src/crossChain.ts", import.meta.url), "utf8"),
+      fs.readFileSync(new URL("../src/crossChain.ts", import.meta.url), "utf8")
     );
     const m = src.match(/DEFAULT_POLL_INTERVAL_MS = ([\d_]+)/);
     expect(m).toBeTruthy();
     const ms = Number(m![1].replace(/_/g, ""));
-    expect(30 * 60 * 1000 / ms).toBeLessThanOrEqual(90);
+    expect((30 * 60 * 1000) / ms).toBeLessThanOrEqual(90);
   });
 });

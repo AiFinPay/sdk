@@ -4,7 +4,6 @@ import { SDK_USER_AGENT } from "./version.js";
 
 /**
  * Networks supported in Agent Passport.
- * @deprecated "botchain" is deprecated. Use "robinhood" instead.
  */
 export type AgentPassportNetwork =
   | "polygon"
@@ -15,11 +14,12 @@ export type AgentPassportNetwork =
   | "unichain"
   | "optimism"
   | "botchain"
+  | "robinhood"
+  | "arc"
   | "xrplevm"
   | "solana"
   | "near"
-  | "aptos"
-  | "casper";
+  | "aptos";
 
 export type AgentPassportChainFamily = "evm" | "solana" | "near" | "aptos" | "casper";
 export type AgentPassportStatus = "active" | "suspended" | "revoked";

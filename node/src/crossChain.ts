@@ -13,9 +13,10 @@
 // This file is the orchestration layer for EVM↔EVM. Solana↔EVM will live
 // in `crossChainSolana.ts` (Phase 1.5b: Wormhole/deBridge + Jupiter swap).
 // ──────────────────────────────────────────────────────────────────────────
-import type { PublicClient, WalletClient } from "viem";
+import { zeroAddress, type PublicClient, type WalletClient } from "viem";
 import { AiFinPayError } from "./errors.js";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
+import { pinnedTokenDecimals } from "./paymentChains.js";
 
 const LIFI_API = "https://li.quest/v1";
 
@@ -57,22 +58,58 @@ export type EvmChainName = keyof typeof EVM_CHAINS;
 // table. Native (Circle CCTP) variant where it exists; bridged USDC.e listed
 // in `USDC_BRIDGED` for legacy compatibility. Ethereum mainnet USDC is not in
 // the deployment registry (no splitter deployed there) so it stays pinned here.
-const ZERO = "0x0000000000000000000000000000000000000000" as const;
+const ETHEREUM_USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as const;
 
 function v14Usdc(chain: string): `0x${string}` | undefined {
   const addr = V14_DEPLOYMENTS[chain]?.splitter.usdc;
-  return addr && addr !== ZERO ? (addr as `0x${string}`) : undefined;
+  return addr && addr !== zeroAddress ? (addr as `0x${string}`) : undefined;
 }
 
-export const USDC_NATIVE: Record<EvmChainName, `0x${string}`> = {
-  ethereum: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
-  polygon: v14Usdc("polygon")!,
-  bsc: v14Usdc("bnb")!,
-  arbitrum: v14Usdc("arbitrum")!,
-  optimism: v14Usdc("optimism")!,
-  base: v14Usdc("base")!,
-  robinhood: v14Usdc("robinhood")!,
-};
+/** A required registry entry: fail at load, never ship `undefined` as an address. */
+function requiredV14Usdc(chain: string): `0x${string}` {
+  const addr = v14Usdc(chain);
+  if (!addr) throw new AiFinPayError(`v1.4 registry has no USDC for ${chain}`);
+  return addr;
+}
+
+/** Registry network name for a bridge chain name (LiFi says "bsc", the registry "bnb"). */
+function registryChain(chain: EvmChainName): string {
+  return chain === "bsc" ? "bnb" : chain;
+}
+
+/**
+ * Native USDC per bridge chain. `robinhood` is present only while the
+ * registry pins a USDC there; today it does not, so bridging USDC to or from
+ * Robinhood needs explicit token addresses.
+ */
+export const USDC_NATIVE: Readonly<Record<Exclude<EvmChainName, "robinhood">, `0x${string}`>> &
+  Readonly<Partial<Record<"robinhood", `0x${string}`>>> = Object.freeze({
+  ethereum: ETHEREUM_USDC,
+  polygon: requiredV14Usdc("polygon"),
+  bsc: requiredV14Usdc("bnb"),
+  arbitrum: requiredV14Usdc("arbitrum"),
+  optimism: requiredV14Usdc("optimism"),
+  base: requiredV14Usdc("base"),
+  ...(v14Usdc("robinhood") ? { robinhood: v14Usdc("robinhood") } : {}),
+});
+
+/**
+ * Decimals of a token on a bridge chain, from the independent pins in
+ * paymentChains.ts. USDC is not 6 decimals everywhere (BNB Chain USDC is 18).
+ * Undefined when the token is not pinned: callers must not guess.
+ */
+export function bridgeTokenDecimals(chain: EvmChainName, token: string): 6 | 18 | undefined {
+  if (chain === "ethereum") return token.toLowerCase() === ETHEREUM_USDC.toLowerCase() ? 6 : undefined;
+  return pinnedTokenDecimals(registryChain(chain), token);
+}
+
+/** Whole-token decimal amount to base units without float scaling past 6 places. */
+export function usdcToBaseUnits(amount: number, decimals: 6 | 18): string {
+  if (!Number.isFinite(amount) || amount <= 0) throw new AiFinPayError("bridge amount must be a positive number");
+  const micro = BigInt(Math.round(amount * 1e6));
+  if (micro <= 0n) throw new AiFinPayError("bridge amount is below one base unit of 6-decimal USDC");
+  return (micro * 10n ** BigInt(decimals - 6)).toString();
+}
 
 export const USDC_BRIDGED: Partial<Record<EvmChainName, `0x${string}`>> = {
   polygon: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", // USDC.e PoS bridged (deprecated, kept for legacy merchants)
@@ -86,7 +123,7 @@ export interface BridgeQuoteOptions {
   toChain: EvmChainName;
   fromToken: `0x${string}`; // ERC-20 address on source chain
   toToken: `0x${string}`; // ERC-20 address on dest chain
-  fromAmount: string; // base units as string (USDC is 6 decimals)
+  fromAmount: string; // base units of fromToken (USDC: 6 decimals on most chains, 18 on BNB Chain)
   fromAddress: `0x${string}`; // agent's EVM address
   toAddress?: `0x${string}`; // defaults to fromAddress
   slippage?: number; // 0.005 = 0.5%
@@ -164,7 +201,7 @@ export async function bridgeQuote(opts: BridgeQuoteOptions): Promise<BridgeQuote
         (r.status === 429
           ? ` — this is a RATE LIMIT, not an unsupported route. LiFi allows callers without ` +
             `an API key 75 requests per two hours (see the ratelimit-* response headers).`
-          : ``),
+          : ``)
     );
   }
   const j = (await r.json()) as LifiQuoteResponse;
@@ -210,10 +247,7 @@ export interface BridgeReceipt {
  */
 // LiFi's sentinel for "the chain's own coin", plus the zero address some
 // integrators use for the same thing.
-const NATIVE_SENTINELS = new Set([
-  "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
-  "0x0000000000000000000000000000000000000000",
-]);
+const NATIVE_SENTINELS = new Set(["0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", zeroAddress]);
 
 // A bridge of this size should never need more than this much gas. The cap is
 // generous — real LiFi routes land far below it — and exists so a quote cannot
@@ -387,7 +421,7 @@ export async function bridgeWaitForArrival(
           `bridgeWaitForArrival: cannot REACH LiFi to read the status of ${sourceTxHash} — ` +
             `${consecutiveUnreadable} consecutive network failures, last was ${String(err)}. ` +
             `This is a failure to observe the transfer, NOT evidence that it failed. ` +
-            `Check it directly at https://scan.li.fi/tx/${sourceTxHash}`,
+            `Check it directly at https://scan.li.fi/tx/${sourceTxHash}`
         );
       }
       await sleep(Math.min(pollMs * 2 ** consecutiveUnreadable, Math.max(0, deadline - Date.now())));
@@ -428,7 +462,7 @@ export async function bridgeWaitForArrival(
             ? `LiFi rate-limits callers without an API key to 75 requests per two hours; ` +
               `raise pollIntervalMs or configure a key. `
             : ``) +
-          `Check it directly at https://scan.li.fi/tx/${sourceTxHash}`,
+          `Check it directly at https://scan.li.fi/tx/${sourceTxHash}`
       );
     }
 
@@ -436,9 +470,7 @@ export async function bridgeWaitForArrival(
     // way so a rate-limited caller stops spending quota it does not have.
     const retryAfterS = Number(r.headers.get("retry-after"));
     const backoff =
-      Number.isFinite(retryAfterS) && retryAfterS > 0
-        ? retryAfterS * 1000
-        : pollMs * 2 ** consecutiveUnreadable;
+      Number.isFinite(retryAfterS) && retryAfterS > 0 ? retryAfterS * 1000 : pollMs * 2 ** consecutiveUnreadable;
     await sleep(Math.min(backoff, Math.max(0, deadline - Date.now())));
   }
 

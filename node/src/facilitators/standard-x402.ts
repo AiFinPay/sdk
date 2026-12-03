@@ -1,3 +1,4 @@
+import { zeroAddress } from "viem";
 import type { Agent } from "../agent.js";
 import { PaymentTooExpensiveError, UnsupportedFacilitatorError } from "../errors.js";
 import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
@@ -35,23 +36,24 @@ const LEGACY_CHAIN_IDS: Record<string, number> = {
 // from the generated v1.4 deployment registry where a deployment exists;
 // ethereum mainnet and testnet entries stay pinned here (no splitter deployed
 // there, so they are not in the registry).
-const ZERO = "0x0000000000000000000000000000000000000000";
 
-function v14Usdc(chain: string): string | undefined {
+/** Registry USDC for a chain; fail at load instead of shipping `undefined` as an address. */
+function v14Usdc(chain: string): string {
   const addr = V14_DEPLOYMENTS[chain]?.splitter.usdc;
-  return addr && addr !== ZERO ? addr.toLowerCase() : undefined;
+  if (!addr || addr === zeroAddress) throw new Error(`v1.4 registry has no USDC for ${chain}`);
+  return addr.toLowerCase();
 }
 
 const USDC_BY_CHAIN: Readonly<Record<number, string>> = Object.freeze({
   1: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-  10: v14Usdc("optimism")!,
-  137: v14Usdc("polygon")!,
-  130: v14Usdc("unichain")!,
-  8453: v14Usdc("base")!,
-  42161: v14Usdc("arbitrum")!,
-  43114: v14Usdc("avalanche")!,
+  10: v14Usdc("optimism"),
+  137: v14Usdc("polygon"),
+  130: v14Usdc("unichain"),
+  8453: v14Usdc("base"),
+  42161: v14Usdc("arbitrum"),
+  43114: v14Usdc("avalanche"),
   84532: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-  80002: v14Usdc("amoy")!,
+  80002: v14Usdc("amoy"),
 });
 
 const TRANSFER_WITH_AUTHORIZATION_TYPES = {

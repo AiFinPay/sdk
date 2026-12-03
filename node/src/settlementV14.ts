@@ -32,6 +32,7 @@ import {
   recoverTransactionAddress,
   parseTransaction,
   isAddress,
+  zeroAddress,
   type PublicClient,
   type WalletClient,
   type Address,
@@ -107,7 +108,6 @@ export function knownRouteIds(): Record<Hex, KnownV14Route> {
   return out as Record<Hex, KnownV14Route>;
 }
 
-const ZERO = "0x0000000000000000000000000000000000000000";
 const lc = (s: string) => String(s || "").toLowerCase();
 
 export interface V14ValidateOptions {
@@ -217,11 +217,11 @@ export function validateV14SettlementCall(
 
   // §8.5 — msg.value must equal grossAmount exactly for native. The contract
   // reverts IncorrectNativeValue on any difference, in either direction.
-  if (lc(q.token) === ZERO && String(call.value_wei) !== String(q.grossAmount)) {
+  if (lc(q.token) === zeroAddress && String(call.value_wei) !== String(q.grossAmount)) {
     fail("V14_VALUE_MISMATCH", `value_wei (${call.value_wei}) must equal the signed grossAmount (${q.grossAmount})`);
   }
   // settleStable is not payable: any value would revert, after gas.
-  if (lc(q.token) !== ZERO && String(call.value_wei) !== "0") {
+  if (lc(q.token) !== zeroAddress && String(call.value_wei) !== "0") {
     fail("V14_VALUE_MISMATCH", `value_wei must be 0 for a token quote, got ${call.value_wei}`);
   }
 
@@ -384,11 +384,11 @@ export async function assertPreparedV14Recovery(
   const q = call.args.quote;
   // Shape/order/payer checks only: the quote may legitimately have expired after mining.
   validateV14SettlementCall(call, { orderId, payer, nowMs: 0 });
-  const stable = lc(q.token) !== ZERO;
+  const stable = lc(q.token) !== zeroAddress;
   const pin = stable ? paymentStableAsset(expectedChain, call.asset) : undefined;
   if (
     call.route !== "merchant-aifp1" ||
-    lc(q.ipCreator) !== ZERO ||
+    lc(q.ipCreator) !== zeroAddress ||
     call.arg_encoding !== "struct+signature" ||
     call.function !== (stable ? STABLE_FUNCTION : NATIVE_FUNCTION) ||
     (stable
@@ -505,7 +505,7 @@ export async function executeV14Settlement(
     payer: ctx.account,
     minSecondsRemaining: ctx.minSecondsRemaining,
   });
-  const stable = lc(q.token) !== ZERO;
+  const stable = lc(q.token) !== zeroAddress;
   if (
     call.route !== validated.route ||
     call.arg_encoding !== "struct+signature" ||
@@ -519,7 +519,7 @@ export async function executeV14Settlement(
     fail("V14_CHAIN_MISMATCH", "signed chain does not match the independently authorized purchase");
   }
   if (
-    lc(q.ipCreator) !== ZERO ||
+    lc(q.ipCreator) !== zeroAddress ||
     (!stable &&
       (expectedChain === "amoy"
         ? call.asset !== "POL"
@@ -530,11 +530,11 @@ export async function executeV14Settlement(
       "This executor supports the selected native currency or a pinned stablecoin, without creator payments"
     );
   }
-  if (lc(ctx.expectedToken ?? ZERO) !== lc(q.token)) {
+  if (lc(ctx.expectedToken ?? zeroAddress) !== lc(q.token)) {
     fail("V14_PURCHASE_MISMATCH", "signed token does not match the authorized purchase");
   }
   if (
-    lc(q.merchant) === ZERO ||
+    lc(q.merchant) === zeroAddress ||
     lc(q.merchant) !== lc(ctx.expectedMerchant!) ||
     BigInt(q.grossAmount) !== ctx.expectedGrossAmount
   ) {
@@ -646,7 +646,7 @@ export async function executeV14Settlement(
     !signerHasRole
   )
     fail("V14_DEPLOYMENT_STATE_MISMATCH", "satellite, treasury or signer role differs from deployment pin");
-  const effectiveTreasury = lc(profile.routeTreasury) === ZERO ? treasury : profile.routeTreasury;
+  const effectiveTreasury = lc(profile.routeTreasury) === zeroAddress ? treasury : profile.routeTreasury;
   if (
     !profile.enabled ||
     profile.treasuryBps !== (validated.route === "merchant-aifp1" ? (validFeeBps(ctx.expectedFeeBps) ?? -1) : 0) ||

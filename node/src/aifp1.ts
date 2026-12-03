@@ -38,7 +38,7 @@ import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import bs58 from "bs58";
-import { keccak256, parseUnits, stringToHex } from "viem";
+import { keccak256, parseUnits, stringToHex, zeroAddress } from "viem";
 import { paymentChain, paymentStableAsset, type PaymentChain } from "./paymentChains.js";
 import { AiFinPayError } from "./errors.js";
 import { validateV14SettlementCall, V14SettlementError, type V14SettlementCall } from "./settlementV14.js";
@@ -925,7 +925,10 @@ export function readPath(raw: string, { literalCase = false }: { literalCase?: b
 export function challengeCovers(resource: string, restPath: string): boolean {
   const asked = readPath(restPath);
   const at = asked.search(/%(3f|23)/);
-  return patternCovers(readResource(resource), asked) || (at >= 0 && patternCovers(readResource(resource), readPath(asked.slice(0, at))));
+  return (
+    patternCovers(readResource(resource), asked) ||
+    (at >= 0 && patternCovers(readResource(resource), readPath(asked.slice(0, at))))
+  );
 }
 
 /** Mirror of spelledAsPath in @aifinpay/gate: a pattern or a receipt's resource, read the way a path is. */
@@ -2060,7 +2063,11 @@ export async function aifp1Fetch(
   if (
     held &&
     resp.status === 403 &&
-    !scopeCovers(held.scope, readResource(held.resource, { literalCase: true }), readPath(restPath, { literalCase: true }))
+    !scopeCovers(
+      held.scope,
+      readResource(held.resource, { literalCase: true }),
+      readPath(restPath, { literalCase: true })
+    )
   ) {
     const refusal = await resp
       .clone()
@@ -2126,11 +2133,7 @@ export async function aifp1Fetch(
     .json()
     .catch(() => null);
   if (!isAifp1Challenge(challenge)) return resp;
-  if (
-    direct &&
-    (challenge.merchant_id !== directMerchant ||
-      !challengeCovers(challenge.resource, restPath))
-  ) {
+  if (direct && (challenge.merchant_id !== directMerchant || !challengeCovers(challenge.resource, restPath))) {
     throw new Aifp1QuoteError("direct AIFP-1 resource or merchant changed during receipt verification");
   }
   emitFlowEvent(opts.onFlowEvent, { type: "challenge_received", direct });
@@ -2557,7 +2560,7 @@ export async function aifp1Fetch(
         if (
           signed.chain !== chain ||
           signed.asset !== nativeAsset ||
-          signed.args.quote.token.toLowerCase() !== "0x0000000000000000000000000000000000000000" ||
+          signed.args.quote.token.toLowerCase() !== zeroAddress ||
           signed.route !== "merchant-aifp1" ||
           signed.args.quote.merchant.toLowerCase() !== merchantWallet?.toLowerCase() ||
           signed.args.quote.grossAmount !== native.total_wei ||
@@ -2579,7 +2582,7 @@ export async function aifp1Fetch(
         args?.gross_amount !== native.total_wei ||
         args?.order_id !== quote.quote_id ||
         args?.valid_until !== Math.floor(quoteExpiryMs / 1000) ||
-        args?.ip_creator?.toLowerCase() !== "0x0000000000000000000000000000000000000000"
+        args?.ip_creator?.toLowerCase() !== zeroAddress
       ) {
         throw new Aifp1QuoteError(
           "quote settlement_call does not match the reviewed v1.3 payment; refusing a payment the receipt verifier cannot accept"

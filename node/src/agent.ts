@@ -294,7 +294,6 @@ export class Agent {
    * is rarely needed anymore. Kept for back-compat through 1.0.0.
    */
   async quoteSplit(args: {
-    /** @deprecated "botchain" is deprecated. Use "robinhood" instead. */
     chain: "solana" | "polygon" | "base" | "optimism" | "unichain" | "botchain" | "xrplevm";
     merchantAmount: bigint | number | string;
     /** Explicit, memory-only reporting.v2 observation; never payment authorization. */
@@ -334,7 +333,6 @@ export class Agent {
    * onboarding message).
    */
   async payWithSplitInvoice(args: {
-    /** @deprecated "botchain" is deprecated. Use "robinhood" instead. */
     chain: "solana" | "polygon" | "base" | "optimism" | "unichain" | "botchain" | "xrplevm";
     merchantWallet: string;
     merchantAmount: bigint | number | string;

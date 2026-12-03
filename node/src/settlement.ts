@@ -1,4 +1,12 @@
-import { keccak256, stringToHex, type Address, type Hex, type PublicClient, type WalletClient } from "viem";
+import {
+  keccak256,
+  stringToHex,
+  zeroAddress,
+  type Address,
+  type Hex,
+  type PublicClient,
+  type WalletClient,
+} from "viem";
 import { settlementHttp } from "./settlementHttp.js";
 import { SPLITTER_ROUTES } from "./generated/splitterRoutes.generated.js";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
@@ -6,7 +14,6 @@ import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
 export type SettlementRouteClass = "AIFP-1" | "AIFP-2";
 /**
  * EVM networks supported for AIFP-1/AIFP-2 settlement.
- * @deprecated "botchain" is deprecated and will be removed in a future version. Use "robinhood" instead.
  */
 export type SettlementEvmNetwork =
   | "polygon"
@@ -184,29 +191,27 @@ export class SettlementConfirmationPendingError extends SettlementProtocolError 
 }
 
 const NATIVE_ASSETS: Record<SettlementEvmNetwork, string> = {
-   polygon: "POL",
-   amoy: "POL",
-   avalanche: "AVAX",
-   arbitrum: "ETH",
-   bnb: "BNB",
-   base: "ETH",
-   unichain: "ETH",
-   optimism: "ETH",
-   robinhood: "ETH",
-   xrplevm: "XRP",
-   botchain: "BOT",
+  polygon: "POL",
+  amoy: "POL",
+  avalanche: "AVAX",
+  arbitrum: "ETH",
+  bnb: "BNB",
+  base: "ETH",
+  unichain: "ETH",
+  optimism: "ETH",
+  robinhood: "ETH",
+  xrplevm: "XRP",
+  botchain: "BOT",
 };
 
 // Chain IDs are read from the generated registry tables — SPLITTER_ROUTES for
 // v1.3 route chains and V14_DEPLOYMENTS for chains that only have a v1.4
-// deployment (robinhood). botchain is deprecated and excluded.
+// deployment (robinhood).
 const CHAIN_ID_ENTRIES: Array<readonly [string, number]> = [
-  ...(Object.keys(SPLITTER_ROUTES) as Array<keyof typeof SPLITTER_ROUTES>)
-    .map((key) => {
-      const entry = SPLITTER_ROUTES[key];
-      return [entry.chain, entry.chainId] as const;
-    })
-    .filter(([chain]) => chain !== "botchain"),
+  ...(Object.keys(SPLITTER_ROUTES) as Array<keyof typeof SPLITTER_ROUTES>).map((key) => {
+    const entry = SPLITTER_ROUTES[key];
+    return [entry.chain, entry.chainId] as const;
+  }),
   ...Object.keys(V14_DEPLOYMENTS)
     .filter((network) => !(Object.values(SPLITTER_ROUTES) as Array<{ chain: string }>).some((r) => r.chain === network))
     .filter((network) => network !== "amoy") // amoy already in SPLITTER_ROUTES
@@ -218,16 +223,16 @@ const CHAIN_ID_ENTRIES: Array<readonly [string, number]> = [
     }),
 ];
 
-const CHAIN_IDS: Record<SettlementEvmNetwork, number> = Object.fromEntries(
-  CHAIN_ID_ENTRIES
-) as Record<SettlementEvmNetwork, number>;
+const CHAIN_IDS: Record<SettlementEvmNetwork, number> = Object.fromEntries(CHAIN_ID_ENTRIES) as Record<
+  SettlementEvmNetwork,
+  number
+>;
 
 const EXPECTED_BPS: Record<SettlementRouteClass, { treasury: number; creator: number }> = {
   "AIFP-1": { treasury: 100, creator: 0 },
   "AIFP-2": { treasury: 0, creator: 0 },
 };
 
-const ZERO = "0x0000000000000000000000000000000000000000" as Address;
 const ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
 const HASH_RE = /^0x[0-9a-fA-F]{64}$/;
 const lc = (value: string) => value.toLowerCase();
@@ -381,7 +386,7 @@ function assertCommonCallBinding(
   if (lc(args.merchant) !== lc(invoice.merchant_wallet)) {
     throw new SettlementProtocolError("transaction merchant does not match invoice", "calldata_mismatch");
   }
-  if (lc(args.ipCreator) !== ZERO) {
+  if (lc(args.ipCreator) !== zeroAddress) {
     throw new SettlementProtocolError("production creator address must be zero", "calldata_mismatch");
   }
   if (args.validUntil !== invoice.valid_until) {
@@ -393,15 +398,73 @@ function assertCommonCallBinding(
 }
 
 /** Strictly validate an invoice before any wallet signs. */
+const ROUTE_CLASSES: readonly SettlementRouteClass[] = ["AIFP-1", "AIFP-2"];
+const isBps = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10_000;
+const isOptional = (v: unknown, check: (x: unknown) => boolean) => v === undefined || check(v);
+
+/**
+ * Shape check for one `/v1/settlement/routes` entry, so the literal types in
+ * SettlementRoute are true at runtime. Informational only: payment still
+ * requires a trusted route pin and on-chain verification.
+ */
+export function validateSettlementRoute(value: unknown): SettlementRoute {
+  const bad = (field: string): never => {
+    throw new SettlementProtocolError(`invalid settlement route: ${field}`);
+  };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return bad("not an object");
+  const r = value as Record<string, unknown>;
+  const routeClass = r.route_class as SettlementRouteClass;
+  if (!ROUTE_CLASSES.includes(routeClass)) bad("route_class");
+  const p = r.profile as Record<string, unknown> | null;
+  if (
+    !p ||
+    typeof p !== "object" ||
+    p.route_class !== routeClass ||
+    p.settlement_semantics !== "gross-inclusive" ||
+    p.fee_on_top !== false ||
+    p.required_splitter_version !== "1.3" ||
+    !isBps(p.treasury_bps) ||
+    !isBps(p.creator_bps)
+  )
+    bad("profile");
+  const network = r.network as SettlementEvmNetwork;
+  if (typeof network !== "string" || !Object.hasOwn(NATIVE_ASSETS, network)) bad("network");
+  if (!Number.isSafeInteger(r.chain_id) || (r.chain_id as number) <= 0) bad("chain_id");
+  if (Object.hasOwn(CHAIN_IDS, network) && CHAIN_IDS[network] !== r.chain_id) bad("chain_id does not match registry");
+  for (const field of ["name", "native_asset", "explorer"] as const) if (typeof r[field] !== "string") bad(field);
+  if (typeof r.live !== "boolean") bad("live");
+  const assets = r.stable_assets as Record<string, unknown> | null;
+  if (!assets || typeof assets !== "object" || Array.isArray(assets)) bad("stable_assets");
+  for (const [symbol, asset] of Object.entries(assets!)) {
+    const a = asset as Record<string, unknown> | null;
+    if (
+      !a ||
+      typeof a.address !== "string" ||
+      !ADDRESS_RE.test(a.address) ||
+      !Number.isInteger(a.decimals) ||
+      (a.decimals as number) < 0 ||
+      (a.decimals as number) > 36 ||
+      typeof a.issuer !== "string"
+    )
+      bad(`stable_assets.${symbol}`);
+  }
+  if (!isOptional(r.testnet, (v) => typeof v === "boolean")) bad("testnet");
+  if (!isOptional(r.splitter, (v) => typeof v === "string" && ADDRESS_RE.test(v))) bad("splitter");
+  if (!isOptional(r.splitter_version, (v) => v === "1.3")) bad("splitter_version");
+  if (!isOptional(r.runtime_code_hash, (v) => typeof v === "string" && HASH_RE.test(v))) bad("runtime_code_hash");
+  if (!isOptional(r.disabled_reason, (v) => typeof v === "string")) bad("disabled_reason");
+  return r as unknown as SettlementRoute;
+}
+
 export function validateSettlementInvoice(invoice: SettlementInvoice): void {
   if (!(invoice.route_class in EXPECTED_BPS)) throw new SettlementProtocolError("unknown route_class");
   if (!(invoice.chain in CHAIN_IDS)) throw new SettlementProtocolError("unknown EVM settlement chain");
   if (invoice.chain_id !== CHAIN_IDS[invoice.chain]) throw new SettlementProtocolError("chain_id does not match chain");
   if (invoice.splitter_version !== "1.3") throw new SettlementProtocolError("only B2BSplitter v1.3 is signable");
-  if (!ADDRESS_RE.test(invoice.splitter) || lc(invoice.splitter) === ZERO)
+  if (!ADDRESS_RE.test(invoice.splitter) || lc(invoice.splitter) === zeroAddress)
     throw new SettlementProtocolError("invalid splitter address");
   if (!HASH_RE.test(invoice.runtime_code_hash)) throw new SettlementProtocolError("invalid runtime_code_hash");
-  if (!ADDRESS_RE.test(invoice.merchant_wallet) || lc(invoice.merchant_wallet) === ZERO)
+  if (!ADDRESS_RE.test(invoice.merchant_wallet) || lc(invoice.merchant_wallet) === zeroAddress)
     throw new SettlementProtocolError("invalid merchant_wallet");
   if (!HASH_RE.test(invoice.payment_id)) throw new SettlementProtocolError("invalid payment_id");
   if (
@@ -461,7 +524,7 @@ export function validateSettlementInvoice(invoice: SettlementInvoice): void {
     ) {
       throw new SettlementProtocolError("invalid stable asset identity");
     }
-    if (!ADDRESS_RE.test(invoice.token.address) || lc(invoice.token.address) === ZERO) {
+    if (!ADDRESS_RE.test(invoice.token.address) || lc(invoice.token.address) === zeroAddress) {
       throw new SettlementProtocolError("invalid stable token address");
     }
     if (
@@ -520,7 +583,7 @@ export function validateTrustedSettlementRoutePin(invoice: SettlementInvoice, pi
   if (pin.splitter_version !== "1.3") {
     throw new SettlementProtocolError("trusted route pin is not v1.3", "trusted_pin_invalid");
   }
-  if (!ADDRESS_RE.test(pin.splitter) || lc(pin.splitter) === ZERO || !HASH_RE.test(pin.runtime_code_hash)) {
+  if (!ADDRESS_RE.test(pin.splitter) || lc(pin.splitter) === zeroAddress || !HASH_RE.test(pin.runtime_code_hash)) {
     throw new SettlementProtocolError("trusted route pin has invalid address/hash", "trusted_pin_invalid");
   }
   if (
@@ -577,7 +640,7 @@ export class SettlementClient {
     if (!Array.isArray(rec.routes)) {
       throw new SettlementProtocolError("routes response has no routes array");
     }
-    return rec.routes as unknown as SettlementRoute[];
+    return rec.routes.map((route: unknown) => validateSettlementRoute(route));
   }
 
   async invoice(input: SettlementInvoiceInput): Promise<SettlementInvoice> {
