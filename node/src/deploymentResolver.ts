@@ -11,28 +11,24 @@
  *   environment — "dev" | "prod". Development supports Amoy only and uses the
  *     v1.4 artifacts sourced from evm-contract's dev branch. Production uses the
  *     configured production networks.
- *   version     — "v1.2" | "v1.4" | "auto". "auto" uses an enabled v1.4
- *     deployment for the exact environment+network and otherwise falls back
- *     to a valid legacy v1.2 deployment. An explicit version never changes.
+ *   version     — "v1.4" | "auto". Both resolve the v1.4 deployment for the
+ *     exact environment+network. Pre-v1.4 splitters are not supported and
+ *     there is no fallback.
  *
- * Addresses live in data files (v14Deployments.generated.ts and the legacy
- * SPLITTER_DEPLOYMENTS table), never inline here — this module is selection
- * logic only, so a payout address can never be changed by editing control flow.
+ * Addresses live in v14Deployments.generated.ts, never inline here — this
+ * module is selection logic only, so a payout address can never be changed by
+ * editing control flow.
  */
-import { SPLITTER_DEPLOYMENTS, type SplitterChainName, type SplitterDeployment } from "./unifiedAgent.js";
 import { V14_DEPLOYMENTS, V14_DEV_NETWORKS, type V14Deployment } from "./generated/v14Deployments.generated.js";
 import { DeploymentResolverError } from "./deploymentErrors.js";
 export { DeploymentResolverError } from "./deploymentErrors.js";
 
 export type SdkEnvironment = "dev" | "prod";
 
-/** Selectable protocol versions. This is the request-side selector; the exact
- *  on-chain contract version of a resolved v1.2 deployment is in its payload
- *  (`SplitterDeployment.version`, which is "1.1" or "1.2" depending on chain). */
-export type ProtocolVersion = "v1.2" | "v1.4";
+/** The only supported protocol version. */
+export type ProtocolVersion = "v1.4";
 
-/** What a caller may ask for. "auto" (the default) prefers enabled v1.4 and
- *  falls back to a valid production v1.2 deployment. */
+/** What a caller may ask for. "auto" (the default) is the same as "v1.4". */
 export type RequestedVersion = ProtocolVersion | "auto";
 
 export interface ResolveDeploymentOptions {
@@ -43,24 +39,14 @@ export interface ResolveDeploymentOptions {
   version?: RequestedVersion;
 }
 
-/** The resolved deployment. Discriminated by `version` so the caller gets the
- *  correctly-shaped payload: the v1.4 role/tokenList/profiles record, or the
- *  legacy single-splitter record. */
-export type ResolvedDeployment =
-  | {
-      version: "v1.4";
-      environment: SdkEnvironment;
-      network: string;
-      chainId: number;
-      deployment: V14Deployment;
-    }
-  | {
-      version: "v1.2";
-      environment: SdkEnvironment;
-      network: string;
-      chainId: number;
-      deployment: SplitterDeployment;
-    };
+/** The resolved v1.4 deployment. */
+export interface ResolvedDeployment {
+  version: "v1.4";
+  environment: SdkEnvironment;
+  network: string;
+  chainId: number;
+  deployment: V14Deployment;
+}
 
 // ── Errors ──────────────────────────────────────────────────────────────────
 
@@ -109,10 +95,10 @@ export class DeploymentDisabledError extends DeploymentResolverError {
   }
 }
 
-/** No usable deployment of either supported version exists here. */
+/** No v1.4 deployment exists here. */
 export class NoDeploymentError extends DeploymentResolverError {
   constructor(environment: SdkEnvironment, network: string) {
-    super(`No enabled v1.4 or valid v1.2 deployment is known for ` + `${environment}/${network}.`);
+    super(`No v1.4 deployment is known for ${environment}/${network}.`);
     this.name = "NoDeploymentError";
   }
 }
@@ -132,13 +118,6 @@ function findV14(environment: SdkEnvironment, network: string): V14Deployment | 
   return entry.environment === environment ? entry : undefined;
 }
 
-/** The legacy (v1.1/v1.2) deployment for this network, or undefined. These are
- *  all production mainnet deployments, so they are only offered under "prod". */
-function findV12(environment: SdkEnvironment, network: string): SplitterDeployment | undefined {
-  if (environment !== "prod") return undefined;
-  return (SPLITTER_DEPLOYMENTS as Partial<Record<string, SplitterDeployment>>)[network];
-}
-
 /** Is a v1.4 deployment available for this environment+network? */
 export function isV14Available(environment: SdkEnvironment, network: string): boolean {
   return findV14(environment, normalize(network))?.settlementEnabled === true;
@@ -152,9 +131,8 @@ export function isV14Available(environment: SdkEnvironment, network: string): bo
  *
  * @throws UnsupportedDevNetworkError  dev asked for a non-Amoy network
  * @throws VersionUnavailableError     an explicit version is not deployed here
- * @throws DeploymentDisabledError     explicit v1.4 is quarantined, or auto
- *                                     has no valid v1.2 fallback
- * @throws NoDeploymentError           neither version is known here
+ * @throws DeploymentDisabledError     the v1.4 deployment is quarantined
+ * @throws NoDeploymentError           no v1.4 deployment is known here
  */
 export function resolveDeployment(options: ResolveDeploymentOptions): ResolvedDeployment {
   const { environment } = options;
@@ -173,53 +151,19 @@ export function resolveDeployment(options: ResolveDeploymentOptions): ResolvedDe
   }
 
   const v14 = findV14(environment, network);
-  const v12 = findV12(environment, network);
-
-  const asV14 = (d: V14Deployment): ResolvedDeployment => ({
-    version: "v1.4",
-    environment,
-    network,
-    chainId: d.chainId,
-    deployment: d,
-  });
-  const asV12 = (d: SplitterDeployment): ResolvedDeployment => ({
-    version: "v1.2",
-    environment,
-    network,
-    chainId: d.chainId,
-    deployment: d,
-  });
-  const enabledV14 = (): V14Deployment => {
-    if (!v14) throw new NoDeploymentError(environment, options.network);
-    if (!v14.settlementEnabled) {
-      throw new DeploymentDisabledError(
-        environment,
-        network,
-        v14.disabledReason ?? "deployment has not passed the settlement gate"
-      );
-    }
-    return v14;
-  };
-
-  switch (requested) {
-    case "v1.4":
-      if (!v14) throw new VersionUnavailableError("v1.4", environment, options.network);
-      return asV14(enabledV14());
-    case "v1.2":
-      if (v12) return asV12(v12);
-      throw new VersionUnavailableError("v1.2", environment, options.network);
-    case "auto":
-      if (v14?.settlementEnabled) return asV14(v14);
-      if (v12) return asV12(v12);
-      if (v14) {
-        throw new DeploymentDisabledError(
-          environment,
-          network,
-          v14.disabledReason ?? "deployment has not passed the settlement gate"
-        );
-      }
-      throw new NoDeploymentError(environment, options.network);
-    default:
-      throw new DeploymentResolverError(`Unknown version "${String(requested)}"; use "v1.2", "v1.4" or "auto".`);
+  if (requested !== "v1.4" && requested !== "auto") {
+    throw new DeploymentResolverError(`Unknown version "${String(requested)}"; use "v1.4" or "auto".`);
   }
+  if (!v14) {
+    if (requested === "v1.4") throw new VersionUnavailableError("v1.4", environment, options.network);
+    throw new NoDeploymentError(environment, options.network);
+  }
+  if (!v14.settlementEnabled) {
+    throw new DeploymentDisabledError(
+      environment,
+      network,
+      v14.disabledReason ?? "deployment has not passed the settlement gate"
+    );
+  }
+  return { version: "v1.4", environment, network, chainId: v14.chainId, deployment: v14 };
 }

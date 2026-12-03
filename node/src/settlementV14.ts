@@ -41,7 +41,7 @@ import {
 import { chainConfig as opStackChainConfig } from "viem/op-stack";
 
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
-import { SettlementConfirmationPendingError } from "./settlement.js";
+import { SettlementConfirmationPendingError } from "./settlementErrors.js";
 import { validFeeBps } from "./feeBps.js";
 
 /** The Quote struct, exactly as B2BSplitterV14 declares it. Field ORDER is part
@@ -149,7 +149,7 @@ export function validateV14SettlementCall(
   if (call.splitter_version !== "1.4") {
     fail(
       "V14_WRONG_VERSION",
-      `expected a v1.4 settlement call, got ${String(call.splitter_version)} — v1.2 and v1.3 settle through a different path`
+      `expected a v1.4 settlement call, got ${String(call.splitter_version)} — only v1.4 is supported`
     );
   }
   const q = call.args && call.args.quote;

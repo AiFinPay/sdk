@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/agent",
-  "version": "3.1.0",
+  "version": "4.0.0",
   "description": "AiFinPay SDK for global Agent Passport identity and route-verified AIFP-1/AIFP-2 settlement for autonomous AI agents.",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
@@ -26,8 +26,8 @@
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
-    "registry:sync": "node scripts/generate-splitter-routes.mjs && node scripts/generate-payment-deployments.mjs",
-    "registry:check": "node scripts/generate-splitter-routes.mjs --check && node scripts/generate-payment-deployments.mjs --check",
+    "registry:sync": "node scripts/generate-payment-deployments.mjs",
+    "registry:check": "node scripts/generate-payment-deployments.mjs --check",
     "registry:payment:sync": "node scripts/generate-payment-deployments.mjs",
     "registry:payment:check": "node scripts/generate-payment-deployments.mjs --check",
     "pretest": "npm run build",

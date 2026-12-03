@@ -10,21 +10,8 @@
  *   environment — "dev" | "prod". Development supports devnet only; production
  *     uses mainnet-beta. Both read their v1.4 artifacts from solana-contract's
  *     dev branch (bundled in solanaV14Deployments.generated.ts).
- *   version     — "v1.4" | "auto" (and "v1.2" is accepted at the type level for
- *     parity with EVM). An explicit "v1.4" never silently downgrades.
- *
- * FALLBACK DIFFERS FROM EVM — READ THIS. The EVM resolver falls back v1.4 -> v1.2.
- * Solana has NO v1.2-equivalent splitter: the old program was closed and removed
- * from mainnet, and the SDK never bundled it (it reads the Solana program id at
- * runtime from the bridge's pay_solana challenge). So there is nothing to fall
- * back to. Therefore:
- *   - "auto" resolves v1.4 where deployed, and otherwise throws
- *     NoSolanaDeploymentError (no invented downgrade).
- *   - an explicit "v1.2" always throws SolanaV12UnavailableError, because no
- *     Solana v1.2 deployment exists.
- * This is an open product question for Paul: whether the EVM v1.2/v1.4 fallback
- * model should map onto Solana at all. Until a real Solana fallback exists, this
- * resolver refuses to pretend one does.
+ *   version     — "v1.4" | "auto". Both resolve v1.4 where deployed and
+ *     otherwise throw; there is no fallback version.
  *
  * Program ids live in solanaV14Deployments.generated.ts, never inline here —
  * this module is selection logic only.
@@ -37,9 +24,8 @@ import {
   type SolanaV14Deployment,
 } from "./generated/solanaV14Deployments.generated.js";
 
-/** Selectable protocol versions on the request side. "v1.2" exists for parity
- *  with the EVM selector but has no Solana deployment behind it. */
-export type SolanaProtocolVersion = "v1.2" | "v1.4";
+/** The only supported protocol version. */
+export type SolanaProtocolVersion = "v1.4";
 
 /** What a caller may ask for. "auto" (the default) resolves v1.4, or throws if
  *  it is not deployed for the environment+network — Solana has no fallback. */
@@ -54,7 +40,7 @@ export interface ResolveSolanaDeploymentOptions {
 }
 
 /** The resolved Solana deployment. Only v1.4 is ever returned; the field is
- *  kept for symmetry with the EVM resolver's discriminated union. */
+ *  kept for symmetry with the EVM resolver. */
 export interface ResolvedSolanaDeployment {
   version: "v1.4";
   environment: SdkEnvironment;
@@ -91,20 +77,6 @@ export class SolanaVersionUnavailableError extends DeploymentResolverError {
     );
     this.name = "SolanaVersionUnavailableError";
     this.requested = requested;
-  }
-}
-
-/** Explicit "v1.2" requested — no Solana v1.2 splitter exists at all. Distinct
- *  from SolanaVersionUnavailableError so callers can tell "not on this network"
- *  from "does not exist on Solana". */
-export class SolanaV12UnavailableError extends DeploymentResolverError {
-  constructor() {
-    super(
-      `Solana has no v1.2 deployment. The previous Solana program was closed ` +
-        `and there is no v1.2-equivalent to fall back to; only v1.4 is available. ` +
-        `Use version "v1.4" or "auto".`
-    );
-    this.name = "SolanaV12UnavailableError";
   }
 }
 
@@ -162,7 +134,6 @@ export function isSolanaV14Available(environment: SdkEnvironment, network: strin
  * for Solana environment + protocol-version selection.
  *
  * @throws UnsupportedSolanaDevNetworkError  dev asked for a non-devnet cluster
- * @throws SolanaV12UnavailableError         explicit v1.2 (none exists on Solana)
  * @throws SolanaVersionUnavailableError     explicit v1.4 not deployed here
  * @throws NoSolanaDeploymentError           auto, but no v1.4 for this env+network
  */
@@ -205,12 +176,9 @@ export function resolveSolanaDeployment(options: ResolveSolanaDeploymentOptions)
     case "v1.4":
       if (!v14) throw new SolanaVersionUnavailableError("v1.4", environment, options.network);
       return asV14(enabledV14());
-    case "v1.2":
-      // No Solana v1.2 deployment exists — there is nothing to return.
-      throw new SolanaV12UnavailableError();
     case "auto":
       return asV14(enabledV14());
     default:
-      throw new DeploymentResolverError(`Unknown version "${String(requested)}"; use "v1.2", "v1.4" or "auto".`);
+      throw new DeploymentResolverError(`Unknown version "${String(requested)}"; use "v1.4" or "auto".`);
   }
 }

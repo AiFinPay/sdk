@@ -38,12 +38,12 @@ import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import bs58 from "bs58";
-import { keccak256, parseUnits, stringToHex, zeroAddress } from "viem";
+import { keccak256, parseUnits, zeroAddress } from "viem";
 import { paymentChain, paymentStableAsset, type PaymentChain } from "./paymentChains.js";
 import { AiFinPayError } from "./errors.js";
 import { validateV14SettlementCall, V14SettlementError, type V14SettlementCall } from "./settlementV14.js";
 import { protocolFeeUnits, quotedFeeBps } from "./feeBps.js";
-import { SettlementConfirmationPendingError } from "./settlement.js";
+import { SettlementConfirmationPendingError } from "./settlementErrors.js";
 import { settlementHttp, SettlementHttpError } from "./settlementHttp.js";
 import type { SpendLedgerBinding, QuoteAdmission } from "./spendLedger.js";
 import {
@@ -383,16 +383,15 @@ export function recoverAifp1Payment(
   }
   const chain = authorizedV14Chain(recovery.chain);
   const call = recovery.quote.settlement_call;
-  if (chain !== "polygon" && call?.splitter_version !== "1.4") {
+  if (call?.splitter_version !== "1.4") {
     throw new Aifp1QuoteError(`Recovery on ${chain} requires the original v1.4 settlement call`);
   }
   if (
-    call?.splitter_version === "1.4" &&
-    (call.chain !== chain ||
-      call.asset !== recovery.asset ||
-      recovery.quote.accepted_chains.length !== 1 ||
-      recovery.quote.accepted_chains[0] !== chain ||
-      !recovery.quote.accepted_assets.includes(recovery.asset))
+    call.chain !== chain ||
+    call.asset !== recovery.asset ||
+    recovery.quote.accepted_chains.length !== 1 ||
+    recovery.quote.accepted_chains[0] !== chain ||
+    !recovery.quote.accepted_assets.includes(recovery.asset)
   ) {
     throw new Aifp1QuoteError("recovery chain or asset disagrees with the saved purchase");
   }
@@ -608,27 +607,7 @@ export interface Aifp1Quote {
   accepted_chains: string[];
   pay_to: Record<string, string>;
   /** The target and calldata the receipt verifier expects for this quote. */
-  settlement_call?:
-    | V14SettlementCall
-    | SolanaV14SettlementCall
-    | AccountV14SettlementCall
-    | {
-        chain: string;
-        contract: string;
-        splitter_version: string;
-        asset: string;
-        function: string;
-        arg_encoding: string;
-        value_wei: string;
-        args: {
-          payment_id: string;
-          merchant: string;
-          gross_amount: string;
-          ip_creator: string;
-          valid_until: number;
-          order_id: string;
-        };
-      };
+  settlement_call?: V14SettlementCall | SolanaV14SettlementCall | AccountV14SettlementCall;
   /** Exact stablecoin minor units; required for18dp, optional for legacy6dp. */
   token_settlement?: {
     asset: string;
@@ -1350,12 +1329,9 @@ export interface Aifp1FetchOptions {
     onPrepared: (payment: Aifp1PaymentRecovery & { serializedTransaction: `0x${string}` }) => Promise<void>;
   };
 
-  /** Reviewed v1.3 deployment pin, supplied independently of the quote server.
-   * The receipt flow currently verifies Polygon native settlements only. */
-  settlementPin?: import("./settlement.js").TrustedSettlementRoutePin;
   /** Independent native/USD observation from the caller's trusted price source,
    * never copied from the payment quote. POL/USD on Polygon, ETH/USD on Base.
-   * Required for native v1.3/v1.4 payments; <=60s old. */
+   * Required for native v1.4 payments; <=60s old. */
   nativeUsdPrice?: { usd: number; observedAtMs: number } | (() => Promise<{ usd: number; observedAtMs: number }>);
   /**
    * How wide a batch to buy. Default "prefix" — see the comment on
@@ -1559,7 +1535,7 @@ export interface Aifp1Deps {
   payerAddress: string;
   signPaymentAuthorization(message: string): Promise<string>;
   /**
-   * Settle one canonical v1.3 gross amount, returning a hash whose transaction
+   * Settle one canonical v1.4 gross amount, returning a hash whose transaction
    * was included AND succeeded. Implementations must independently verify the
    * deployment/runtime profile before signing.
    */
@@ -2504,7 +2480,7 @@ export async function aifp1Fetch(
       amountUsd += accountV14CostUsd(acctPlan.feeUnits, acctPin!.decimals, acctRate);
     } else if (stableAsset) {
       validateStableV14Quote(quote, stableAsset, deps.payerAddress as `0x${string}`, quoteExpiryMs, evmChain);
-    } else if (opts.settlementPin || opts.v14) {
+    } else if (opts.v14) {
       const price = typeof opts.nativeUsdPrice === "function" ? await opts.nativeUsdPrice() : opts.nativeUsdPrice;
       const age = price ? Date.now() - price.observedAtMs : NaN;
       if (
@@ -2535,59 +2511,33 @@ export async function aifp1Fetch(
       // turn into a cumulative bypass of the user's daily USD budget.
       amountUsd = Math.max(amountUsd, debitUsd);
       const call = quote.settlement_call;
-      const args = call?.args as
-        | Exclude<
-            Aifp1Quote["settlement_call"],
-            V14SettlementCall | SolanaV14SettlementCall | AccountV14SettlementCall | undefined
-          >["args"]
-        | undefined;
       if (
         quote.token_settlement !== undefined ||
         native.asset !== nativeAsset ||
         native.decimals !== 18 ||
-        (opts.v14
-          ? quote.accepted_assets.length !== 1 || quote.accepted_assets[0] !== nativeAsset
-          : !quote.accepted_assets.includes(nativeAsset))
+        quote.accepted_assets.length !== 1 ||
+        quote.accepted_assets[0] !== nativeAsset
       ) {
         throw new Aifp1QuoteError(`native receipt settlement requires accepted ${nativeAsset} with 18 decimals`);
       }
-      if (opts.v14) {
-        if (!call || call.splitter_version !== "1.4") {
-          throw new Aifp1SettlementUnsupportedError("v1.4 authorization requires a v1.4 quote; no legacy fallback");
-        }
-        const signed = call as V14SettlementCall;
-        validateV14SettlementCall(signed, { orderId: quote.quote_id, payer: deps.payerAddress as `0x${string}` });
-        if (
-          signed.chain !== chain ||
-          signed.asset !== nativeAsset ||
-          signed.args.quote.token.toLowerCase() !== zeroAddress ||
-          signed.route !== "merchant-aifp1" ||
-          signed.args.quote.merchant.toLowerCase() !== merchantWallet?.toLowerCase() ||
-          signed.args.quote.grossAmount !== native.total_wei ||
-          BigInt(signed.args.quote.validUntil) !== BigInt(Math.floor(quoteExpiryMs / 1000))
-        ) {
-          throw new Aifp1QuoteError("signed v1.4 call disagrees with the requested merchant, debit or expiry");
-        }
-      } else if (
-        !call ||
-        call.chain !== "polygon" ||
-        call.splitter_version !== "1.3" ||
-        call.contract?.toLowerCase() !== opts.settlementPin!.splitter.toLowerCase() ||
-        call.asset !== "POL" ||
-        call.function !== "payNative((bytes32,address,uint256,address,uint256,string))" ||
-        call.arg_encoding !== "tuple" ||
-        call.value_wei !== native.total_wei ||
-        args?.payment_id?.toLowerCase() !== keccak256(stringToHex(quote.quote_id)).toLowerCase() ||
-        args?.merchant?.toLowerCase() !== quote.pay_to.polygon?.toLowerCase() ||
-        args?.gross_amount !== native.total_wei ||
-        args?.order_id !== quote.quote_id ||
-        args?.valid_until !== Math.floor(quoteExpiryMs / 1000) ||
-        args?.ip_creator?.toLowerCase() !== zeroAddress
-      ) {
-        throw new Aifp1QuoteError(
-          "quote settlement_call does not match the reviewed v1.3 payment; refusing a payment the receipt verifier cannot accept"
-        );
+      if (!call || call.splitter_version !== "1.4") {
+        throw new Aifp1SettlementUnsupportedError("v1.4 authorization requires a v1.4 quote; no legacy fallback");
       }
+      const signed = call as V14SettlementCall;
+      validateV14SettlementCall(signed, { orderId: quote.quote_id, payer: deps.payerAddress as `0x${string}` });
+      if (
+        signed.chain !== chain ||
+        signed.asset !== nativeAsset ||
+        signed.args.quote.token.toLowerCase() !== zeroAddress ||
+        signed.route !== "merchant-aifp1" ||
+        signed.args.quote.merchant.toLowerCase() !== merchantWallet?.toLowerCase() ||
+        signed.args.quote.grossAmount !== native.total_wei ||
+        BigInt(signed.args.quote.validUntil) !== BigInt(Math.floor(quoteExpiryMs / 1000))
+      ) {
+        throw new Aifp1QuoteError("signed v1.4 call disagrees with the requested merchant, debit or expiry");
+      }
+    } else {
+      throw new Aifp1SettlementUnsupportedError("EVM native payment requires opts.v14 authorization");
     }
     if (opts.maxAmountUsd !== undefined && amountUsd > opts.maxAmountUsd) {
       throw new Aifp1QuoteError(
@@ -3321,22 +3271,20 @@ async function submitPayment(
       if (!paid.receipt) {
         throw failure(`/v1/pay → 200 without a receipt: ${text.slice(0, 300)}`);
       }
-      if (quote.settlement_call?.splitter_version === "1.4") {
-        try {
-          await verifyPaidReceipt(
-            paid,
-            quote,
-            asset,
-            chain,
-            txRef,
-            deps.payerAddress,
-            opts.paymentIssuer ?? DEFAULT_API_BASE,
-            deps.fetchImpl,
-            opts.apiTimeoutMs
-          );
-        } catch {
-          throw failure("receipt signature or purchase binding could not be verified; recover the existing payment");
-        }
+      try {
+        await verifyPaidReceipt(
+          paid,
+          quote,
+          asset,
+          chain,
+          txRef,
+          deps.payerAddress,
+          opts.paymentIssuer ?? DEFAULT_API_BASE,
+          deps.fetchImpl,
+          opts.apiTimeoutMs
+        );
+      } catch {
+        throw failure("receipt signature or purchase binding could not be verified; recover the existing payment");
       }
       return paid;
     }

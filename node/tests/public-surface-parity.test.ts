@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { AiFinPayAgent, SettlementClient, SettlementHttpError } from "../src/index.js";
+import { AiFinPayAgent, SettlementHttpError } from "../src/index.js";
+import { settlementHttp } from "../src/settlementHttp.js";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -68,13 +69,10 @@ describe("option passthrough: fetchImpl", () => {
 });
 
 describe("error type export: SettlementHttpError", () => {
-  it("is what SettlementClient throws for a transport failure, and can be caught by class", async () => {
-    const client = new SettlementClient({
-      baseUrl: "https://api.aifinpay.io",
-      fetchImpl: (async () =>
-        new Response(null, { status: 302, headers: { location: "https://elsewhere.example/" } })) as typeof fetch,
-    });
-    const error = await client.routes().catch((e: unknown) => e);
+  it("is what the settlement transport throws for a refused redirect, and can be caught by class", async () => {
+    const fetchImpl = (async () =>
+      new Response(null, { status: 302, headers: { location: "https://elsewhere.example/" } })) as typeof fetch;
+    const error = await settlementHttp(fetchImpl, "https://api.aifinpay.io/v1/pay", {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SettlementHttpError);
     expect(error).toMatchObject({ name: "SettlementHttpError", code: "redirect_refused" });
   });

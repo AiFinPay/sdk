@@ -11,14 +11,10 @@ import {
   DeploymentDisabledError,
   NoDeploymentError,
   DeploymentResolverError,
-  SPLITTER_DEPLOYMENTS,
-  resolveSplitterRoute,
-  type ResolvedDeployment,
 } from "../src/index.js";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
 
-// BOT Chain had a v1.2 deployment and no v1.4 one until agent 2.11.0. No
-// network is v1.2-only any more, so the fallback paths recreate that state.
+// Removes a network's v1.4 record to exercise the no-deployment paths.
 function withoutV14<T>(network: string, run: () => T): T {
   const saved = V14_DEPLOYMENTS[network];
   delete V14_DEPLOYMENTS[network];
@@ -39,16 +35,6 @@ describe("resolveDeployment — environment switch", () => {
   it("dev rejects a non-amoy network with a typed error", () => {
     expect(() => resolveDeployment({ environment: "dev", network: "polygon" })).toThrow(UnsupportedDevNetworkError);
     expect(() => resolveDeployment({ environment: "dev", network: "base" })).toThrow(UnsupportedDevNetworkError);
-  });
-
-  it("prod resolves an explicitly requested legacy production network", () => {
-    const r = resolveDeployment({
-      environment: "prod",
-      network: "polygon",
-      version: "v1.2",
-    });
-    expect(r.environment).toBe("prod");
-    expect(r.chainId).toBe(137);
   });
 
   it("rejects an unknown environment", () => {
@@ -95,25 +81,10 @@ describe("resolveDeployment — explicit version selection", () => {
     }
   });
 
-  it("explicit v1.2 returns the legacy deployment (polygon)", () => {
-    const r = resolveDeployment({
-      environment: "prod",
-      network: "polygon",
-      version: "v1.2",
-    });
-    expect(r.version).toBe("v1.2");
-    if (r.version === "v1.2") {
-      expect(r.deployment.splitter).toBe(SPLITTER_DEPLOYMENTS.polygon.splitter);
-    }
-  });
-
-  it("explicit v1.2 always uses v1.2 even where v1.4 exists", () => {
-    const r = resolveDeployment({
-      environment: "prod",
-      network: "polygon",
-      version: "v1.2",
-    });
-    expect(r.version).toBe("v1.2");
+  it("rejects an explicit v1.2 request — pre-v1.4 splitters are not supported", () => {
+    expect(() =>
+      resolveDeployment({ environment: "prod", network: "polygon", version: "v1.2" as unknown as "v1.4" })
+    ).toThrow(DeploymentResolverError);
   });
 
   it("explicit v1.4 returns v1.4 on dev network (amoy)", () => {
@@ -130,7 +101,7 @@ describe("resolveDeployment — explicit version selection", () => {
   });
 
   it("explicit v1.4 does NOT silently downgrade — it throws when unavailable", () => {
-    // A network with a v1.2 deployment but no v1.4 one.
+    // A network with no v1.4 deployment.
     withoutV14("botchain", () =>
       expect(() =>
         resolveDeployment({
@@ -140,16 +111,6 @@ describe("resolveDeployment — explicit version selection", () => {
         })
       ).toThrow(VersionUnavailableError)
     );
-  });
-
-  it("explicit v1.2 on amoy throws (no legacy deployment on the dev network)", () => {
-    expect(() =>
-      resolveDeployment({
-        environment: "dev",
-        network: "amoy",
-        version: "v1.2",
-      })
-    ).toThrow(VersionUnavailableError);
   });
 });
 
@@ -176,12 +137,10 @@ describe("resolveDeployment — automatic version selection", () => {
     }
   });
 
-  it("auto falls back to v1.2 when v1.4 is unavailable", () => {
-    const r = withoutV14("botchain", () => resolveDeployment({ environment: "prod", network: "botchain" }));
-    expect(r.version).toBe("v1.2");
-    if (r.version === "v1.2") {
-      expect(r.deployment.splitter).toBe(SPLITTER_DEPLOYMENTS.botchain.splitter);
-    }
+  it("auto has no fallback when v1.4 is unavailable", () => {
+    withoutV14("botchain", () =>
+      expect(() => resolveDeployment({ environment: "prod", network: "botchain" })).toThrow(NoDeploymentError)
+    );
   });
 
   it("auto uses v1.4 on the dev network (amoy)", () => {
@@ -200,7 +159,7 @@ describe("resolveDeployment — automatic version selection", () => {
     expect(noVersion.version).toBe(withAuto.version);
   });
 
-  it("auto throws when neither version exists for the network", () => {
+  it("auto throws when no v1.4 deployment exists for the network", () => {
     expect(() => resolveDeployment({ environment: "prod", network: "does-not-exist" })).toThrow(NoDeploymentError);
   });
 });
@@ -233,39 +192,16 @@ describe("resolveDeployment — input handling", () => {
     const r = resolveDeployment({
       environment: "prod",
       network: "PoLyGoN",
-      version: "v1.2",
+      version: "v1.4",
     });
     expect(r.chainId).toBe(137);
     expect(r.network).toBe("polygon");
   });
 
-  it("returns a discriminated union whose payload matches its version", () => {
-    const results: ResolvedDeployment[] = [
-      resolveDeployment({
-        environment: "dev",
-        network: "amoy",
-        version: "v1.4",
-      }),
-      resolveDeployment({
-        environment: "prod",
-        network: "base",
-        version: "v1.2",
-      }),
-    ];
-    for (const r of results) {
-      if (r.version === "v1.4") expect(r.deployment.splitterVersion).toBe("1.4");
-      else expect(["1.1", "1.2"]).toContain(r.deployment.version);
-    }
-  });
-});
-
-describe("backward compatibility", () => {
-  it("existing legacy exports are untouched", () => {
-    // The resolver is additive: the old direct table and route resolver must
-    // keep working for existing integrations.
-    expect(SPLITTER_DEPLOYMENTS.polygon.chainId).toBe(137);
-    const route = resolveSplitterRoute("polygon", "merchant-aifp1");
-    expect(route.chainId).toBe(137);
-    expect(route.treasuryBps).toBe(100);
+  it("returns the v1.4 deployment record", () => {
+    const r = resolveDeployment({ environment: "prod", network: "base", version: "v1.4" });
+    expect(r.version).toBe("v1.4");
+    expect(r.deployment.splitterVersion).toBe("1.4");
+    expect(r.deployment).toBe(V14_DEPLOYMENTS.base);
   });
 });

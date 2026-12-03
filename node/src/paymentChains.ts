@@ -1,12 +1,12 @@
+import type { Chain } from "viem";
+import { arbitrum, avalanche, base, bsc, optimism, polygon, unichain } from "viem/chains";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
-import { SPLITTER_ROUTES } from "./generated/splitterRoutes.generated.js";
-import { arc, arcTestnet, robinhood } from "./chains.js";
+import { arc, arcTestnet, botchain, robinhood, xrplevm } from "./chains.js";
 
-/** Default RPC from the generated route table, else the chain object (robinhood, arc). */
-function registryRpc(network: string, fallback?: { rpcUrls: { default: { http: readonly string[] } } }): string {
-  const route = (SPLITTER_ROUTES as Record<string, { defaultRpc?: string } | undefined>)[`${network}:merchant-aifp1`];
-  const rpc = route?.defaultRpc ?? fallback?.rpcUrls.default.http[0];
-  if (!rpc) throw new Error(`no default RPC for ${network}`);
+/** Default RPC: the chain object's first public endpoint. Callers may override. */
+function chainRpc(chain: Chain): string {
+  const rpc = chain.rpcUrls.default.http[0];
+  if (!rpc) throw new Error(`no default RPC for ${chain.name}`);
   return rpc;
 }
 
@@ -37,7 +37,7 @@ const DESCRIPTORS = {
     label: "Polygon",
     native: "POL",
     gasModel: "evm",
-    defaultRpc: registryRpc("polygon"),
+    defaultRpc: chainRpc(polygon),
     coingeckoId: "polygon-ecosystem-token",
     maxSaneUsd: 1000,
   },
@@ -46,7 +46,7 @@ const DESCRIPTORS = {
     label: "Base",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: registryRpc("base"),
+    defaultRpc: chainRpc(base),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -55,7 +55,7 @@ const DESCRIPTORS = {
     label: "Optimism",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: registryRpc("optimism"),
+    defaultRpc: chainRpc(optimism),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -64,7 +64,7 @@ const DESCRIPTORS = {
     label: "Arbitrum",
     native: "ETH",
     gasModel: "nitro",
-    defaultRpc: registryRpc("arbitrum"),
+    defaultRpc: chainRpc(arbitrum),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -73,7 +73,7 @@ const DESCRIPTORS = {
     label: "Avalanche",
     native: "AVAX",
     gasModel: "evm",
-    defaultRpc: registryRpc("avalanche"),
+    defaultRpc: chainRpc(avalanche),
     coingeckoId: "avalanche-2",
     maxSaneUsd: 100000,
   },
@@ -82,7 +82,7 @@ const DESCRIPTORS = {
     label: "BNB Chain",
     native: "BNB",
     gasModel: "evm",
-    defaultRpc: registryRpc("bnb"),
+    defaultRpc: chainRpc(bsc),
     coingeckoId: "binancecoin",
     maxSaneUsd: 100000,
   },
@@ -91,7 +91,7 @@ const DESCRIPTORS = {
     label: "Unichain",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: registryRpc("unichain"),
+    defaultRpc: chainRpc(unichain),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -100,7 +100,7 @@ const DESCRIPTORS = {
     label: "XRPL EVM",
     native: "XRP",
     gasModel: "evm",
-    defaultRpc: registryRpc("xrplevm"),
+    defaultRpc: chainRpc(xrplevm),
     coingeckoId: "ripple",
     maxSaneUsd: 1000,
   },
@@ -109,7 +109,7 @@ const DESCRIPTORS = {
     label: "Robinhood",
     native: "ETH",
     gasModel: "nitro",
-    defaultRpc: registryRpc("robinhood", robinhood),
+    defaultRpc: chainRpc(robinhood),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -118,7 +118,7 @@ const DESCRIPTORS = {
     label: "BOT Chain",
     native: "BOT",
     gasModel: "evm",
-    defaultRpc: registryRpc("botchain"),
+    defaultRpc: chainRpc(botchain),
     coingeckoId: "",
     maxSaneUsd: 1000,
     noNativePayment: true,
@@ -130,7 +130,7 @@ const DESCRIPTORS = {
     label: "Arc",
     native: "USDC",
     gasModel: "evm",
-    defaultRpc: registryRpc("arc", arc),
+    defaultRpc: chainRpc(arc),
     coingeckoId: "usd-coin",
     maxSaneUsd: 2,
     stablecoinOnly: true,
@@ -140,7 +140,7 @@ const DESCRIPTORS = {
     label: "Arc Testnet",
     native: "USDC",
     gasModel: "evm",
-    defaultRpc: registryRpc("arctestnet", arcTestnet),
+    defaultRpc: chainRpc(arcTestnet),
     coingeckoId: "usd-coin",
     maxSaneUsd: 2,
     stablecoinOnly: true,
@@ -161,24 +161,24 @@ export function paymentChain(name: string): (typeof PAYMENT_CHAINS)[PaymentChain
   return Object.hasOwn(PAYMENT_CHAINS, name) ? PAYMENT_CHAINS[name as PaymentChain] : undefined;
 }
 
-// Independent decimal pins, keyed by network AND token address. The registry
-// still selects the allowed address; a new symbol/address cannot inherit 6.
-// BNB and Robinhood18dp were read on2026-10-04 (release evidence). Other
-// addresses retain the shipped6dp pins. XRPL EVM has no pinned stablecoin.
+// Decimal pins per network and registry asset symbol. The registry supplies
+// the token address; decimals are pinned here because the registry has none.
+// A symbol missing here has no decimals, so it cannot be paid with.
+// BNB and Robinhood USDe are 18 decimals. XRPL EVM has no pinned stablecoin.
 const TOKEN_DECIMALS: Readonly<Record<string, Readonly<Record<string, 6 | 18>>>> = {
-  polygon: { "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": 6, "0x2791bca1f2de4661ed88a30c99a7a9449aa84174": 6 },
-  base: { "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": 6 },
-  optimism: { "0x0b2c639c533813f4aa9d7837caf62653d097ff85": 6 },
-  arbitrum: { "0xaf88d065e77c8cc2239327c5edb3a432268e5831": 6 },
-  avalanche: { "0xb97ef9ef8734c71904d8002f8b6bc66dd9c48a6e": 6, "0x9702230a8ea53601f5cd2dc00fdbc13d4df4a8c7": 6 },
-  bnb: { "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": 18, "0x55d398326f99059ff775485246999027b3197955": 18 },
-  unichain: { "0x078d782b760474a361dda0af3839290b0ef57ad6": 6 },
-  robinhood: { "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34": 18, "0x5fc5360d0400a0fd4f2af552add042d716f1d168": 6 },
-  amoy: { "0x41e94eb019c0762f9bfcf9fb1e58725bfb0e7582": 6 },
-  botchain: { "0xababc7ddc03e501d190c676bf3d92ef0e6e87a3c": 6 },
-  // ERC-20 decimals() read 2026-10-26. EURC is deliberately not pinned.
-  arc: { "0x3600000000000000000000000000000000000000": 6 },
-  arctestnet: { "0x3600000000000000000000000000000000000000": 6 },
+  polygon: { USDC: 6, "USDC.e": 6 },
+  base: { USDC: 6 },
+  optimism: { USDC: 6 },
+  arbitrum: { USDC: 6 },
+  avalanche: { USDC: 6, USDT: 6 },
+  bnb: { USDC: 18, USDT: 18 },
+  unichain: { USDC: 6 },
+  robinhood: { USDe: 18, USDG: 6 },
+  amoy: { USDC: 6 },
+  botchain: { USDT: 6 },
+  // EURC is deliberately not pinned.
+  arc: { USDC: 6 },
+  arctestnet: { USDC: 6 },
 };
 
 /** Whether msg.value may pay: false on stablecoinOnly and noNativePayment chains. */
@@ -186,8 +186,11 @@ export function nativePayable(descriptor: PaymentChainDescriptor): boolean {
   return descriptor.stablecoinOnly !== true && descriptor.noNativePayment !== true;
 }
 
+/** Decimals of a registry token on a network: its registry symbol, then the pin. */
 export function pinnedTokenDecimals(chain: string, token: string): 6 | 18 | undefined {
-  return Object.hasOwn(TOKEN_DECIMALS, chain) ? TOKEN_DECIMALS[chain][token.toLowerCase()] : undefined;
+  if (!Object.hasOwn(TOKEN_DECIMALS, chain)) return undefined;
+  const asset = V14_DEPLOYMENTS[chain]?.splitter.assets.find((a) => a.address.toLowerCase() === token.toLowerCase());
+  return asset && Object.hasOwn(TOKEN_DECIMALS[chain], asset.symbol) ? TOKEN_DECIMALS[chain][asset.symbol] : undefined;
 }
 
 /** Descriptor exists only when BOTH the deployed address and its decimals are pinned. */

@@ -10,7 +10,7 @@ function fixture(t) {
   const root = mkdtempSync(join(tmpdir(), "aifp-provenance-test-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const packageRoot = join(root, "node_modules/@aifinpay/deployments");
-  const paths = ["evm/v1.3", "evm/v1.4", "solana"].map((p) => `registry/splitter/${p}/deployments.json`);
+  const paths = ["evm/v1.4", "solana"].map((p) => `registry/splitter/${p}/deployments.json`);
   for (const path of paths)
     for (const base of [packageRoot, join(root, "package")]) {
       mkdirSync(dirname(join(base, path)), { recursive: true });
@@ -44,12 +44,12 @@ function fixture(t) {
   };
   return { root, packageRoot, paths, archive, metadata, fetchImpl, requests };
 }
-test("three canonical registry artifacts match exact locked npm package with manifest range", async (t) => {
+test("both canonical registry artifacts match exact locked npm package with manifest range", async (t) => {
   const f = fixture(t);
-  assert.deepEqual(await checkRegistryProvenance(f), { version: "1.1.0", artifacts: 3 });
+  assert.deepEqual(await checkRegistryProvenance(f), { version: "1.1.0", artifacts: 2 });
   assert.equal(f.requests.length, 2);
 });
-for (let index = 0; index < 3; index++)
+for (let index = 0; index < 2; index++)
   test(`rejects tampered installed artifact ${index}`, async (t) => {
     const f = fixture(t);
     writeFileSync(join(f.packageRoot, f.paths[index]), "tampered");

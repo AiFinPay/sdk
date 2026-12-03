@@ -16,7 +16,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
-import { SettlementConfirmationPendingError } from "../src/settlement.js";
+import { SettlementConfirmationPendingError } from "../src/settlementErrors.js";
 
 const payer = "0x1111111111111111111111111111111111111111";
 const merchant = "0x2222222222222222222222222222222222222222";

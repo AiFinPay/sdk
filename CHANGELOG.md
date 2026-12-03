@@ -6,6 +6,16 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Node agent 4.0.0 — v1.4 only
+
+- `@aifinpay/agent` 4.0.0 removes every pre-v1.4 splitter path: the v1.3
+  settlement client and route table, the v1.1/v1.2 splitter table, the
+  `settlementPin` option and the v1.2 resolver fallback. Ethereum mainnet,
+  `USDC_BRIDGED` and x402 Base Sepolia are removed. It moves to
+  `@solana/web3.js` 3 and `@noble` 2. See [node/CHANGELOG.md](node/CHANGELOG.md).
+- `@aifinpay/mcp` builds against the published agent and is unchanged; its
+  `agent_call` tool keeps working because `call()` is kept.
+
 ## CI runs the gate, deployments and mcp-http suites; agent notes corrected
 
 - CI gains `gate`, `deployments` (Node 22/24/26) and `mcp-http` jobs. Before,

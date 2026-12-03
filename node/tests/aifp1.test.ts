@@ -17,7 +17,10 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { verifyMessage, keccak256, stringToHex, encodeFunctionData } from "viem";
+import { generateKeyPairSync, sign as signEd25519 } from "node:crypto";
+import { verifyMessage, keccak256, stringToHex, encodeFunctionData, zeroAddress } from "viem";
+import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
+import { routeIdOf, type V14SettlementCall } from "../src/settlementV14.js";
 import { AiFinPayAgent, BudgetCapExceededError } from "../src/unifiedAgent.js";
 import { MemorySpendLedger } from "../src/spendLedger.js";
 import {
@@ -49,6 +52,55 @@ import { SDK_USER_AGENT, SDK_VERSION } from "../src/version.js";
 const GATEWAY = "https://gateway.aifinpay.io";
 const API = "https://api.aifinpay.io";
 const MERCHANT_WALLET = "0x1111111111111111111111111111111111111111";
+// Receipt-signing key served at ${API}/.well-known/jwks.json; the SDK verifies
+// every v1.4 receipt against it.
+const RECEIPT_KEY = generateKeyPairSync("ed25519");
+const RECEIPT_JWK = { ...RECEIPT_KEY.publicKey.export({ format: "jwk" }), kid: "receipt-key", use: "sig" };
+
+function signReceipt(claims: Record<string, unknown>): string {
+  const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const signingInput = `${encode({ alg: "EdDSA", typ: "JWT", kid: "receipt-key" })}.${encode(claims)}`;
+  return `${signingInput}.${signEd25519(null, Buffer.from(signingInput), RECEIPT_KEY.privateKey).toString("base64url")}`;
+}
+
+/** A signed v1.4 Polygon native settlement call for the mock quote. */
+function v14Call(quoteId: string, payer: string, grossWei: bigint, validUntil: number): V14SettlementCall {
+  return {
+    chain: "polygon",
+    contract: V14_DEPLOYMENTS.polygon!.splitter.address,
+    splitter_version: "1.4",
+    route: "merchant-aifp1",
+    asset: "POL",
+    function: "settleNative((address,address,address,uint256,address,uint256,bytes32,uint256,bytes32),bytes)",
+    arg_encoding: "struct+signature",
+    field_order: [
+      "payer",
+      "merchant",
+      "token",
+      "grossAmount",
+      "ipCreator",
+      "validUntil",
+      "orderIdHash",
+      "nonce",
+      "routeId",
+    ],
+    value_wei: grossWei.toString(),
+    args: {
+      quote: {
+        payer,
+        merchant: MERCHANT_WALLET,
+        token: zeroAddress,
+        grossAmount: grossWei.toString(),
+        ipCreator: zeroAddress,
+        validUntil: String(validUntil),
+        orderIdHash: keccak256(stringToHex(quoteId)),
+        nonce: "0",
+        routeId: routeIdOf("merchant-aifp1"),
+      },
+      signature: `0x${"11".repeat(65)}`,
+    },
+  } as V14SettlementCall;
+}
 
 // ── A gateway + /v1 that behaves like the real one ────────────────────────
 
@@ -197,26 +249,10 @@ function mockServer(): MockServer {
         base_unit_price_usd: "0.0005",
         amount: (body.units * 0.0005).toFixed(6).replace(/0+$/, ""),
         currency: "USD",
-        accepted_assets: ["USDC", "USDT", "POL"],
+        accepted_assets: ["POL"],
         accepted_chains: ["polygon"],
         pay_to: { polygon: MERCHANT_WALLET },
-        settlement_call: {
-          chain: "polygon",
-          contract: "0x2222222222222222222222222222222222222222",
-          splitter_version: "1.3",
-          asset: "POL",
-          function: "payNative((bytes32,address,uint256,address,uint256,string))",
-          arg_encoding: "tuple",
-          value_wei: quotedTotalWei.toString(),
-          args: {
-            payment_id: keccak256(stringToHex(quote_id)),
-            merchant: MERCHANT_WALLET,
-            gross_amount: quotedTotalWei.toString(),
-            ip_creator: "0x0000000000000000000000000000000000000000",
-            valid_until: Math.floor(Date.parse(expiresAt) / 1000),
-            order_id: quote_id,
-          },
-        },
+        settlement_call: v14Call(quote_id, body.payer, quotedTotalWei, Math.floor(Date.parse(expiresAt) / 1000)),
         fee_bps: 100,
         no_minimum_fee: true,
         native_settlement: {
@@ -246,6 +282,11 @@ function mockServer(): MockServer {
         nonce: "n-" + quote_id,
         expires_at: expiresAt,
       });
+    }
+
+    // ── GET /.well-known/jwks.json — the receipt issuer's keys ─────────
+    if (url.origin === API && url.pathname === "/.well-known/jwks.json") {
+      return json({ keys: [RECEIPT_JWK] });
     }
 
     // ── POST /v1/pay ────────────────────────────────────────────────────
@@ -297,10 +338,27 @@ function mockServer(): MockServer {
       s.pays++;
       const body = JSON.parse(String(init?.body ?? "{}"));
       const receiptId = `rcpt_${String(++seq).padStart(16, "0")}`;
-      const jwt = `jwt.${receiptId}`;
       // The quote the client just paid — replayed from the sequence it holds.
       const quoted = lastQuotes.get(body.quote_id);
       if (!quoted) return json({ error: "AIFP-404", detail: "unknown or expired quote_id" }, 404);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const expSec = nowSec + 30 * 24 * 3600;
+      const jwt = signReceipt({
+        iss: API,
+        sub: auth.payer,
+        aud: quoted.merchant_id,
+        resource: quoted.resource,
+        scope: quoted.scope,
+        amount: quoted.amount,
+        currency: "USD",
+        asset: body.asset,
+        chain: body.chain,
+        tx_ref: body.tx_ref,
+        receipt_id: receiptId,
+        unit_quota: quoted.unit_quota,
+        iat: nowSec,
+        exp: expSec,
+      });
       s.receipts.set(jwt, {
         receiptId,
         merchantId: quoted.merchant_id,
@@ -329,7 +387,7 @@ function mockServer(): MockServer {
         chain: body.chain,
         fee: false,
         settled_at: new Date().toISOString(),
-        expires_at: s.expiresAtOverride ?? new Date(Date.now() + 30 * 24 * 3600 * 1000).toISOString(),
+        expires_at: s.expiresAtOverride ?? new Date(expSec * 1000).toISOString(),
         settlement: { chain: "polygon", tx_ref: body.tx_ref },
       });
     }
@@ -418,6 +476,21 @@ function mockServer(): MockServer {
 
 // ── Agent wired to the mock, with the chain stubbed out ───────────────────
 
+// The transaction the settle stubs "sign": its hash is the real keccak of its
+// bytes, because the v1.4 flow checks that before binding a reservation to it.
+const STUB_SERIALIZED_TX = `0x02${"ab".repeat(32)}` as const;
+const STUB_TX = keccak256(STUB_SERIALIZED_TX);
+const STUB_SERIALIZED_TX_2 = `0x02${"cd".repeat(32)}` as const;
+
+type PrepareHook = (tx: { hash: `0x${string}`; serializedTransaction: `0x${string}` }) => Promise<void>;
+
+/** Sign (stub), report the prepared transaction, then "broadcast" it. */
+async function stubBroadcast(p: { onPrepared?: PrepareHook }, serializedTransaction: `0x${string}`) {
+  const hash = keccak256(serializedTransaction);
+  await p.onPrepared?.({ hash, serializedTransaction });
+  return hash;
+}
+
 interface Settlement {
   merchantWallet: string;
   grossWei: bigint;
@@ -438,62 +511,26 @@ async function agentFor(server: MockServer, opts: Record<string, unknown> = {}) 
   // The one thing that cannot be mocked at the HTTP layer. Stubbed rather than
   // stubbed-out: the arguments are asserted, because "paid the right merchant
   // the right amount against the right order id" is the whole safety property.
-  (agent as unknown as { settleAifp1NativeV13: (p: Settlement) => Promise<string> }).settleAifp1NativeV13 = async (
-    p: Settlement
-  ) => {
-    settlements.push({ ...p });
-    return "0x" + "ab".repeat(32);
+  (
+    agent as unknown as { settleAifp1Native: (p: Settlement & { onPrepared?: PrepareHook }) => Promise<string> }
+  ).settleAifp1Native = async (p) => {
+    const { onPrepared: _hook, ...recorded } = p;
+    settlements.push(recorded);
+    return stubBroadcast(p, STUB_SERIALIZED_TX);
   };
+  // Every paid flow here is a v1.4 Polygon native payment: owner authorization
+  // and an independent price are supplied unless a test overrides them.
+  const fetchPaid = agent.fetchPaid.bind(agent);
+  agent.fetchPaid = (url, init, fetchOpts) =>
+    fetchPaid(url, init, {
+      v14: { chain: "polygon", maxGasWei: 10n ** 18n, onPrepared: async () => {} },
+      nativeUsdPrice: () => Promise.resolve({ usd: 0.0725, observedAtMs: Date.now() }),
+      ...fetchOpts,
+    });
   return { agent, settlements };
 }
 
-describe("fetchPaid executes the verified v1.3 invoice", () => {
-  it.each([
-    "missing target",
-    "different contract",
-    "legacy version",
-    "wrong chain",
-    "wrong amount",
-    "wrong asset",
-    "wrong decimals",
-    "unsupported POL",
-  ])("refuses a quote with %s before settlement", async (fault) => {
-    const server = mockServer();
-    const original = server.fetch;
-    server.fetch = (async (input, init) => {
-      const response = await original(input, init);
-      if (!String(input).endsWith("/v1/quote")) return response;
-      const q = await response.json();
-      if (fault === "missing target") delete q.settlement_call;
-      if (fault === "different contract") q.settlement_call.contract = MERCHANT_WALLET;
-      if (fault === "legacy version") q.settlement_call.splitter_version = "1.2";
-      if (fault === "wrong chain") q.settlement_call.chain = "amoy";
-      if (fault === "wrong amount") q.settlement_call.args.gross_amount = "1";
-      if (fault === "wrong asset") q.native_settlement.asset = "ETH";
-      if (fault === "wrong decimals") q.native_settlement.decimals = 6;
-      if (fault === "unsupported POL") q.accepted_assets = ["USDC"];
-      return Response.json(q);
-    }) as typeof fetch;
-    const { agent, settlements } = await agentFor(server);
-    const settlementPin = {
-      route_class: "AIFP-1",
-      chain: "polygon",
-      chain_id: 137,
-      splitter_version: "1.3",
-      splitter: "0x2222222222222222222222222222222222222222",
-      runtime_code_hash: `0x${"ab".repeat(32)}`,
-    } as const;
-    await expect(
-      agent.fetchPaid(
-        `${GATEWAY}/acme/paid`,
-        {},
-        { settlementPin, nativeUsdPrice: { usd: 0.073, observedAtMs: Date.now() } }
-      )
-    ).rejects.toThrow(/receipt settlement|settlement_call/);
-    expect(settlements).toHaveLength(0);
-    expect(server.pays).toBe(0);
-  });
-
+describe("fetchPaid quote transport", () => {
   it.each(["issuer", "redirect", "timeout"])("refuses a quote %s violation before payment", async (violation) => {
     const server = mockServer();
     const original = server.fetch;
@@ -519,159 +556,6 @@ describe("fetchPaid executes the verified v1.3 invoice", () => {
       /trusted paymentIssuer|redirect|timed out/
     );
     expect(settlements).toHaveLength(0);
-  });
-  it.each(["success", "timeout"])(
-    "runs the real executor and handles confirmation %s without paying twice",
-    async (confirmation) => {
-      const server = mockServer();
-      const original = server.fetch;
-      const code = "0x6001600055" as const;
-      const splitter = "0x2222222222222222222222222222222222222222" as const;
-      const hash = `0x${"ab".repeat(32)}` as const;
-      let confirmed = false;
-      const writes: any[] = [];
-      server.fetch = (async (input, init) => {
-        if (String(input).endsWith("/v1/pay")) expect(confirmed).toBe(true);
-        if (!String(input).endsWith("/v1/settlement/invoice")) return original(input, init);
-        const req = JSON.parse(String(init?.body));
-        const gross = BigInt(req.gross_amount),
-          fee = gross / 100n;
-        const paymentId = keccak256(stringToHex(req.order_id));
-        return Response.json({
-          ...req,
-          chain_id: 137,
-          splitter_version: "1.3",
-          splitter,
-          runtime_code_hash: keccak256(code),
-          settlement_semantics: "gross-inclusive",
-          fee_on_top: false,
-          payment_id: paymentId,
-          authorization: "wallet signature required",
-          breakdown: {
-            gross_amount: gross.toString(),
-            merchant_amount: (gross - fee).toString(),
-            protocol_fee_amount: fee.toString(),
-            creator_amount: "0",
-            protocol_fee_bps: 100,
-            creator_bps: 0,
-          },
-          transaction: {
-            kind: "evm_contract_call",
-            function: "payNative((bytes32,address,uint256,address,uint256,string))",
-            value: gross.toString(),
-            args: {
-              paymentId,
-              merchant: req.merchant_wallet,
-              grossAmount: gross.toString(),
-              ipCreator: "0x0000000000000000000000000000000000000000",
-              validUntil: req.valid_until,
-              orderId: req.order_id,
-            },
-          },
-        });
-      }) as typeof fetch;
-      const { agent } = await agentFor(server);
-      Reflect.deleteProperty(agent, "settleAifp1NativeV13");
-      Object.assign(agent, {
-        _polygonPublic: {
-          getChainId: async () => 137,
-          getBytecode: async () => code,
-          readContract: async ({ functionName }: any) => (functionName === "treasuryBps" ? 100n : 0n),
-          waitForTransactionReceipt: async () => {
-            if (confirmation === "timeout") throw new Error("RPC confirmation timed out");
-            confirmed = true;
-            return { status: "success", blockNumber: 42n };
-          },
-        },
-        _polygonWallet: {
-          account: { address: agent.evmAddress },
-          chain: { id: 137 },
-          getChainId: async () => 137,
-          writeContract: async (call: any) => {
-            writes.push(call);
-            return hash;
-          },
-        },
-      });
-      const opts = {
-        nativeUsdPrice: { usd: 0.073, observedAtMs: Date.now() },
-        settlementPin: {
-          route_class: "AIFP-1",
-          chain: "polygon",
-          chain_id: 137,
-          splitter_version: "1.3",
-          splitter,
-          runtime_code_hash: keccak256(code),
-        },
-      } as const;
-      if (confirmation === "timeout") {
-        try {
-          await agent.fetchPaid(`${GATEWAY}/acme/paid`, {}, opts);
-          expect.fail("confirmation must not be reported as success");
-        } catch (error) {
-          expect(error).toBeInstanceOf(Aifp1PayError);
-          expect((error as Aifp1PayError).txRef).toBe(hash);
-          expect((error as Aifp1PayError).recovery).toMatchObject({
-            txRef: hash,
-            asset: "POL",
-            apiBaseUrl: API,
-          });
-        }
-        expect(writes).toHaveLength(1);
-        expect(server.pays).toBe(0);
-        return;
-      }
-      expect((await agent.fetchPaid(`${GATEWAY}/acme/paid`, {}, opts))?.status).toBe(200);
-      expect((await agent.fetchPaid(`${GATEWAY}/acme/paid`, {}, opts))?.status).toBe(200);
-      expect(writes).toHaveLength(1);
-      expect(encodeFunctionData(writes[0]).slice(0, 10)).toBe("0x27a3bbaf");
-      expect(server.pays).toBe(1);
-      expect(server.quotes).toBe(1);
-    }
-  );
-
-  it("rejects a self-consistent quote with forged native FX before invoice or signing", async () => {
-    const server = mockServer();
-    const original = server.fetch;
-    server.fetch = (async (input, init) => {
-      const response = await original(input, init);
-      if (!String(input).endsWith("/v1/quote")) return response;
-      const quote = await response.json();
-      const gross = 1_000_000n * 10n ** 18n;
-      Object.assign(quote.native_settlement, {
-        total_wei: String(gross),
-        gross_wei: String(gross),
-        payer_total_wei: String(gross),
-        merchant_wei: String((gross * 99n) / 100n),
-        treasury_wei: String(gross / 100n),
-        creator_wei: "0",
-        rate_usd: "0.0000001",
-      });
-      return Response.json(quote);
-    }) as typeof fetch;
-    const { agent, settlements } = await agentFor(server);
-    const settlementPin = {
-      route_class: "AIFP-1",
-      chain: "polygon",
-      chain_id: 137,
-      splitter_version: "1.3",
-      splitter: MERCHANT_WALLET,
-      runtime_code_hash: `0x${"ab".repeat(32)}`,
-    } as const;
-    await expect(agent.fetchPaid(`${GATEWAY}/acme/paid`, {}, { settlementPin })).rejects.toThrow(/independent/);
-    await expect(
-      agent.fetchPaid(
-        `${GATEWAY}/acme/paid`,
-        {},
-        {
-          settlementPin,
-          nativeUsdPrice: { usd: 0.073, observedAtMs: Date.now() },
-          maxAmountUsd: 0.1,
-        }
-      )
-    ).rejects.toThrow(/independent/);
-    expect(settlements).toHaveLength(0);
-    expect(server.pays).toBe(0);
   });
 });
 
@@ -1108,14 +992,15 @@ describe("aifp1: budget caps and refusals", () => {
     });
 
     let failNext = true;
-    (agent as unknown as { settleAifp1NativeV13: (p: Settlement) => Promise<string> }).settleAifp1NativeV13 =
-      async () => {
-        if (failNext) {
-          failNext = false;
-          throw new Error("polygon rpc unreachable");
-        }
-        return "0x" + "cd".repeat(32);
-      };
+    (
+      agent as unknown as { settleAifp1Native: (p: { onPrepared?: PrepareHook }) => Promise<string> }
+    ).settleAifp1Native = async (p) => {
+      if (failNext) {
+        failNext = false;
+        throw new Error("polygon rpc unreachable");
+      }
+      return stubBroadcast(p, STUB_SERIALIZED_TX_2);
+    };
 
     await expect(agent.fetchPaid(`${GATEWAY}/acme/articles/2026/a`)).rejects.toThrow(/polygon rpc unreachable/);
     expect(agent.getSpend24h()).toBe(0);
@@ -1499,16 +1384,17 @@ describe("aifp1: keeping a batch that is still good", () => {
     expect(settlements.length).toBe(1);
   });
 
-  it("caches a settled receipt even when the response carries an unusable expiry", async () => {
-    // This was guarded on a finite expiresAt, so an unparseable expires_at
-    // binned a batch that had just been paid for on-chain — the JWT existed
-    // nowhere else and the next call settled another one.
+  it("refuses a receipt whose expiry disagrees with its signed claims, keeping recovery", async () => {
+    // A v1.4 receipt's expires_at must equal its signed exp. An unparseable
+    // one is refused, but the settled payment stays recoverable rather than
+    // being paid again.
     const server = mockServer();
     server.expiresAtOverride = "not-a-date";
     const { agent, settlements } = await agentFor(server);
 
-    await agent.fetchPaid(`${GATEWAY}/acme/articles/one`);
-    await agent.fetchPaid(`${GATEWAY}/acme/articles/two`);
+    const failure = await agent.fetchPaid(`${GATEWAY}/acme/articles/one`).catch((e: Aifp1PayError) => e);
+    expect(failure).toBeInstanceOf(Aifp1PayError);
+    expect((failure as Aifp1PayError).recovery).toBeDefined();
     expect(settlements.length).toBe(1);
   });
 });
@@ -1722,7 +1608,7 @@ describe("aifp1: concurrency", () => {
     expect(outcomes.every((outcome) => outcome.status === "rejected")).toBe(true);
     const failures = outcomes.map((outcome) => (outcome as PromiseRejectedResult).reason);
     expect(failures[0]).toBeInstanceOf(Aifp1PayError);
-    expect(failures[0].recovery).toMatchObject({ txRef: "0x" + "ab".repeat(32) });
+    expect(failures[0].recovery).toMatchObject({ txRef: STUB_TX });
     expect(failures.every((failure) => failure === failures[0])).toBe(true);
   });
 
@@ -1779,7 +1665,7 @@ describe("aifp1: the caps must bound what the wallet actually pays", () => {
     const { agent, settlements } = await agentFor(server);
 
     await expect(agent.fetchPaid(`${GATEWAY}/acme/articles/one`)).rejects.toThrow(
-      /refusing to sign a payment the budget caps did not see/i
+      /native debit disagrees with the independent USD price/
     );
     expect(settlements.length).toBe(0);
   });
@@ -1868,7 +1754,7 @@ describe("authenticated receipt recovery", () => {
     const { agent, settlements } = await agentFor(server);
     await expect(agent.fetchPaid(`${GATEWAY}/acme/paid`)).rejects.toMatchObject({
       name: "Aifp1PayError",
-      recovery: { txRef: "0x" + "ab".repeat(32) },
+      recovery: { txRef: STUB_TX },
     });
     const response = await agent.fetchPaid(`${GATEWAY}/acme/paid`);
     expect(response?.status).toBe(200);
@@ -1913,7 +1799,7 @@ describe("authenticated receipt recovery", () => {
         agent.fetchPaid(`${GATEWAY}/acme/paid`, {}, { settlementConfirmMs: 30, apiTimeoutMs: 30 })
       ).rejects.toMatchObject({
         name: "Aifp1PayError",
-        recovery: { txRef: "0x" + "ab".repeat(32) },
+        recovery: { txRef: STUB_TX },
       });
       expect(Date.now() - started).toBeLessThan(800);
       // A timer can wake just before the deadline, allowing another 425
@@ -1922,7 +1808,7 @@ describe("authenticated receipt recovery", () => {
       else expect(payAttempts).toBe(1);
       expect(receiptKeys.size).toBe(1);
       expect(receiptKeys.has(null)).toBe(false);
-      expect([...receiptTransactions]).toEqual(["0x" + "ab".repeat(32)]);
+      expect([...receiptTransactions]).toEqual([STUB_TX]);
       expect(server.quotes).toBe(1);
       expect(settlements).toHaveLength(1);
     }
@@ -1944,7 +1830,7 @@ describe("authenticated receipt recovery", () => {
     });
     await expect(agent.fetchPaid(`${GATEWAY}/acme/paid`)).rejects.toMatchObject({
       name: "Aifp1PayError",
-      recovery: { txRef: "0x" + "ab".repeat(32) },
+      recovery: { txRef: STUB_TX },
     });
     expect(settlements).toHaveLength(1);
     expect(released).toBe(false);
@@ -1985,7 +1871,10 @@ it("exposes serializable recovery context and recovers without another settlemen
   expect(failure).toBeInstanceOf(Aifp1PayError);
   expect(failure!.recovery).toBeDefined();
   const saved = JSON.parse(JSON.stringify(failure!.recovery));
-  expect(JSON.stringify(saved)).not.toContain("signature");
+  // The only signature saved is the operator's, inside the public v1.4 quote.
+  const { quote: savedQuote, ...rest } = saved;
+  expect(JSON.stringify(rest)).not.toContain("signature");
+  expect(JSON.stringify({ ...savedQuote, settlement_call: undefined })).not.toContain("signature");
   // The recovery helper receives a signer, not a settlement function.
   const signer = (agent as unknown as { evmAccount: { signMessage(p: { message: string }): Promise<string> } })
     .evmAccount;
@@ -2004,6 +1893,9 @@ describe("AIFP-Agent-Framework", () => {
     const seen: Array<{ url: string; receipt: boolean; framework: string | null }> = [];
     const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const headers = new Headers(init?.headers as HeadersInit | undefined);
+      // The receipt issuer's key fetch is not a protocol request and carries
+      // no framework header; the User-Agent tests cover it.
+      if (String(input).endsWith("/.well-known/jwks.json")) return server.fetch(input, init);
       seen.push({
         url: String(input).split("?")[0],
         receipt: headers.has("AIFP-Receipt"),
@@ -2243,7 +2135,7 @@ function recordHeaders(server: MockServer): Array<{ url: string; userAgent: stri
 }
 
 describe("aifp1: the SDK names its version", () => {
-  it("sends its User-Agent to the merchant, /v1/quote and /v1/pay", async () => {
+  it("sends its User-Agent to the merchant, /v1/quote, /v1/pay and the receipt issuer", async () => {
     const server = mockServer();
     const seen = recordHeaders(server);
     const { agent } = await agentFor(server);
@@ -2252,6 +2144,7 @@ describe("aifp1: the SDK names its version", () => {
       "/acme/articles/2026/a",
       "/v1/quote",
       "/v1/pay",
+      "/.well-known/jwks.json",
       "/acme/articles/2026/a",
     ]);
     expect(seen.every((r) => r.userAgent === SDK_USER_AGENT)).toBe(true);
@@ -2269,7 +2162,7 @@ describe("aifp1: the SDK names its version", () => {
     const merchant = seen.filter((r) => r.url.startsWith(GATEWAY)).map((r) => r.userAgent);
     expect(merchant).toEqual(Array(3).fill(`host-app/1.2 ${SDK_USER_AGENT}`));
     const api = seen.filter((r) => r.url.startsWith(API)).map((r) => r.userAgent);
-    expect(api).toEqual([SDK_USER_AGENT, SDK_USER_AGENT]);
+    expect(api).toEqual([SDK_USER_AGENT, SDK_USER_AGENT, SDK_USER_AGENT]);
   });
 });
 
@@ -2482,7 +2375,7 @@ describe("aifp1: the paid-call report to /api/telemetry", () => {
       agent_id: agent.id,
       kind: "aifp1",
       chain: "polygon",
-      tx: "0x" + "ab".repeat(32),
+      tx: STUB_TX,
     });
   });
 

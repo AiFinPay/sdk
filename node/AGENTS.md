@@ -11,7 +11,7 @@ Agent Passport identity + route-verified AIFP-1/AIFP-2 settlement for autonomous
 
 - `npm run build` — clears only this package's generated `dist/`, then runs `tsc -p tsconfig.json`; retired output must never enter a package.
 - `npm test` — `vitest run` (from `node/`)
-- `npm run registry:sync` regenerates `src/generated/splitterRoutes.generated.ts` and the EVM/Solana/Aptos/NEAR deployment tables in `src/generated/` from the installed `@aifinpay/deployments` package; `npm run registry:check` verifies them in CI.
+- `npm run registry:sync` regenerates the v1.4 EVM/Solana/Aptos/NEAR/Tron deployment tables in `src/generated/` from the installed `@aifinpay/deployments` package; `npm run registry:check` verifies them in CI.
 
 ## Rules
 

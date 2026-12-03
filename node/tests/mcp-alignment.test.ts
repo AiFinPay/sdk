@@ -60,42 +60,6 @@ describe("history field allowlists", () => {
 });
 
 describe("AiFinPayAgent non-signing MCP helpers", () => {
-  const routesFetch = vi.fn().mockResolvedValue(
-    new Response(JSON.stringify({ routes: [] }), {
-      headers: { "content-type": "application/json" },
-    })
-  );
-
-  it("settlementRoutes uses the injected fetch and returns the route table", async () => {
-    const agent = await AiFinPayAgent.fromSeed("ab".repeat(32), {
-      fetchImpl: routesFetch as typeof fetch,
-    });
-    await expect(agent.settlementRoutes()).resolves.toEqual([]);
-    expect(routesFetch).toHaveBeenCalledOnce();
-    expect(String(routesFetch.mock.calls[0][0])).toContain("/v1/settlement/routes");
-  });
-
-  it("requestSettlementInvoice validates before returning (no signing)", async () => {
-    const badFetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ bogus: true }), {
-        headers: { "content-type": "application/json" },
-      })
-    );
-    const agent = await AiFinPayAgent.fromSeed("ab".repeat(32), {
-      fetchImpl: badFetch as typeof fetch,
-    });
-    await expect(
-      agent.requestSettlementInvoice({
-        route_class: "AIFP-1",
-        chain: "polygon",
-        asset: "POL",
-        gross_amount: "1000000",
-        merchant_wallet: "0x0000000000000000000000000000000000000001",
-        order_id: "order-1",
-      })
-    ).rejects.toThrow();
-  });
-
   it("getDailySpendUsd starts at zero on a fresh ledger", async () => {
     const agent = await AiFinPayAgent.fromSeed("ab".repeat(32));
     await expect(agent.getDailySpendUsd()).resolves.toBe(0);

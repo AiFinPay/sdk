@@ -1,31 +1,54 @@
 # Changelog
 
-## 3.1.0 — @solana/web3.js 3 and @noble 2
+## 4.0.0 — v1.4 only; @solana/web3.js 3 and @noble 2
 
+Breaking:
+
+- Only splitter v1.4 is supported. Removed the v1.3 settlement client
+  (`SettlementClient`, `executeSettlementInvoice`, `validateSettlementInvoice`,
+  `validateTrustedSettlementRoutePin`, `verifySettlementRouteOnChain`,
+  `SETTLEMENT_CHAIN_IDS`, `SETTLEMENT_EXPECTED_BPS` and their types), the v1.3
+  route table (`SPLITTER_ROUTES`, `SPLITTER_GOVERNANCE`,
+  `SPLITTER_REGISTRY_SOURCE`, `resolveSplitterRoute`,
+  `resolveSettlingSplitterRoute`, their errors and types), and the v1.1/v1.2
+  splitter table (`SPLITTER_DEPLOYMENTS`, `SplitterDeployment`,
+  `SplitterChainName`, `paymentIdFor`).
+- `fetchPaid` drops the `settlementPin` option. EVM native payments require
+  `v14` authorization; recovery requires the original v1.4 call, and every
+  receipt is verified against the issuer's keys.
+- `AiFinPayAgent.settlementRoutes()` and `requestSettlementInvoice()` are
+  removed. `call()` still passes free bridge responses through but never pays
+  a bridge challenge.
+- `resolveDeployment` and `resolveSolanaDeployment` accept `"v1.4"` or
+  `"auto"` only and never fall back; `SolanaV12UnavailableError` is removed.
+- `ChainId` and `AnyEvmChainName` are built from `PaymentChain`.
+- Ethereum mainnet is no longer supported: removed from the bridge chains,
+  `USDC_NATIVE` and the x402 facilitator (`eip155:1`, `ethereum`, `mainnet`).
+- Remove `USDC_BRIDGED` (deprecated USDC.e) and x402 Base Sepolia support.
 - Move to `@solana/web3.js` 3, `@noble/curves` 2 and `@noble/hashes` 2.
+  `executeSolanaV14Settlement` takes a web3.js 3 `Keypair`.
+
+Other changes:
+
+- `SettlementProtocolError` and `SettlementConfirmationPendingError` are still
+  exported, now from their own module.
 - Solana PDA derivation and recovery signature checks stay synchronous, so
   `solanaV14Pdas`, `associatedToken` and `assertPreparedSolanaV14Recovery`
-  keep their signatures. `executeSolanaV14Settlement` now takes a web3.js 3
-  `Keypair`.
-- Signed wire format, digests and settlement checks are unchanged.
+  keep their signatures. Signed wire format, digests and settlement checks are
+  unchanged.
 - `bridgeQuote` converts `amount_usdc` with the source token's pinned
   decimals (BNB Chain USDC is 18, not 6) and refuses unpinned tokens.
 - `USDC_NATIVE.robinhood` is optional; the registry pins no USDC there, and
   `bridgeQuote` now refuses instead of sending an undefined token.
-- `SettlementClient.routes()` validates each route, including its chain id
-  against the registry.
-- botchain is a supported network: its `@deprecated` tags are removed and
-  v1.3 settlement accepts its chain id (677).
+- botchain is a supported network; its `@deprecated` tags are removed.
 - `AgentPassportNetwork` adds `robinhood` and `arc`.
-- `SplitterDeployment.nativeUsdDefault` is deprecated; no SDK code reads it.
-- Ethereum mainnet is no longer supported: removed from the bridge chains,
-  `USDC_NATIVE` and the x402 facilitator (`eip155:1`, `ethereum`, `mainnet`).
-- Remove `USDC_BRIDGED` (deprecated USDC.e) and x402 Base Sepolia support.
-- Stablecoin addresses, bridge and x402 chain ids, and default RPCs now come
-  from `@aifinpay/deployments` and the generated tables instead of copies.
-  Default RPCs follow the registry (Polygon `polygon-bor-rpc.publicnode.com`,
-  BNB `bsc-dataseed.bnbchain.org`). `PAYMENT_CHAINS` chain ids stay
-  independent pins checked against the registry.
+- Stablecoin addresses and bridge/x402 chain ids come from
+  `@aifinpay/deployments`. `PAYMENT_CHAINS` default RPCs come from each
+  chain's viem definition; chain ids stay independent pins checked against
+  the registry.
+- Token decimal pins are keyed by network and registry symbol instead of
+  token address; `pinnedTokenDecimals` returns the same values for every
+  registry asset.
 
 ## 3.0.2 — signed payment metadata types
 

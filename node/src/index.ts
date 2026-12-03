@@ -1,10 +1,10 @@
 /**
  * AiFinPay agent SDK — Unified Agent Economy layer for AI agents.
  *
- * Production-RC note: new value movement must use the canonical v1.3
- * SettlementClient / executeSettlementInvoice flow. Production signing
- * additionally requires an independently trusted deployment pin; a
- * backend-provided address/hash alone is never sufficient authority.
+ * Value movement uses the v1.4 settlement executors (EVM, Solana, Aptos,
+ * NEAR). Production signing requires an owner-authorized deployment from the
+ * registry; a backend-provided address/hash alone is never sufficient
+ * authority.
  */
 
 // ── AIFP-3 global Agent Passport ─────────────────────────────────────────
@@ -33,47 +33,12 @@ export type {
   AgentPassportWalletChallenge,
 } from "./agentPassport.js";
 
-// ── Canonical route-specific v1.3 settlement ─────────────────────────────
-export {
-  SettlementClient,
-  SettlementProtocolError,
-  SettlementConfirmationPendingError,
-  validateSettlementInvoice,
-  validateTrustedSettlementRoutePin,
-  verifySettlementRouteOnChain,
-  executeSettlementInvoice,
-  SETTLEMENT_CHAIN_IDS,
-  SETTLEMENT_EXPECTED_BPS,
-} from "./settlement.js";
-// Thrown by SettlementClient for transport failures (timeout, refused redirect,
-// oversized response) — export it so callers can tell those from protocol errors.
+// ── Settlement errors and transport ──────────────────────────────────────
+export { SettlementProtocolError, SettlementConfirmationPendingError } from "./settlementErrors.js";
+// Thrown for transport failures (timeout, refused redirect, oversized
+// response) — export it so callers can tell those from protocol errors.
 export { SettlementHttpError } from "./settlementHttp.js";
 export * from "./settlementV14.js";
-export type {
-  SettlementRouteClass,
-  SettlementClientOptions,
-  SettlementEvmNetwork,
-  SettlementRoute,
-  TrustedSettlementRoutePin,
-  TrustedSettlementRouteRegistry,
-  SettlementInvoiceInput,
-  SettlementInvoice,
-  NativeSettlementInvoice,
-  StableSettlementInvoice,
-  SettlementExecution,
-} from "./settlement.js";
-
-// ── Unified surface (Phase 1+ / legacy callers remain source-compatible) ──
-export {
-  SPLITTER_ROUTES,
-  SPLITTER_GOVERNANCE,
-  SPLITTER_REGISTRY_SOURCE,
-  resolveSplitterRoute,
-  resolveSettlingSplitterRoute,
-  UnknownSplitterRouteError,
-  SplitterRouteNotSettlingError,
-} from "./splitterRoutes.js";
-export type { SplitterRoute, SplitterRouteChain, SplitterRouteKey, SplitterRouteDeployment } from "./splitterRoutes.js";
 export { botchain, robinhood, xrplevm } from "./chains.js";
 export { arc, arcTestnet } from "./chains.js";
 
@@ -103,7 +68,6 @@ export {
   isSolanaV14Available,
   UnsupportedSolanaDevNetworkError,
   SolanaVersionUnavailableError,
-  SolanaV12UnavailableError,
   SolanaDeploymentDisabledError,
   NoSolanaDeploymentError,
 } from "./solanaDeploymentResolver.js";
@@ -163,13 +127,11 @@ export type { NearV14Deployment, NearNetwork } from "./generated/nearV14Deployme
 export { TRON_V14_DEPLOYMENTS, TRON_V14_DEPLOYMENTS_SOURCE } from "./generated/tronV14Deployments.generated.js";
 export type { TronV14Deployment } from "./generated/tronV14Deployments.generated.js";
 
-export { AiFinPayAgent, SPLITTER_DEPLOYMENTS, paymentIdFor } from "./unifiedAgent.js";
+export { AiFinPayAgent } from "./unifiedAgent.js";
 export type {
   AiFinPayAgentOptions,
   CallOptions,
   ChainId,
-  SplitterChainName,
-  SplitterDeployment,
   AnyEvmChainName,
   ProviderEntry,
   BalanceSnapshot,

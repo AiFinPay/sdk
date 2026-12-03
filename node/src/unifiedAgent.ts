@@ -13,45 +13,17 @@ import nacl from "tweetnacl";
 import { blake2b } from "@noble/hashes/blake2.js";
 import bs58 from "bs58";
 import { createHash, randomBytes } from "node:crypto";
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  keccak256,
-  toHex,
-  type PublicClient,
-  type WalletClient,
-  toFunctionSelector,
-  formatEther,
-  zeroAddress,
-} from "viem";
+import { createPublicClient, createWalletClient, http, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount, type LocalAccount } from "viem/accounts";
 import { viemWalletClientWallet, type AgentWallet } from "./agentWallet.js";
 import { polygon, base, arbitrum, optimism, bsc, unichain, avalanche, type Chain } from "viem/chains";
 import { paymentChain, type PaymentChain } from "./paymentChains.js";
 import { botchain, xrplevm, robinhood, arc, arcTestnet } from "./chains.js";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
-import { SPLITTER_ROUTES } from "./generated/splitterRoutes.generated.js";
-import {
-  Connection,
-  Keypair,
-  PublicKey,
-  SystemProgram,
-  Transaction,
-  TransactionInstruction,
-  sendAndConfirmTransaction,
-} from "@solana/web3.js";
+import { Keypair } from "@solana/web3.js";
 import { AiFinPayError, X402Error } from "./errors.js";
 import { Agent, agentFramework, type AgentOptions } from "./agent.js";
 import { loadLocalWalletIdentity } from "./localIdentity.js";
-import {
-  SettlementClient,
-  executeSettlementInvoice,
-  type SettlementInvoice,
-  type SettlementInvoiceInput,
-  type SettlementRoute,
-  type SettlementRouteClass,
-} from "./settlement.js";
 import { executeV14Settlement, assertPreparedV14Recovery, type V14SettlementCall } from "./settlementV14.js";
 import {
   solanaV14Rpc,
@@ -94,7 +66,6 @@ import {
   bridgeQuote as crossChainQuote,
   bridgeExecute as crossChainExecute,
   bridgeWaitForArrival,
-  EVM_CHAINS,
   USDC_NATIVE,
   bridgeTokenDecimals,
   usdcToBaseUnits,
@@ -106,13 +77,8 @@ import {
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
-/**
- * Chains the unified agent can settle on. "solana" uses the Anchor
- * b2b_pay_with_split program; every other value is an EVM chain with a
- * verified B2BSplitter deployment (see SPLITTER_DEPLOYMENTS below).
- * Additive union — "polygon" remains the EVM default.
- */
-export type ChainId = "solana" | SplitterChainName;
+/** Chains a provider may accept: Solana or a v1.4 EVM payment chain. */
+export type ChainId = "solana" | PaymentChain;
 
 export interface ProviderEntry {
   name: string;
@@ -241,10 +207,9 @@ export interface AiFinPayAgentOptions extends AgentOptions {
    */
   merchantPins?: Aifp1MerchantPinStore;
   solanaRpc?: string; // default: env AIFINPAY_SOLANA_RPC or mainnet-beta
-  /** RPC overrides for non-Polygon EVM chains — both bridge-flow chains
-   *  and splitter-settlement chains (base, optimism, unichain, botchain,
-   *  xrplevm). Splitter chains fall back to the public RPC listed in
-   *  SPLITTER_DEPLOYMENTS when no override is given. */
+  /** RPC overrides for non-Polygon EVM chains — bridge chains and v1.4
+   *  payment chains. Payment chains fall back to PAYMENT_CHAINS.defaultRpc
+   *  when no override is given. */
   evmRpcUrls?: Partial<Record<AnyEvmChainName, string>>;
 }
 
@@ -262,294 +227,33 @@ function withEvmWalletClient(opts: AiFinPayAgentOptions): AiFinPayAgentOptions {
   return { ...opts, evmWallet: viemWalletClientWallet(opts.evmWalletClient) };
 }
 
-// ── 402 challenge body shape returned by AiFinPay paid-proxy bridges ─────
-
-/** The native-token payment block of a bridge 402. One shape, two key names —
- *  see EvmBridgeChallenge below for why both exist. */
-interface PayNativeBlock {
-  /** EVM chain the quote is denominated for. Legacy bridges emit
-   *  "polygon"; newer bridges may emit any SplitterChainName. */
-  chain: string;
-  splitter: string;
-  /** Which B2BSplitter the address above is. Absent on older bridges, which
-   *  is treated as "1.1" — the shape the entrypoint had before 2026-07-31. */
-  splitter_version?: "1.1" | "1.2";
-  merchant_wallet: string;
-  total_wei: string;
-  merchant_amount_wei?: string;
-  treasury_amount_wei?: string;
-  ip_creator_amount_wei?: string;
-  /** Optional royalty recipient. When absent the SDK routes the slot to
-   *  the splitter's treasury (zero-address would strand the 1bp in the
-   *  contract — B2BSplitter has no sweep function). */
-  ip_creator?: string;
-  order_id: string;
-  function_signature?: string;
-  ttl_seconds?: number;
-  /** v1.2 bridges precompute keccak(order_id); the SDK derives it anyway. */
-  payment_id?: string;
-}
-
-interface PayMaticChallenge {
-  error: string;
-  protocol: string;
-  service: string;
-  facilitator?: string;
-  /** The production bridges renamed this block to `pay_native` on 2026-08-04
-   *  when payMatic became payNative on-chain — and every SDK branch kept
-   *  reading only `pay_matic`, so agent.call() failed against every live
-   *  bridge with an error blaming facilitator wiring (AIFINP-118). Both names
-   *  are accepted; `pay_native` wins when a bridge sends both. */
-  pay_native?: PayNativeBlock;
-  pay_matic?: PayNativeBlock;
-  pay_solana?: {
-    chain: "solana";
-    program_id: string;
-    instruction: string; // expected "b2b_pay_with_split"
-    merchant_wallet: string; // base58
-    treasury: string; // base58
-    merchant_amount_lamports: string;
-    treasury_amount_lamports?: string;
-    ip_creator_amount_lamports?: string;
-    total_lamports?: string;
-    order_id: string;
-    asset?: string;
-    ttl_seconds?: number;
-  };
-  retry?: unknown;
-  instructions?: string[];
-}
-
-/**
- * The native-token payment block of a bridge 402, whichever key it arrived
- * under.
- *
- * Both names, newest first. The production bridges renamed the block
- * `pay_matic` → `pay_native` on 2026-08-04 when the on-chain entrypoint became
- * `payNative` — and no SDK branch followed, so `agent.call()` failed against
- * every live bridge with an error blaming facilitator wiring (AIFINP-118).
- * Exported so the captured-fixture test drives this exact function; the
- * original bug survived because the tests built their 402s in the SDK's own
- * vocabulary and never met a real one.
- */
-export function nativePayBlock(challenge: PayMaticChallenge): PayNativeBlock | undefined {
-  return challenge.pay_native ?? challenge.pay_matic;
-}
-
-// ── B2BSplitter contract ABI ─────────────────────────────────────────────
-// `payMatic` is the splitter's generic NATIVE-token payment entrypoint —
-// the name is a Polygon-era legacy. On Base/Optimism/Unichain it settles
-// ETH, on BOT Chain BOT, on XRPL EVM XRP. There is no ERC-20/USDC path in
-// the deployed splitter payment flow yet — native-token only.
-
-const SPLITTER_PAY_MATIC_ABI = [
-  {
-    type: "function",
-    name: "payMatic",
-    stateMutability: "payable",
-    inputs: [
-      { type: "address", name: "merchant" },
-      { type: "address", name: "ipCreator" },
-      { type: "string", name: "orderId" },
-    ],
-    outputs: [],
-  },
-] as const;
-
-// v1.2 entrypoint. The signature was read off the deployed contract rather than
-// from a spec: selector 0x8f0122bb, confirmed against the mainnet proof payment
-// 0xbffcdbd2…72d3. The redeploy note describes it as "payNative taking a
-// bytes32 paymentId", which is true but incomplete — it takes four arguments,
-// and calling it with one produces a revert that looks like a contract fault.
-const SPLITTER_PAY_NATIVE_ABI = [
-  {
-    type: "function",
-    name: "payNative",
-    stateMutability: "payable",
-    inputs: [
-      { type: "bytes32", name: "paymentId" },
-      { type: "address", name: "merchant" },
-      { type: "address", name: "ipCreator" },
-      { type: "string", name: "memo" },
-    ],
-    outputs: [],
-  },
-] as const;
-
-/**
- * Derive the on-chain paymentId from the quote's order id.
- *
- * Deliberately deterministic. v1.2 rejects a paymentId it has already settled,
- * and that guarantee is only worth something if the id is bound to the order:
- * a random id would let the same order be paid twice, which is precisely what
- * the guard exists to prevent. A retry after a *reverted* transaction is still
- * fine — a revert consumes nothing on-chain.
- */
-export function paymentIdFor(orderId: string): `0x${string}` {
-  return keccak256(toHex(orderId));
-}
-
-// ── B2BSplitter multi-chain deployment registry ──────────────────────────
-//
-// Chains where the fee-on-top B2BSplitter contract is DEPLOYED AND VERIFIED
-// on-chain (eth_getCode returned bytecode for every address below,
-// 2026-07-15). Do NOT add chains here without re-running that check.
-//
-// BOT Chain (677) and XRPL EVM (1440000) are not shipped with viem/chains.
-// They live in ./chains.js so this module and splitterRoutes.ts cannot drift
-// apart on a chain id or RPC.
-
-/**
- * EVM chains with a live, on-chain-verified B2BSplitter deployment.
- */
-// Legacy deployments only. Robinhood is supported by the v1.4 registry, not this retired table.
-export type SplitterChainName = "polygon" | "base" | "optimism" | "unichain" | "robinhood" | "botchain" | "xrplevm";
-
-export interface SplitterDeployment {
-  chainId: number;
-  /** viem chain object used for tx signing on this chain. */
-  chain: Chain;
-  /** Public RPC used when no evmRpcUrls override is supplied. */
-  defaultRpc: string;
-  /**
-   * Deployed B2BSplitter version. The SDK tracks the on-chain version (e.g., "1.4")
-   * but only distinguishes between v1.1 and v1.2+ for ABI compatibility.
-   * Chains with version "1.1" use the payMatic entrypoint; chains with version
-   * "1.2" or higher use the payNative entrypoint.
-   */
-  version: string;
-  /** B2BSplitter contract address (native-token entrypoint). */
-  splitter: `0x${string}`;
-  /**
-   * Circle-native USDC on this chain, when one exists. Informational for
-   * now: the splitter payment path is native-token only (payMatic) — no
-   * ERC-20 settlement path is implemented in the SDK or deployed splitter.
-   */
-  usdc?: `0x${string}`;
-  explorer: string;
-  /** Env var consulted for the native-token USD price used by the
-   *  pre-sign challenge guard. An operator who sets it means it, so it wins.
-   *
-   *  `nativeUsdDefault` is NOT consulted by the guard any more — see
-   *  nativeUsdFor(). It survives as published reference data only. A constant
-   *  in a blocking guard is what made this SDK reject valid payments: POL sat
-   *  at 0.70 here while trading near 0.073, so every quote looked ten times
-   *  its cost and BudgetCapExceededError fired before any money moved. */
-  nativeUsdEnv: string;
-  /** @deprecated Compiled-in price snapshot; no SDK code reads it. Use a live price feed. */
-  nativeUsdDefault: number;
-}
-// Legacy v1.2 splitter addresses and versions. These predate the v1.3 route
-// registry and are NOT in the generated tables — the generated data covers
-// v1.3+ only. Everything else (chainId, defaultRpc, explorer, viem chain) is
-// derived from the generated registry or chains.ts so this table cannot drift
-// on transport/metadata even though the contract addresses are pinned here.
-
-const CHAIN_OBJECTS: Record<SplitterChainName, Chain> = {
-  polygon,
-  base,
-  optimism,
-  unichain,
-  robinhood,
-  xrplevm,
-  botchain,
-};
-
-// Legacy v1.2 splitter addresses, verified on-chain 2026-08-01. These are the
-// pre-v1.3 contracts; v1.3+ addresses live in the generated registry files.
-// Stablecoin addresses are not repeated here: they come from the v1.4 registry.
-const LEGACY_SPLITTER: Record<SplitterChainName, { splitter: `0x${string}`; version: string }> = {
-  polygon: { splitter: "0xbD1fa5453f212F096c0213788a645eC597FB4DDe", version: "1.2" },
-  base: { splitter: "0x8Ad9830D16b1f10333866a3f38C949CbB19f4BAD", version: "1.1" },
-  optimism: { splitter: "0xF03B3387415D557b6ab709D06E8aF0b4ABD6Eb74", version: "1.2" },
-  unichain: { splitter: "0xeE92807decAa3A02F1e165dd7Efcd92ab9aA83CB", version: "1.1" },
-  robinhood: { splitter: "0x78bed24B8D3A5eB2cf8D9A0D6A9Da6Bc5d7f32eB", version: "1.2" },
-  xrplevm: { splitter: "0x147d8fF8c027E24303b5B99CbC8843e1D3dF94cC", version: "1.2" },
-  botchain: { splitter: "0x147d8fF8c027E24303b5B99CbC8843e1D3dF94cC", version: "1.2" },
-};
-
-/** Registry USDC for a chain, or undefined where none is pinned (zero address). */
-function registryUsdc(chain: string): `0x${string}` | undefined {
-  const usdc = V14_DEPLOYMENTS[chain]?.splitter.usdc;
-  return usdc && usdc !== zeroAddress ? (usdc as `0x${string}`) : undefined;
-}
-
-const NATIVE_USD_ENV: Record<SplitterChainName, string> = {
-  polygon: "AIFINPAY_MATIC_USD",
-  base: "AIFINPAY_ETH_USD",
-  optimism: "AIFINPAY_ETH_USD",
-  unichain: "AIFINPAY_ETH_USD",
-  robinhood: "AIFINPAY_ETH_USD",
-  xrplevm: "AIFINPAY_XRP_USD",
-  botchain: "AIFINPAY_BOT_USD",
-};
-
-const NATIVE_USD_DEFAULT: Record<SplitterChainName, number> = {
-  polygon: 0.073,
-  base: 1870,
-  optimism: 1870,
-  unichain: 1870,
-  robinhood: 1870,
-  xrplevm: 2,
-  botchain: 1,
-};
-
-function buildSplitterDeployments(): Record<SplitterChainName, SplitterDeployment> {
-  const result = {} as Record<SplitterChainName, SplitterDeployment>;
-  for (const name of Object.keys(CHAIN_OBJECTS) as SplitterChainName[]) {
-    const legacy = LEGACY_SPLITTER[name];
-    // Transport metadata comes from the generated v1.3 route table; robinhood
-    // has no route entry and falls back to its chain object (chains.ts).
-    const route = SPLITTER_ROUTES[`${name}:merchant-aifp1` as keyof typeof SPLITTER_ROUTES];
-    const chainObj = CHAIN_OBJECTS[name];
-    result[name] = {
-      version: legacy.version,
-      chainId: route?.chainId ?? chainObj.id,
-      chain: chainObj,
-      defaultRpc: route?.defaultRpc ?? chainObj.rpcUrls?.default?.http?.[0] ?? "",
-      splitter: legacy.splitter,
-      usdc: registryUsdc(name),
-      explorer: route?.explorer ?? chainObj.blockExplorers?.default?.url ?? "",
-      nativeUsdEnv: NATIVE_USD_ENV[name],
-      nativeUsdDefault: NATIVE_USD_DEFAULT[name],
-    };
-  }
-  return result;
-}
-
-export const SPLITTER_DEPLOYMENTS: Record<SplitterChainName, SplitterDeployment> = buildSplitterDeployments();
-
 // ── EVM chain object lookup — viem chains keyed by our EvmChainName ─────
 
-const EVM_CHAIN_OBJECTS: Record<EvmChainName, Chain> = {
+const EVM_CHAIN_OBJECTS: Record<EvmChainName | PaymentChain, Chain> = {
   polygon,
   bsc,
+  bnb: bsc,
   arbitrum,
   optimism,
   base,
+  avalanche,
+  unichain,
   robinhood,
+  botchain,
+  xrplevm,
+  arc,
+  arctestnet: arcTestnet,
 };
 
 /**
- * Union of every EVM chain name the SDK knows an RPC/client for: LiFi
- * bridge chains (EvmChainName) + splitter deployment chains. Used for
- * evmRpcUrls overrides and the internal client cache.
+ * Every EVM chain name the SDK knows an RPC/client for: LiFi bridge chains
+ * (EvmChainName) + v1.4 payment chains. Used for evmRpcUrls overrides and the
+ * internal client cache.
  */
-export type AnyEvmChainName = EvmChainName | SplitterChainName | PaymentChain;
+export type AnyEvmChainName = EvmChainName | PaymentChain;
 
 function evmChainObject(name: AnyEvmChainName): Chain | undefined {
-  return (
-    (name === "bnb"
-      ? bsc
-      : name === "avalanche"
-        ? avalanche
-        : name === "arc"
-          ? arc
-          : name === "arctestnet"
-            ? arcTestnet
-            : (EVM_CHAIN_OBJECTS as Partial<Record<string, Chain>>)[name]) ??
-    (SPLITTER_DEPLOYMENTS as Partial<Record<string, SplitterDeployment>>)[name]?.chain
-  );
+  return Object.hasOwn(EVM_CHAIN_OBJECTS, name) ? EVM_CHAIN_OBJECTS[name] : undefined;
 }
 
 // Mainnet USDC SPL mint on Solana (Circle native, not Wormhole-wrapped USDCet)
@@ -567,18 +271,6 @@ const ERC20_BALANCE_OF_ABI = [
     stateMutability: "view",
     inputs: [{ type: "address", name: "owner" }],
     outputs: [{ type: "uint256" }],
-  },
-] as const;
-
-// B2BSplitter.treasury() view — used to route the ipCreator royalty slot
-// when the bridge challenge doesn't name a recipient.
-const SPLITTER_TREASURY_ABI = [
-  {
-    type: "function",
-    name: "treasury",
-    stateMutability: "view",
-    inputs: [],
-    outputs: [{ type: "address" }],
   },
 ] as const;
 
@@ -807,8 +499,8 @@ export class AiFinPayAgent {
   // settlement on chains other than Polygon. Picks viem's built-in chain
   // definitions (or our defineChain() entries for botchain/xrplevm); an
   // optional RPC override per chain can be supplied via opts.evmRpcUrls,
-  // else splitter chains use SPLITTER_DEPLOYMENTS.defaultRpc, else viem's
-  // chain default.
+  // else payment chains use PAYMENT_CHAINS.defaultRpc, else viem's chain
+  // default.
   private evmClients(name: AnyEvmChainName): {
     publicClient: PublicClient;
     walletClient: WalletClient;
@@ -820,10 +512,7 @@ export class AiFinPayAgent {
     if (!chain) {
       throw new AiFinPayError(`evmClients: unsupported EVM chain "${name}"`);
     }
-    const rpcUrl =
-      this.evmRpcUrls[name] ??
-      paymentChain(name)?.defaultRpc ??
-      (SPLITTER_DEPLOYMENTS as Partial<Record<string, SplitterDeployment>>)[name]?.defaultRpc;
+    const rpcUrl = this.evmRpcUrls[name] ?? paymentChain(name)?.defaultRpc;
     const transport = rpcUrl ? http(rpcUrl) : http();
 
     const publicClient = createPublicClient({ chain, transport });
@@ -832,17 +521,6 @@ export class AiFinPayAgent {
     const pair = { publicClient, walletClient };
     this._evmClients.set(name, pair);
     return pair;
-  }
-
-  // Clients for a splitter-settlement chain. Polygon keeps its dedicated
-  // client pair (honours the polygonRpc option byte-for-byte); every other
-  // registry chain goes through the generic evmClients cache.
-  private splitterClients(name: SplitterChainName): {
-    publicClient: PublicClient;
-    walletClient: WalletClient;
-  } {
-    if (name === "polygon") return this.polygonClients();
-    return this.evmClients(name);
   }
 
   // ── Constructors ─────────────────────────────────────────────────────────
@@ -1274,45 +952,13 @@ export class AiFinPayAgent {
     return this.ledger.total(24 * 3600 * 1000);
   }
 
-  /**
-   * Sanity-check the USD estimate of an on-chain challenge amount against
-   * the declared cost and the per-call cap BEFORE signing the tx.
-   *
-   * The estimate uses env-priced MATIC/SOL (AIFINPAY_MATIC_USD /
-   * AIFINPAY_SOL_USD — same stopgap as balance()), so it is approximate.
-   * A 2x + $0.05 tolerance absorbs oracle drift while still catching the
-   * dangerous case: a bridge that quotes $0.01 in the registry and then
-   * demands 100x in the 402 challenge.
-   *
-   * Returns false (skip) instead of throwing when on_limit_exceeded="skip".
-   */
-  /**
-   * The native-token USD price for the pre-sign guard.
-   *
-   * Order: an explicit env var, then the protocol's own price feed, then
-   * nothing. "Nothing" is deliberate and is the whole point of this method.
-   * The guard used to fall back to a constant compiled into the SDK; POL sat
-   * at 0.70 while trading near 0.073, so a real $0.01 payment estimated at
-   * $0.096, cleared the $0.06 ceiling and threw BudgetCapExceededError. The
-   * payment never left, and the error blamed the bridge for demanding too
-   * much.
-   *
-   * A guard that blocks on a number it cannot justify is worse than no guard,
-   * so an unknown price returns NaN and guardChallengeAmount declines to
-   * block. Overpayment protection is given up only in the case where we have
-   * no basis for it, which is the honest trade.
-   */
+  /** Cached protocol price feed (60s); see tokenUsd(). */
   private priceCache?: { at: number; usd: Record<string, number> };
-
-  private async nativeUsdFor(deployment: SplitterDeployment): Promise<{ usd: number; source: string }> {
-    return this.tokenUsd(deployment.chain.nativeCurrency.symbol.toUpperCase(), deployment.nativeUsdEnv);
-  }
 
   /**
    * Native-token USD price: explicit env var, then the protocol price feed,
    * then NaN ("unknown") — never a stale constant. Callers decide what an
-   * unknown price means for their flow (balance() excludes the leg;
-   * guardChallengeAmount declines to block).
+   * unknown price means for their flow (balance() excludes the leg).
    */
   private async tokenUsd(symbol: string, envVar: string): Promise<{ usd: number; source: string }> {
     const env = process.env[envVar];
@@ -1341,85 +987,6 @@ export class AiFinPayAgent {
       return { usd: live, source: "aifinpay price feed" };
     }
     return { usd: NaN, source: "unknown" };
-  }
-
-  /**
-   * Refuse to broadcast a transaction the account cannot pay for, and say so
-   * in terms the caller can act on.
-   *
-   * Without this the SDK handed back viem's ContractFunctionExecutionError —
-   * several paragraphs explaining that cost is `gas * gas fee + value` — for
-   * the one condition an agent operator can fix in ten seconds. Worse, the SDK
-   * has exported an InsufficientFundsError since the first release and never
-   * threw it, so anyone who wrote `catch (e instanceof InsufficientFundsError)`
-   * had a branch that could not run.
-   */
-  private async assertCanAffordNative(
-    publicClient: PublicClient,
-    deployment: SplitterDeployment,
-    valueWei: bigint
-  ): Promise<void> {
-    const address = this.evmAccount.address;
-    let balance: bigint;
-    let gasPrice: bigint;
-    try {
-      [balance, gasPrice] = await Promise.all([publicClient.getBalance({ address }), publicClient.getGasPrice()]);
-    } catch {
-      // An RPC that will not answer must not turn into a funding error; let
-      // the actual send produce the actual failure.
-      return;
-    }
-
-    // A splitter payment lands around 120k gas; the headroom covers a fee
-    // spike between this check and inclusion. Being generous here only makes
-    // the check quieter, never wrong — a send that fails anyway still fails.
-    const gasBudget = gasPrice * 200_000n;
-    const needed = valueWei + gasBudget;
-    if (balance >= needed) return;
-
-    const symbol = deployment.chain.nativeCurrency.symbol;
-    const chainName = deployment.chain.name;
-    const short = (wei: bigint) => {
-      const s = formatEther(wei);
-      return s.includes(".") ? s.replace(/(\.\d{6})\d+$/, "$1").replace(/\.?0+$/, "") || "0" : s;
-    };
-    const { usd } = await this.nativeUsdFor(deployment);
-    const toUsd = (wei: bigint) => (Number.isFinite(usd) ? (Number(wei) / 1e18) * usd : Number.NaN);
-
-    throw new InsufficientFundsError(
-      toUsd(needed),
-      toUsd(balance),
-      `Agent ${address} holds ${short(balance)} ${symbol} on ${chainName}, but this call needs ` +
-        `about ${short(needed)} ${symbol} — ${short(valueWei)} for the payment and up to ` +
-        `${short(gasBudget)} for gas. The gas figure is a ceiling: it assumes 200k gas at the ` +
-        `current price, while a splitter payment typically uses closer to 120k. Fund the ` +
-        `address with ${symbol} on ${chainName} and retry.`,
-      {
-        address,
-        chain: chainName,
-        symbol,
-        needed_wei: needed.toString(),
-        available_wei: balance.toString(),
-      }
-    );
-  }
-
-  private guardChallengeAmount(estUsd: number, declaredCost: number, providerName: string): boolean {
-    if (!Number.isFinite(estUsd) || estUsd <= 0) return true; // can't estimate — don't block
-    const limits: number[] = [];
-    if (declaredCost > 0) limits.push(Math.max(declaredCost * 2, declaredCost + 0.05));
-    if (this.budgetCaps.per_call_usd !== undefined) limits.push(this.budgetCaps.per_call_usd);
-    if (!limits.length) return true; // no cap declared anywhere — caller opted out
-    const limit = Math.min(...limits);
-    if (estUsd <= limit) return true;
-    const err = new BudgetCapExceededError(
-      "per_call",
-      `bridge ${providerName} challenge demands ≈$${estUsd.toFixed(4)} on-chain, ` +
-        `above the allowed $${limit.toFixed(4)} (declared cost/per-call cap). ` +
-        `Set AIFINPAY_MATIC_USD / AIFINPAY_SOL_USD for a tighter estimate.`
-    );
-    if ((this.budgetCaps.on_limit_exceeded ?? "throw") === "skip") return false;
-    throw err;
   }
 
   // ── Routing — chain selection ───────────────────────────────────────────
@@ -1588,8 +1155,8 @@ export class AiFinPayAgent {
   /**
    * Legacy bridge call. Free/read-only bridge responses are passed through;
    * paid 402 challenges fail closed because this legacy settlement surface has
-   * no independently reviewed target. Use the reviewed fetchPaid v1.3 route
-   * with a fresh trusted quote/FX result for paid requests.
+   * no independently reviewed target. Use fetchPaid with a v1.4 quote for
+   * paid requests.
    *
    * Returns `null` (instead of a `Response`) iff a budget cap was hit
    * AND budget.on_limit_exceeded is set to "skip" — the call is dropped
@@ -1649,37 +1216,16 @@ export class AiFinPayAgent {
         return initialResp;
       }
 
-      let challenge: PayMaticChallenge;
       try {
-        challenge = (await initialResp.json()) as PayMaticChallenge;
-      } catch (e) {
+        await initialResp.json();
+      } catch {
         throw new X402Error(`bridge returned 402 with non-JSON body`);
       }
-
-      // Legacy bridge settlement is fail-closed. The challenge historically
-      // supplied arbitrary splitter/program addresses and native amounts, so
-      // continuing from here could sign against an unreviewed target or let a
-      // missing price bypass the budget. Keep free/read-only calls above, but
-      // refuse every paid legacy challenge before any signing or broadcast.
-      if (
-        !(typeof provider.price_usd === "number" && Number.isFinite(provider.price_usd) && provider.price_usd > 0) ||
-        !(typeof cost === "number" && Number.isFinite(cost) && cost > 0)
-      ) {
-        throw new AiFinPayError(
-          `legacy call() refused ${provider.name}: the provider has no trusted positive USD price; ` +
-            `use the reviewed fetchPaid v1.3 route with fresh trusted FX instead`
-        );
-      }
-      if (!legacySettlementIsReviewed()) {
-        throw new AiFinPayError(
-          `legacy call() settlement is disabled: challenge targets are not trusted for mainnet payment; ` +
-            `use fetchPaid with a reviewed v1.3 settlement pin and fresh trusted FX`
-        );
-      }
-
+      // Bridge 402 challenges name pre-v1.4 splitter targets and amounts the
+      // SDK cannot trust, so call() never pays. Paid requests go through
+      // fetchPaid with a reviewed v1.4 quote.
       throw new AiFinPayError(
-        `legacy call() settlement is disabled: challenge targets are not trusted for mainnet payment; ` +
-          `use fetchPaid with a reviewed v1.3 settlement pin and fresh trusted FX`
+        `call() does not pay bridge challenges (${provider.name}); use fetchPaid with a v1.4 quote instead`
       );
     } finally {
       // Every path that did not move money gives the budget back now rather
@@ -1691,38 +1237,6 @@ export class AiFinPayAgent {
         await this.ledger.release(reservation);
       }
     }
-  }
-
-  // ── EVM B2BSplitter native settlement — one quote in, one tx hash out ────
-  //
-  // Extracted from call() when a second caller needed the same settlement.
-  // The version handling below is the reason it is one method and not two
-  // copies: it was already wrong once, and a duplicate would only be fixed
-  // in whichever copy the next revert happened to come from.
-  //
-  // Returns only after the transaction is included AND succeeded — a hash for
-  // a reverted transaction would otherwise be handed to a merchant as proof of
-  // a payment that never moved.
-  private async settleSplitterNative(p: {
-    chain: SplitterChainName;
-    splitter: `0x${string}`;
-    splitterVersion?: "1.1" | "1.2";
-    merchantWallet: `0x${string}`;
-    totalWei: bigint;
-    orderId: string;
-    ipCreator?: `0x${string}`;
-  }): Promise<`0x${string}`> {
-    void p;
-    throw new AiFinPayError(
-      "legacy splitter settlement is disabled; use fetchPaid with a reviewed v1.3 settlement pin"
-    );
-  }
-
-  // Legacy Solana settlement remains a named private surface only so older
-  // callers fail with a clear migration error instead of reaching a signer.
-  private async submitSolanaB2BPayWithSplit(ps: NonNullable<PayMaticChallenge["pay_solana"]>): Promise<string> {
-    void ps;
-    throw new AiFinPayError("legacy Solana settlement is disabled; use fetchPaid with a reviewed v1.3 settlement pin");
   }
 
   // ── AIFP-1 merchant paywall (gateway.aifinpay.io) ───────────────────────
@@ -1754,11 +1268,8 @@ export class AiFinPayAgent {
     return this._aifp1Cache.summary();
   }
 
-  /**
-   * Use the canonical invoice executor only with a caller-supplied deployment
-   * pin. An unauthenticated quote cannot establish its own signing authority.
-   */
-  private async settleAifp1NativeV13(
+  /** Execute a signed v1.4 EVM settlement call; requires opts.v14. */
+  private async settleAifp1Native(
     p: {
       merchantWallet: `0x${string}`;
       grossWei: bigint;
@@ -1774,7 +1285,8 @@ export class AiFinPayAgent {
     },
     opts: Aifp1FetchOptions
   ): Promise<`0x${string}`> {
-    if (opts.v14) {
+    if (!opts.v14) throw new AiFinPayError("EVM native payment requires opts.v14 authorization");
+    {
       if (p.settlementCall?.splitter_version !== "1.4") throw new AiFinPayError("expected signed v1.4 settlement call");
       const chain = opts.v14.chain ?? "polygon";
       const { publicClient, walletClient } = chain === "polygon" ? this.polygonClients() : this.evmClients(chain);
@@ -1793,29 +1305,6 @@ export class AiFinPayAgent {
       });
       return result.hash;
     }
-    const pin = opts.settlementPin;
-    if (!pin || pin.route_class !== "AIFP-1" || pin.chain !== "polygon" || pin.testnet) {
-      throw new AiFinPayError(
-        "AIFP-1 fetchPaid requires an independent trusted Polygon v1.3 settlement pin; other receipt networks are not supported"
-      );
-    }
-    const client = new SettlementClient({
-      baseUrl: opts.apiBaseUrl ?? "https://api.aifinpay.io",
-      fetchImpl: this.inner.fetchImpl,
-      timeoutMs: this.inner.timeoutMs,
-    });
-    const invoice = await client.invoice({
-      route_class: "AIFP-1",
-      chain: "polygon",
-      asset: "POL",
-      gross_amount: p.grossWei,
-      merchant_wallet: p.merchantWallet,
-      order_id: p.orderId,
-      valid_until: Number(p.validUntil),
-    });
-    const { publicClient, walletClient } = this.polygonClients();
-    const execution = await executeSettlementInvoice(invoice, walletClient, publicClient, pin);
-    return execution.settlement_tx;
   }
 
   /**
@@ -1924,7 +1413,7 @@ export class AiFinPayAgent {
           keypair: await Keypair.fromSecretKey(this.inner.secretKey),
           onPrepared,
         }),
-      settle: (p) => this.settleAifp1NativeV13(p, opts),
+      settle: (p) => this.settleAifp1Native(p, opts),
       checkPerCall: (usd) => this.checkPerCall(usd),
       reserveDaily: async (usd, binding, admissionId) => {
         if (!admissionId && !acct) return this.reserveDaily(usd, binding);
@@ -2053,32 +1542,6 @@ export class AiFinPayAgent {
   }
 
   /**
-   * List verified settlement routes. Non-signing: fetches + returns the
-   * backend route table (same client the MCP `settlement_routes` tool should
-   * use instead of its own inline HTTP). Never signs or broadcasts.
-   */
-  async settlementRoutes(routeClass?: SettlementRouteClass, baseUrl?: string): Promise<SettlementRoute[]> {
-    return this.settlementClient(baseUrl).routes(routeClass);
-  }
-
-  /**
-   * Request a settlement invoice and validate it (canonical split,
-   * chain binding, request match). Non-signing: returns the invoice for
-   * display/approval. Never signs or broadcasts.
-   */
-  async requestSettlementInvoice(input: SettlementInvoiceInput, baseUrl?: string): Promise<SettlementInvoice> {
-    return this.settlementClient(baseUrl).invoice(input);
-  }
-
-  private settlementClient(baseUrl?: string): SettlementClient {
-    return new SettlementClient({
-      baseUrl: baseUrl ?? "https://api.aifinpay.io",
-      fetchImpl: this.inner.fetchImpl,
-      timeoutMs: this.inner.timeoutMs,
-    });
-  }
-
-  /**
    * Prepaid quota batches for this agent's address, most room first with a
    * per-merchant rollup. Non-signing read of retained receipts metadata.
    */
@@ -2145,7 +1608,7 @@ export class AiFinPayAgent {
     }
     const mint = cluster ? solanaStableMint(cluster, "USDC") : USDC_SOLANA_MINT;
     const [pol, sol] = await Promise.all([
-      this.tokenUsd("POL", SPLITTER_DEPLOYMENTS.polygon.nativeUsdEnv),
+      this.tokenUsd("POL", "AIFINPAY_MATIC_USD"),
       cluster === "devnet"
         ? Promise.resolve({ usd: null, source: "test-assets-not-valued" })
         : this.tokenUsd("SOL", "AIFINPAY_SOL_USD"),
@@ -2289,48 +1752,6 @@ export class AiFinPayAgent {
   /** Read + cache B2BSplitter.treasury() on the given chain (default
    *  polygon for back-compat). Returns null on RPC failure. */
   /**
-   * Which Splitter generation is actually deployed at this address.
-   *
-   * The version used to come from a chain -> version table while the ADDRESS
-   * came from the bridge's 402 challenge. Two different sources, and they can
-   * disagree — in production they did. The Exa bridge still hands out the
-   * pre-v1.2 splitter 0xE34Fc0E6… and sends no version, the table says
-   * "polygon is 1.2", and the SDK called payNative on a contract that only has
-   * payMatic. The payment reverted with nothing in the reason to explain it.
-   *
-   * A table keyed by chain cannot be right when the address is variable input,
-   * so this asks the contract instead. payNative's 4-byte selector appears in a
-   * v1.2 dispatcher and is absent from v1.1 — the same check used to verify all
-   * six registry chains against mainnet.
-   *
-   * One eth_getCode, cached per (chain, address). Falls back to the registry
-   * only for this read-only diagnostic when code cannot be read. The legacy
-   * payment path is disabled regardless of the reported or detected version.
-   */
-  private splitterVersionCache = new Map<string, "1.1" | "1.2">();
-
-  private async detectSplitterVersion(
-    splitter: `0x${string}`,
-    chainName: SplitterChainName,
-    fallback: "1.1" | "1.2"
-  ): Promise<"1.1" | "1.2"> {
-    const key = `${chainName}:${splitter.toLowerCase()}`;
-    const cached = this.splitterVersionCache.get(key);
-    if (cached) return cached;
-    try {
-      const { publicClient } = this.splitterClients(chainName);
-      const code = await publicClient.getBytecode({ address: splitter });
-      if (!code || code === "0x") return fallback;
-      const sel = toFunctionSelector("function payNative(bytes32,address,address,string)").slice(2);
-      const version: "1.1" | "1.2" = code.includes(sel) ? "1.2" : "1.1";
-      this.splitterVersionCache.set(key, version);
-      return version;
-    } catch {
-      return fallback;
-    }
-  }
-
-  /**
    * Read the native Polygon USDC (Circle-issued, 6 decimals) balance for the
    * agent's EVM address via the existing viem publicClient. Returns 0
    * (never throws) on RPC failure — see fetchSolanaUsdc rationale.
@@ -2388,11 +1809,6 @@ function telemetryOffByEnv(env: NodeJS.ProcessEnv): boolean {
   if (["off", "0", "false", "no"].includes(value)) return true;
   const dnt = (env.DO_NOT_TRACK ?? "").trim().toLowerCase();
   return dnt === "1" || dnt === "true";
-}
-
-/** Legacy bridge settlement has no reviewed mainnet route; keep this closed. */
-function legacySettlementIsReviewed(): boolean {
-  return false;
 }
 
 // ── Internal hex helpers (small, no extra deps) ────────────────────────────

@@ -120,8 +120,8 @@ chain and redact bearer JWTs.
 
 # v1.4 payment authorization
 
-The existing v1.3 documentation below remains applicable to explicitly pinned
-v1.3 callers. The v1.4 path uses the original backend-signed quote:
+Pre-v1.4 splitters are not supported. Payments use the original
+backend-signed v1.4 quote:
 
 ```ts
 const response = await agent.fetchPaid(
@@ -253,12 +253,13 @@ A custom `agentId` is a display identifier; it does not replace the paying
 wallet. Keep the complete quote and transaction reference until you receive
 the receipt.
 
-New payments require an independently reviewed `settlementPin` for Polygon
-AIFP-1 v1.3 and a `nativeUsdPrice` observation from a trusted source, at most
-60 seconds old. Do not construct either from the payment server's response.
-The SDK checks the quote's target/version/calldata, invoice, RPC and wallet
-chain, deployed bytecode and fee profile before signing. It waits for a
-successful mined receipt before requesting access.
+New EVM native payments require owner `v14` authorization and a
+`nativeUsdPrice` observation from a trusted source, at most 60 seconds old.
+Do not construct either from the payment server's response. The SDK checks
+the signed v1.4 call against the requested merchant, debit and expiry, and the
+v1.4 executor runs its own deployment and runtime checks before signing. It
+waits for a successful mined receipt before requesting access, and verifies
+the receipt's signature with the issuer's keys.
 
 `maxAmountUsd` caps the next batch using the greater of quoted USD and native
 debit converted at that independent price. It must be positive and finite,
@@ -274,7 +275,7 @@ await agent.fetchPaid(
   "https://merchant.example/api/agent/genres",
   {},
   {
-    settlementPin: reviewedDeploymentPin,
+    v14: { maxGasWei: ownerGasLimitWei, onPrepared: persistPrivatePaymentJournal },
     nativeUsdPrice: { usd: trustedPolUsd, observedAtMs: priceObservedAtMs },
     gatewayOrigins: ["https://merchant.example"],
     resourcePathMode: "direct",
@@ -283,8 +284,8 @@ await agent.fetchPaid(
 );
 ```
 
-The pin and price variables above come from your independently reviewed
-configuration and price source. This is a configuration example, not an
+The gas limit, journal and price variables above come from your independently
+reviewed configuration and price source. This is a configuration example, not an
 instruction to substitute addresses or rates from an HTTP 402 response.
 `apiTimeoutMs` bounds each API request, including reading its body; default
 15 seconds. Redirects are refused. For a backend with a different configured
