@@ -1,4 +1,14 @@
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
+import { SPLITTER_ROUTES } from "./generated/splitterRoutes.generated.js";
+import { arc, arcTestnet, robinhood } from "./chains.js";
+
+/** Default RPC from the generated route table, else the chain object (robinhood, arc). */
+function registryRpc(network: string, fallback?: { rpcUrls: { default: { http: readonly string[] } } }): string {
+  const route = (SPLITTER_ROUTES as Record<string, { defaultRpc?: string } | undefined>)[`${network}:merchant-aifp1`];
+  const rpc = route?.defaultRpc ?? fallback?.rpcUrls.default.http[0];
+  if (!rpc) throw new Error(`no default RPC for ${network}`);
+  return rpc;
+}
 
 export interface PaymentChainDescriptor {
   chainId: number;
@@ -19,13 +29,15 @@ export interface PaymentChainDescriptor {
   testnet?: true;
 }
 
+// chainId stays a literal: settlementV14 compares each registry record's
+// chainId against it, so it must not be read from the registry it checks.
 const DESCRIPTORS = {
   polygon: {
     chainId: 137,
     label: "Polygon",
     native: "POL",
     gasModel: "evm",
-    defaultRpc: "https://polygon.drpc.org",
+    defaultRpc: registryRpc("polygon"),
     coingeckoId: "polygon-ecosystem-token",
     maxSaneUsd: 1000,
   },
@@ -34,7 +46,7 @@ const DESCRIPTORS = {
     label: "Base",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: "https://mainnet.base.org",
+    defaultRpc: registryRpc("base"),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -43,7 +55,7 @@ const DESCRIPTORS = {
     label: "Optimism",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: "https://mainnet.optimism.io",
+    defaultRpc: registryRpc("optimism"),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -52,7 +64,7 @@ const DESCRIPTORS = {
     label: "Arbitrum",
     native: "ETH",
     gasModel: "nitro",
-    defaultRpc: "https://arb1.arbitrum.io/rpc",
+    defaultRpc: registryRpc("arbitrum"),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -61,7 +73,7 @@ const DESCRIPTORS = {
     label: "Avalanche",
     native: "AVAX",
     gasModel: "evm",
-    defaultRpc: "https://api.avax.network/ext/bc/C/rpc",
+    defaultRpc: registryRpc("avalanche"),
     coingeckoId: "avalanche-2",
     maxSaneUsd: 100000,
   },
@@ -70,7 +82,7 @@ const DESCRIPTORS = {
     label: "BNB Chain",
     native: "BNB",
     gasModel: "evm",
-    defaultRpc: "https://bsc-dataseed1.bnbchain.org",
+    defaultRpc: registryRpc("bnb"),
     coingeckoId: "binancecoin",
     maxSaneUsd: 100000,
   },
@@ -79,7 +91,7 @@ const DESCRIPTORS = {
     label: "Unichain",
     native: "ETH",
     gasModel: "op",
-    defaultRpc: "https://mainnet.unichain.org",
+    defaultRpc: registryRpc("unichain"),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -88,7 +100,7 @@ const DESCRIPTORS = {
     label: "XRPL EVM",
     native: "XRP",
     gasModel: "evm",
-    defaultRpc: "https://rpc.xrplevm.org",
+    defaultRpc: registryRpc("xrplevm"),
     coingeckoId: "ripple",
     maxSaneUsd: 1000,
   },
@@ -97,7 +109,7 @@ const DESCRIPTORS = {
     label: "Robinhood",
     native: "ETH",
     gasModel: "nitro",
-    defaultRpc: "https://rpc.mainnet.chain.robinhood.com",
+    defaultRpc: registryRpc("robinhood", robinhood),
     coingeckoId: "ethereum",
     maxSaneUsd: 100000,
   },
@@ -106,7 +118,7 @@ const DESCRIPTORS = {
     label: "BOT Chain",
     native: "BOT",
     gasModel: "evm",
-    defaultRpc: "https://rpc.botchain.ai",
+    defaultRpc: registryRpc("botchain"),
     coingeckoId: "",
     maxSaneUsd: 1000,
     noNativePayment: true,
@@ -118,7 +130,7 @@ const DESCRIPTORS = {
     label: "Arc",
     native: "USDC",
     gasModel: "evm",
-    defaultRpc: "https://rpc.blockdaemon.mainnet.arc.io",
+    defaultRpc: registryRpc("arc", arc),
     coingeckoId: "usd-coin",
     maxSaneUsd: 2,
     stablecoinOnly: true,
@@ -128,7 +140,7 @@ const DESCRIPTORS = {
     label: "Arc Testnet",
     native: "USDC",
     gasModel: "evm",
-    defaultRpc: "https://rpc.drpc.testnet.arc.io",
+    defaultRpc: registryRpc("arctestnet", arcTestnet),
     coingeckoId: "usd-coin",
     maxSaneUsd: 2,
     stablecoinOnly: true,

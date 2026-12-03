@@ -18,6 +18,14 @@
   v1.3 settlement accepts its chain id (677).
 - `AgentPassportNetwork` adds `robinhood` and `arc`.
 - `SplitterDeployment.nativeUsdDefault` is deprecated; no SDK code reads it.
+- Ethereum mainnet is no longer supported: removed from the bridge chains,
+  `USDC_NATIVE` and the x402 facilitator (`eip155:1`, `ethereum`, `mainnet`).
+- Remove `USDC_BRIDGED` (deprecated USDC.e) and x402 Base Sepolia support.
+- Stablecoin addresses, bridge and x402 chain ids, and default RPCs now come
+  from `@aifinpay/deployments` and the generated tables instead of copies.
+  Default RPCs follow the registry (Polygon `polygon-bor-rpc.publicnode.com`,
+  BNB `bsc-dataseed.bnbchain.org`). `PAYMENT_CHAINS` chain ids stay
+  independent pins checked against the registry.
 
 ## 3.0.2 — signed payment metadata types
 

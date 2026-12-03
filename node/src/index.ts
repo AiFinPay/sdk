@@ -231,14 +231,7 @@ export {
 } from "./aifp1.js";
 
 // ── Cross-chain orchestration ─────────────────────────────────────────────
-export {
-  bridgeQuote,
-  bridgeExecute,
-  bridgeWaitForArrival,
-  EVM_CHAINS,
-  USDC_NATIVE,
-  USDC_BRIDGED,
-} from "./crossChain.js";
+export { bridgeQuote, bridgeExecute, bridgeWaitForArrival, EVM_CHAINS, USDC_NATIVE } from "./crossChain.js";
 export type { BridgeQuote, BridgeReceipt, BridgeQuoteOptions, EvmChainName } from "./crossChain.js";
 
 export { SDK_VERSION, SDK_USER_AGENT } from "./version.js";

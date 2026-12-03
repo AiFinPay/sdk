@@ -23,10 +23,11 @@ import {
   type WalletClient,
   toFunctionSelector,
   formatEther,
+  zeroAddress,
 } from "viem";
 import { privateKeyToAccount, type LocalAccount } from "viem/accounts";
 import { viemWalletClientWallet, type AgentWallet } from "./agentWallet.js";
-import { polygon, base, arbitrum, optimism, bsc, mainnet, unichain, avalanche, type Chain } from "viem/chains";
+import { polygon, base, arbitrum, optimism, bsc, unichain, avalanche, type Chain } from "viem/chains";
 import { paymentChain, type PaymentChain } from "./paymentChains.js";
 import { botchain, xrplevm, robinhood, arc, arcTestnet } from "./chains.js";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
@@ -456,31 +457,22 @@ const CHAIN_OBJECTS: Record<SplitterChainName, Chain> = {
 
 // Legacy v1.2 splitter addresses, verified on-chain 2026-08-01. These are the
 // pre-v1.3 contracts; v1.3+ addresses live in the generated registry files.
-const LEGACY_SPLITTER: Record<SplitterChainName, { splitter: `0x${string}`; version: string; usdc?: `0x${string}` }> = {
-  polygon: {
-    splitter: "0xbD1fa5453f212F096c0213788a645eC597FB4DDe",
-    version: "1.2",
-    usdc: "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359",
-  },
-  base: {
-    splitter: "0x8Ad9830D16b1f10333866a3f38C949CbB19f4BAD",
-    version: "1.1",
-    usdc: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
-  },
-  optimism: {
-    splitter: "0xF03B3387415D557b6ab709D06E8aF0b4ABD6Eb74",
-    version: "1.2",
-    usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
-  },
-  unichain: {
-    splitter: "0xeE92807decAa3A02F1e165dd7Efcd92ab9aA83CB",
-    version: "1.1",
-    usdc: "0x078D782b760474a361dDA0AF3839290b0EF57AD6",
-  },
+// Stablecoin addresses are not repeated here: they come from the v1.4 registry.
+const LEGACY_SPLITTER: Record<SplitterChainName, { splitter: `0x${string}`; version: string }> = {
+  polygon: { splitter: "0xbD1fa5453f212F096c0213788a645eC597FB4DDe", version: "1.2" },
+  base: { splitter: "0x8Ad9830D16b1f10333866a3f38C949CbB19f4BAD", version: "1.1" },
+  optimism: { splitter: "0xF03B3387415D557b6ab709D06E8aF0b4ABD6Eb74", version: "1.2" },
+  unichain: { splitter: "0xeE92807decAa3A02F1e165dd7Efcd92ab9aA83CB", version: "1.1" },
   robinhood: { splitter: "0x78bed24B8D3A5eB2cf8D9A0D6A9Da6Bc5d7f32eB", version: "1.2" },
   xrplevm: { splitter: "0x147d8fF8c027E24303b5B99CbC8843e1D3dF94cC", version: "1.2" },
   botchain: { splitter: "0x147d8fF8c027E24303b5B99CbC8843e1D3dF94cC", version: "1.2" },
 };
+
+/** Registry USDC for a chain, or undefined where none is pinned (zero address). */
+function registryUsdc(chain: string): `0x${string}` | undefined {
+  const usdc = V14_DEPLOYMENTS[chain]?.splitter.usdc;
+  return usdc && usdc !== zeroAddress ? (usdc as `0x${string}`) : undefined;
+}
 
 const NATIVE_USD_ENV: Record<SplitterChainName, string> = {
   polygon: "AIFINPAY_MATIC_USD",
@@ -502,33 +494,22 @@ const NATIVE_USD_DEFAULT: Record<SplitterChainName, number> = {
   botchain: 1,
 };
 
-// Transport overrides for chains where the legacy v1.2 RPC differs from the
-// v1.3 generated registry (polygon) or where no v1.3 route exists (robinhood).
-const TRANSPORT_OVERRIDE: Partial<Record<SplitterChainName, { defaultRpc?: string; explorer?: string }>> = {
-  polygon: { defaultRpc: "https://polygon.drpc.org" },
-  robinhood: {
-    defaultRpc: "https://rpc.mainnet.chain.robinhood.com",
-    explorer: "https://robinhoodchain.blockscout.com",
-  },
-};
-
 function buildSplitterDeployments(): Record<SplitterChainName, SplitterDeployment> {
   const result = {} as Record<SplitterChainName, SplitterDeployment>;
   for (const name of Object.keys(CHAIN_OBJECTS) as SplitterChainName[]) {
     const legacy = LEGACY_SPLITTER[name];
     // Transport metadata comes from the generated v1.3 route table; robinhood
-    // has no route entry and falls back to TRANSPORT_OVERRIDE / its chain object.
+    // has no route entry and falls back to its chain object (chains.ts).
     const route = SPLITTER_ROUTES[`${name}:merchant-aifp1` as keyof typeof SPLITTER_ROUTES];
     const chainObj = CHAIN_OBJECTS[name];
-    const override = TRANSPORT_OVERRIDE[name];
     result[name] = {
       version: legacy.version,
       chainId: route?.chainId ?? chainObj.id,
       chain: chainObj,
-      defaultRpc: override?.defaultRpc ?? route?.defaultRpc ?? chainObj.rpcUrls?.default?.http?.[0] ?? "",
+      defaultRpc: route?.defaultRpc ?? chainObj.rpcUrls?.default?.http?.[0] ?? "",
       splitter: legacy.splitter,
-      usdc: legacy.usdc,
-      explorer: override?.explorer ?? route?.explorer ?? "",
+      usdc: registryUsdc(name),
+      explorer: route?.explorer ?? chainObj.blockExplorers?.default?.url ?? "",
       nativeUsdEnv: NATIVE_USD_ENV[name],
       nativeUsdDefault: NATIVE_USD_DEFAULT[name],
     };
@@ -541,7 +522,6 @@ export const SPLITTER_DEPLOYMENTS: Record<SplitterChainName, SplitterDeployment>
 // ── EVM chain object lookup — viem chains keyed by our EvmChainName ─────
 
 const EVM_CHAIN_OBJECTS: Record<EvmChainName, Chain> = {
-  ethereum: mainnet,
   polygon,
   bsc,
   arbitrum,

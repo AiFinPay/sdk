@@ -18,43 +18,41 @@ import type { AuthPayload, Facilitator, PayOptions } from "./base.js";
  * non-EVM schemes. Those offers fail closed instead of being misdetected.
  */
 
-const LEGACY_CHAIN_IDS: Record<string, number> = {
-  base: 8453,
-  "base-sepolia": 84532,
-  ethereum: 1,
-  mainnet: 1,
-  polygon: 137,
-  "polygon-amoy": 80002,
-  arbitrum: 42161,
-  optimism: 10,
-  avalanche: 43114,
-  bsc: 56,
-};
-
-// Circle-issued USDC, independently pinned by chain and contract. A server's
-// token name or decimals are not evidence of dollar value. Values are read
-// from the generated v1.4 deployment registry where a deployment exists;
-// ethereum mainnet and testnet entries stay pinned here (no splitter deployed
-// there, so they are not in the registry).
-
-/** Registry USDC for a chain; fail at load instead of shipping `undefined` as an address. */
-function v14Usdc(chain: string): string {
-  const addr = V14_DEPLOYMENTS[chain]?.splitter.usdc;
-  if (!addr || addr === zeroAddress) throw new Error(`v1.4 registry has no USDC for ${chain}`);
-  return addr.toLowerCase();
+/** Registry record for a network; a listed network without one is a load error. */
+function v14(network: string) {
+  const d = V14_DEPLOYMENTS[network];
+  if (!d) throw new Error(`v1.4 registry has no record for ${network}`);
+  return d;
 }
 
-const USDC_BY_CHAIN: Readonly<Record<number, string>> = Object.freeze({
-  1: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-  10: v14Usdc("optimism"),
-  137: v14Usdc("polygon"),
-  130: v14Usdc("unichain"),
-  8453: v14Usdc("base"),
-  42161: v14Usdc("arbitrum"),
-  43114: v14Usdc("avalanche"),
-  84532: "0x036cbd53842c5426634e7929541ec2318f3dcf7e",
-  80002: v14Usdc("amoy"),
-});
+/** x402 v1 network names mapped to v1.4 registry networks; chain ids come from the registry. */
+const V1_NETWORKS: Readonly<Record<string, string>> = {
+  base: "base",
+  polygon: "polygon",
+  "polygon-amoy": "amoy",
+  arbitrum: "arbitrum",
+  optimism: "optimism",
+  avalanche: "avalanche",
+  bsc: "bnb",
+};
+const LEGACY_CHAIN_IDS: Readonly<Record<string, number>> = Object.freeze(
+  Object.fromEntries(Object.entries(V1_NETWORKS).map(([name, network]) => [name, v14(network).chainId]))
+);
+
+// Circle-issued 6-decimal USDC, read from the v1.4 registry. A server's token
+// name or decimals are not evidence of dollar value. Only networks whose
+// registry USDC is the 6-decimal Circle token are listed (not BNB Chain).
+const USDC_NETWORKS = ["optimism", "polygon", "unichain", "base", "arbitrum", "avalanche", "amoy"] as const;
+const USDC_BY_CHAIN: Readonly<Record<number, string>> = Object.freeze(
+  Object.fromEntries(
+    USDC_NETWORKS.map((network) => {
+      const d = v14(network);
+      if (!d.splitter.usdc || d.splitter.usdc === zeroAddress)
+        throw new Error(`v1.4 registry has no USDC for ${network}`);
+      return [d.chainId, d.splitter.usdc.toLowerCase()];
+    })
+  )
+);
 
 const TRANSFER_WITH_AUTHORIZATION_TYPES = {
   TransferWithAuthorization: [

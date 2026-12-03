@@ -38,6 +38,7 @@ import {
   type Address,
   type Hex,
 } from "viem";
+import { chainConfig as opStackChainConfig } from "viem/op-stack";
 
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
 import { SettlementConfirmationPendingError } from "./settlement.js";
@@ -930,7 +931,7 @@ async function additionalChainFee(client: PublicClient, chainId: number, data: H
   // OP oracle estimate there; ordinary EVM chains also have no separate fee.
   if (!Object.values(PAYMENT_CHAINS).some((c) => c.chainId === chainId && c.gasModel === "op")) return 0n;
   try {
-    const oracle = "0x420000000000000000000000000000000000000F" as const;
+    const oracle = opStackChainConfig.contracts.gasPriceOracle.address;
     const abi = parseAbi([
       "function getL1FeeUpperBound(uint256 unsignedTxSize) view returns (uint256)",
       "function getOperatorFee(uint256 gasUsed) view returns (uint256)",

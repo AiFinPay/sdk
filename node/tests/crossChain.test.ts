@@ -197,8 +197,7 @@ describe("bridge token decimals", () => {
     expect(capturedUrls).toHaveLength(0);
   });
 
-  it("knows Ethereum and 6-decimal registry USDC", () => {
-    expect(bridgeTokenDecimals("ethereum", USDC_NATIVE.ethereum)).toBe(6);
+  it("knows 6- and 18-decimal registry USDC", () => {
     expect(bridgeTokenDecimals("base", USDC_NATIVE.base)).toBe(6);
     expect(bridgeTokenDecimals("bsc", USDC_NATIVE.bsc)).toBe(18);
     expect(usdcToBaseUnits(0.1, 6)).toBe("100000");

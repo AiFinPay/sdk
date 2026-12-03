@@ -10,6 +10,7 @@ import {
 import { settlementHttp } from "./settlementHttp.js";
 import { SPLITTER_ROUTES } from "./generated/splitterRoutes.generated.js";
 import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
+import { paymentChain } from "./paymentChains.js";
 
 export type SettlementRouteClass = "AIFP-1" | "AIFP-2";
 /**
@@ -190,19 +191,30 @@ export class SettlementConfirmationPendingError extends SettlementProtocolError 
   }
 }
 
-const NATIVE_ASSETS: Record<SettlementEvmNetwork, string> = {
-  polygon: "POL",
-  amoy: "POL",
-  avalanche: "AVAX",
-  arbitrum: "ETH",
-  bnb: "BNB",
-  base: "ETH",
-  unichain: "ETH",
-  optimism: "ETH",
-  robinhood: "ETH",
-  xrplevm: "XRP",
-  botchain: "BOT",
-};
+const SETTLEMENT_NETWORKS: readonly SettlementEvmNetwork[] = [
+  "polygon",
+  "amoy",
+  "avalanche",
+  "arbitrum",
+  "bnb",
+  "base",
+  "unichain",
+  "optimism",
+  "robinhood",
+  "xrplevm",
+  "botchain",
+];
+/** Native symbols from paymentChains.ts; Amoy's from its generated viem chain. */
+const NATIVE_ASSETS: Record<SettlementEvmNetwork, string> = Object.fromEntries(
+  SETTLEMENT_NETWORKS.map((network) => {
+    const native =
+      network === "amoy"
+        ? SPLITTER_ROUTES["amoy:merchant-aifp1"].viemChain.nativeCurrency.symbol
+        : paymentChain(network)?.native;
+    if (!native) throw new Error(`no native asset for ${network}`);
+    return [network, native];
+  })
+) as Record<SettlementEvmNetwork, string>;
 
 // Chain IDs are read from the generated registry tables — SPLITTER_ROUTES for
 // v1.3 route chains and V14_DEPLOYMENTS for chains that only have a v1.4

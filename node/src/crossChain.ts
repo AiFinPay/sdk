@@ -40,25 +40,28 @@ const MAX_UNREADABLE_POLLS = 5;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
 
+/** Chain id from the v1.4 registry; a bridge chain without a record is a load error. */
+function v14ChainId(network: string): number {
+  const id = V14_DEPLOYMENTS[network]?.chainId;
+  if (!Number.isSafeInteger(id)) throw new AiFinPayError(`v1.4 registry has no chain id for ${network}`);
+  return id!;
+}
+
 // ── Supported EVM chains for cross-chain settlement ──────────────────────
 // EVM chain IDs (canonical, used by both viem and LiFi).
-export const EVM_CHAINS = {
-  ethereum: 1,
-  polygon: 137,
-  bsc: 56,
-  arbitrum: 42161,
-  optimism: 10,
-  base: 8453,
-  robinhood: 4663,
-} as const;
+export const EVM_CHAINS = Object.freeze({
+  polygon: v14ChainId("polygon"),
+  bsc: v14ChainId("bnb"),
+  arbitrum: v14ChainId("arbitrum"),
+  optimism: v14ChainId("optimism"),
+  base: v14ChainId("base"),
+  robinhood: v14ChainId("robinhood"),
+});
 
 export type EvmChainName = keyof typeof EVM_CHAINS;
 
 // USDC token addresses per chain, read from the generated v1.4 deployment
-// table. Native (Circle CCTP) variant where it exists; bridged USDC.e listed
-// in `USDC_BRIDGED` for legacy compatibility. Ethereum mainnet USDC is not in
-// the deployment registry (no splitter deployed there) so it stays pinned here.
-const ETHEREUM_USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" as const;
+// table: the Circle-native variant.
 
 function v14Usdc(chain: string): `0x${string}` | undefined {
   const addr = V14_DEPLOYMENTS[chain]?.splitter.usdc;
@@ -84,7 +87,6 @@ function registryChain(chain: EvmChainName): string {
  */
 export const USDC_NATIVE: Readonly<Record<Exclude<EvmChainName, "robinhood">, `0x${string}`>> &
   Readonly<Partial<Record<"robinhood", `0x${string}`>>> = Object.freeze({
-  ethereum: ETHEREUM_USDC,
   polygon: requiredV14Usdc("polygon"),
   bsc: requiredV14Usdc("bnb"),
   arbitrum: requiredV14Usdc("arbitrum"),
@@ -99,7 +101,6 @@ export const USDC_NATIVE: Readonly<Record<Exclude<EvmChainName, "robinhood">, `0
  * Undefined when the token is not pinned: callers must not guess.
  */
 export function bridgeTokenDecimals(chain: EvmChainName, token: string): 6 | 18 | undefined {
-  if (chain === "ethereum") return token.toLowerCase() === ETHEREUM_USDC.toLowerCase() ? 6 : undefined;
   return pinnedTokenDecimals(registryChain(chain), token);
 }
 
@@ -110,11 +111,6 @@ export function usdcToBaseUnits(amount: number, decimals: 6 | 18): string {
   if (micro <= 0n) throw new AiFinPayError("bridge amount is below one base unit of 6-decimal USDC");
   return (micro * 10n ** BigInt(decimals - 6)).toString();
 }
-
-export const USDC_BRIDGED: Partial<Record<EvmChainName, `0x${string}`>> = {
-  polygon: "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174", // USDC.e PoS bridged (deprecated, kept for legacy merchants)
-  arbitrum: "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8", // USDC.e (deprecated)
-};
 
 // ── Quote types ──────────────────────────────────────────────────────────
 
