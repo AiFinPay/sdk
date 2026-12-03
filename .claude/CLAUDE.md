@@ -1,10 +1,10 @@
 # AiFinPay SDK — Claude Code instructions
 
-Project memory. Root `AGENTS.md` is the single source of truth — read it first.
+Project memory. Root `AGENTS.md` is the single source of truth — read it first;
+the root `CLAUDE.md` imports it. Imports here resolve relative to `.claude/`.
 
-@AGENTS.md
-@node_modules/@daochild/agents-config/AGENTS.md
-@node_modules/@daochild/agents-config/instructions/rules/sdlc-gates.md
+@../node_modules/@daochild/agents-config/AGENTS.md
+@../node_modules/@daochild/agents-config/instructions/rules/sdlc-gates.md
 
 ## Shared SDLC wiring (from `@daochild/agents-config`)
 
