@@ -4,13 +4,13 @@ Derive an AiFinPay agent wallet — Solana, EVM, NEAR, Aptos and Tron addresses 
 one seed — with four tiny crypto dependencies and nothing else.
 
 ```
-npx @aifinpay/wallet new
+npx @aifinpay/wallet new --index 0
 ```
 
 ```
 Generated strong passphrase and saved to ~/.aifinpay/.env
 
-Your agent's addresses — the EVM one is the same on every EVM chain:
+Your agent's addresses (index 0) — the EVM one is the same on every EVM chain:
 
   EVM     0x…
   Solana  …

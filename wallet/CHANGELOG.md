@@ -1,5 +1,13 @@
 # @aifinpay/wallet — changelog
 
+## 2.1.1 — guidance creates MCP-compatible wallets
+
+- `.aifinpay/instructions.md`, README, `--help` and the CLI's "no wallet" /
+  "command required" hints now say `new --index 0`. A bare `new` creates an
+  unindexed keystore that `@aifinpay/mcp` runs at different addresses.
+- `AGENTS.md` no longer claims a bare `npx @aifinpay/wallet` creates or shows a
+  wallet: it exits with "command required". No API or keystore change.
+
 ## 2.1.0 — dependency security overrides
 
 - `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only

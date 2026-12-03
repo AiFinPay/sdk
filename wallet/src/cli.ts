@@ -471,8 +471,8 @@ const isMain = !!(process.argv[1] && import.meta.url === pathToFileURL(process.a
 
 if (isMain && (cmd === "-h" || cmd === "--help" || cmd === "help")) {
   process.stdout.write(
-    `npx @aifinpay/wallet new                   create encrypted keystore (won't overwrite existing)\n` +
-      `npx @aifinpay/wallet new --index N         derive child N from the chain domains\n` +
+    `npx @aifinpay/wallet new --index 0         create encrypted keystore, same addresses as MCP (won't overwrite)\n` +
+      `npx @aifinpay/wallet new                   unindexed keystore: MCP runs it at different addresses\n` +
       `npx @aifinpay/wallet new --plain           create unencrypted legacy keystore\n` +
       `npx @aifinpay/wallet show                  print addresses\n` +
       `npx @aifinpay/wallet show --index N        show child N without changing the keystore\n` +
@@ -507,7 +507,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
   if (localCmd === "export") {
     const s = readStore();
     if (!s) {
-      process.stderr.write("no wallet found — run `npx @aifinpay/wallet new` first.\n");
+      process.stderr.write("no wallet found — run `npx @aifinpay/wallet new --index 0` first.\n");
       process.exit(1);
     }
     assertNotLegacySolana(s, s.derivationIndex);
@@ -539,7 +539,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
   if (localCmd === "show") {
     const s = readStore();
     if (!s) {
-      process.stderr.write("no wallet yet — run `npx @aifinpay/wallet new`.\n");
+      process.stderr.write("no wallet yet — run `npx @aifinpay/wallet new --index 0`.\n");
       process.exit(1);
     }
     const w = loadWalletFromStore(s, index);
@@ -551,7 +551,7 @@ export const run = async (cmdArg?: string, argv?: string[], options?: { index?: 
     process.exit(2);
   }
   if (!localCmd) {
-    process.stderr.write("command required — use `npx @aifinpay/wallet new`.\n");
+    process.stderr.write("command required — use `npx @aifinpay/wallet new --index 0`, or --help.\n");
     process.exit(2);
   }
   const { KEYSTORE } = getPaths();
