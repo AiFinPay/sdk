@@ -10,7 +10,7 @@
 // wired up as the migration progresses (see Obsidian/22 - Migration Roadmap).
 // ──────────────────────────────────────────────────────────────────────────
 import nacl from "tweetnacl";
-import { blake2b } from "@noble/hashes/blake2b";
+import { blake2b } from "@noble/hashes/blake2.js";
 import bs58 from "bs58";
 import { createHash, randomBytes } from "node:crypto";
 import {
@@ -1927,10 +1927,10 @@ export class AiFinPayAgent {
           expectedFeeBps: feeBps,
           maxFeeLamports: auth.maxFeeLamports,
         }),
-      settleSolana: (plan, onPrepared) =>
+      settleSolana: async (plan, onPrepared) =>
         executeSolanaV14Settlement(plan, {
           rpc: solanaV14Rpc(this.solanaRpc, this.inner.fetchImpl),
-          keypair: Keypair.fromSecretKey(this.inner.secretKey),
+          keypair: await Keypair.fromSecretKey(this.inner.secretKey),
           onPrepared,
         }),
       settle: (p) => this.settleAifp1NativeV13(p, opts),

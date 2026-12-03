@@ -41,7 +41,7 @@ describe("wallet recovery", () => {
     const indexedAgain = await AiFinPayAgent.fromSeed(seed.toString("hex"), { derivationIndex: index });
     const ordinary = await AiFinPayAgent.fromSeed(seed.toString("hex"));
     expect(indexed.solanaAddress).toBe(
-      Keypair.fromSeed(indexedDomainSeed("aifinpay:solana:v1\0")).publicKey.toBase58()
+      (await Keypair.fromSeed(indexedDomainSeed("aifinpay:solana:v1\0"))).publicKey.toBase58()
     );
     expect(indexed.evmAddress).toBe(
       privateKeyToAccount(`0x${indexedDomainSeed("aifinpay:evm:v1\0").toString("hex")}`).address

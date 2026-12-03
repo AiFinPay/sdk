@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.0 — @solana/web3.js 3 and @noble 2
+
+- Move to `@solana/web3.js` 3, `@noble/curves` 2 and `@noble/hashes` 2.
+- Solana PDA derivation and recovery signature checks stay synchronous, so
+  `solanaV14Pdas`, `associatedToken` and `assertPreparedSolanaV14Recovery`
+  keep their signatures. `executeSolanaV14Settlement` now takes a web3.js 3
+  `Keypair`.
+- Signed wire format, digests and settlement checks are unchanged.
+
 ## 3.0.2 — signed payment metadata types
 
 - Add optional `payment` metadata types for verified crypto settlement, with exact base-unit amounts and Unix-second settlement timestamps. Existing receipt handling is unchanged.
@@ -294,7 +303,6 @@ addresses and payments are unchanged.
 - Preserve original payment/auth/access results, request counts and recovery
   semantics. Tokens never enter payment authorization, budget or recovery
   records. No dependency changes, network activation or publication.
-
 
 ## 2.6.0
 

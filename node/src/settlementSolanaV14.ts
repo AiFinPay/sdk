@@ -3,7 +3,8 @@
  * expired blockhash is never permission to replace an already signed purchase. */
 import { createHash } from "node:crypto";
 import bs58 from "bs58";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import nacl from "tweetnacl";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import {
   PublicKey,
   Transaction,
@@ -11,6 +12,7 @@ import {
   Keypair,
   SystemProgram,
   ComputeBudgetProgram,
+  type Blockhash,
 } from "@solana/web3.js";
 import { keccak256, stringToHex } from "viem";
 import { settlementHttp } from "./settlementHttp.js";
@@ -141,6 +143,26 @@ function integer(value: unknown, bits = 64): bigint {
   if (n >= 2n ** BigInt(bits)) fail("integer overflow");
   return n;
 }
+function keyBytes(value: unknown): Buffer {
+  return Buffer.from(key(value).toBytes());
+}
+function bytes(value: Uint8Array): Buffer {
+  return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+}
+const PDA_MARKER = Buffer.from("ProgramDerivedAddress");
+/** Synchronous Solana `find_program_address`: highest bump whose
+ * sha256(seeds || bump || program || marker) is off the ed25519 curve. */
+function findPda(seeds: Buffer[], programId: PublicKey): [PublicKey, number] {
+  if (seeds.length > 15 || seeds.some((seed) => seed.length > 32)) fail("invalid Solana PDA seeds");
+  const program = Buffer.from(programId.toBytes());
+  for (let bump = 255; bump >= 0; bump--) {
+    const hash = createHash("sha256")
+      .update(Buffer.concat([...seeds, Buffer.from([bump]), program, PDA_MARKER]))
+      .digest();
+    if (!PublicKey.isOnCurve(hash)) return [new PublicKey(hash), bump];
+  }
+  return fail("Solana PDA not found");
+}
 function le(value: string): Buffer {
   const b = Buffer.alloc(8);
   b.writeBigUInt64LE(integer(value));
@@ -155,11 +177,11 @@ export function encodeSolanaV14Quote(q: SolanaV14Quote): Buffer {
   const exp = Buffer.alloc(8);
   exp.writeBigInt64LE(expiry);
   return Buffer.concat([
-    key(q.payer).toBuffer(),
-    key(q.merchant).toBuffer(),
-    key(q.token).toBuffer(),
+    keyBytes(q.payer),
+    keyBytes(q.merchant),
+    keyBytes(q.token),
     le(q.grossAmount),
-    key(q.ipCreator).toBuffer(),
+    keyBytes(q.ipCreator),
     exp,
     hex32(q.orderIdHash),
     le(q.nonce),
@@ -168,7 +190,7 @@ export function encodeSolanaV14Quote(q: SolanaV14Quote): Buffer {
 }
 export function solanaV14Digest(programId: string, q: SolanaV14Quote): Buffer {
   return createHash("sha256")
-    .update(Buffer.concat([Buffer.from("AiFinPay-Solana-v1.4"), key(programId).toBuffer(), encodeSolanaV14Quote(q)]))
+    .update(Buffer.concat([Buffer.from("AiFinPay-Solana-v1.4"), keyBytes(programId), encodeSolanaV14Quote(q)]))
     .digest();
 }
 export function solanaV14PaymentId(q: SolanaV14Quote): string {
@@ -180,11 +202,7 @@ export function solanaCreatorPlaceholder(programId: string, payer: string): stri
   return new PublicKey(
     createHash("sha256")
       .update(
-        Buffer.concat([
-          Buffer.from("AiFinPay Solana creator placeholder v1"),
-          key(programId).toBuffer(),
-          key(payer).toBuffer(),
-        ])
+        Buffer.concat([Buffer.from("AiFinPay Solana creator placeholder v1"), keyBytes(programId), keyBytes(payer)])
       )
       .digest()
   ).toBase58();
@@ -208,8 +226,8 @@ export function authorizedSolanaV14Inventory(environment: SdkEnvironment, networ
 }
 export function solanaV14Pdas(programId: string, payer: string, nonce: string): Record<string, PublicKey> {
   const program = key(programId),
-    p = key(payer).toBuffer();
-  const pda = (...seeds: Buffer[]) => PublicKey.findProgramAddressSync(seeds, program)[0];
+    p = keyBytes(payer);
+  const pda = (...seeds: Buffer[]) => findPda(seeds, program)[0];
   return {
     config: pda(Buffer.from("config")),
     profiles: pda(Buffer.from("profiles-index")),
@@ -257,7 +275,7 @@ export function validateSolanaV14Call(
   )
     fail("Solana asset/function/value mismatch");
   const sig = Buffer.from(call.args.signature.slice(2), "hex");
-  if (![27, 28].includes(sig[64]!) || secp256k1.Signature.fromCompact(sig.subarray(0, 64)).hasHighS())
+  if (![27, 28].includes(sig[64]!) || secp256k1.Signature.fromBytes(sig.subarray(0, 64), "compact").hasHighS())
     fail("invalid Solana quote signature");
   const now = BigInt(Math.floor(Date.now() / 1000));
   if (!historical && (integer(q.validUntil, 63) <= now || integer(q.validUntil, 63) > now + 3600n))
@@ -324,10 +342,7 @@ export function solanaV14Instruction(call: SolanaV14SettlementCall, treasury: st
   });
 }
 export function associatedToken(owner: string, mint: string): PublicKey {
-  return PublicKey.findProgramAddressSync(
-    [key(owner).toBuffer(), key(SOLANA_TOKEN_PROGRAM).toBuffer(), key(mint).toBuffer()],
-    ATA_PROGRAM
-  )[0];
+  return findPda([keyBytes(owner), keyBytes(SOLANA_TOKEN_PROGRAM), keyBytes(mint)], ATA_PROGRAM)[0];
 }
 function createAta(payer: string, owner: string, mint: string): TransactionInstruction {
   return new TransactionInstruction({
@@ -418,10 +433,10 @@ export interface SolanaV14Plan {
 }
 function assertConfigQuoteSigner(call: SolanaV14SettlementCall, config: Buffer): void {
   const signature = Buffer.from(call.args.signature.slice(2), "hex");
-  const recovered = secp256k1.Signature.fromCompact(signature.subarray(0, 64))
+  const recovered = secp256k1.Signature.fromBytes(signature.subarray(0, 64), "compact")
     .addRecoveryBit(signature[64]! - 27)
     .recoverPublicKey(solanaV14Digest(call.contract, call.args.quote))
-    .toRawBytes(false)
+    .toBytes(false)
     .subarray(1);
   if (!Buffer.from(recovered).equals(config.subarray(40, 104)))
     fail("quote signer does not match independently read Config");
@@ -440,7 +455,7 @@ export async function verifyHistoricalSolanaV14Quote(
   if (program?.executable !== true || program.owner !== LOADER) fail("Solana program runtime mismatch");
   const c = accountBytes(config!, d.programId, ACCOUNT_DISC.config, 234);
   if (
-    c[232] !== PublicKey.findProgramAddressSync([Buffer.from("config")], key(d.programId))[1] ||
+    c[232] !== findPda([Buffer.from("config")], key(d.programId))[1] ||
     pub(c, 168) !== p.tokenList!.toBase58() ||
     pub(c, 200) !== p.profiles!.toBase58()
   )
@@ -492,7 +507,7 @@ export async function prepareSolanaV14Settlement(
   // Existing creator placeholders must also be unused ordinary accounts. This
   // excludes readonly sysvars/native programs as well as executable accounts.
   if (call.asset === "SOL" && placeholderAccount) accountBytes(placeholderAccount, ZERO, undefined, 0);
-  const bump = (...seeds: Buffer[]) => PublicKey.findProgramAddressSync(seeds, key(d.programId))[1];
+  const bump = (...seeds: Buffer[]) => findPda(seeds, key(d.programId))[1];
   const c = accountBytes(config!, d.programId, ACCOUNT_DISC.config, 234);
   if (
     c[232] !== bump(Buffer.from("config")) ||
@@ -596,10 +611,10 @@ export async function prepareSolanaV14Settlement(
   };
   key(latest?.value?.blockhash);
   rpcInt(latest?.value?.lastValidBlockHeight);
-  tx.recentBlockhash = latest.value.blockhash;
+  tx.recentBlockhash = latest.value.blockhash as Blockhash;
   tx.feePayer = key(payer);
   const sim = (await rpc.request("simulateTransaction", [
-    tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
+    bytes(await tx.serialize({ requireAllSignatures: false, verifySignatures: false })).toString("base64"),
     { encoding: "base64", sigVerify: false, commitment: "finalized" },
   ])) as { value: { err: unknown; unitsConsumed: number } };
   if (!sim?.value || sim.value.err !== null) fail("Solana simulation failed");
@@ -609,7 +624,7 @@ export async function prepareSolanaV14Settlement(
     tx.instructions.indexOf(tx.instructions.find((i) => i.programId.equals(ComputeBudgetProgram.programId))!)
   ] = ComputeBudgetProgram.setComputeUnitLimit({ units: Number((units * 110n + 99n) / 100n) });
   const exactSim = (await rpc.request("simulateTransaction", [
-    tx.serialize({ requireAllSignatures: false, verifySignatures: false }).toString("base64"),
+    bytes(await tx.serialize({ requireAllSignatures: false, verifySignatures: false })).toString("base64"),
     { encoding: "base64", sigVerify: false, commitment: "finalized" },
   ])) as { value: { err: unknown; unitsConsumed: number } };
   if (
@@ -617,11 +632,13 @@ export async function prepareSolanaV14Settlement(
     exactSim.value.err !== null ||
     rpcInt(exactSim.value.unitsConsumed) === 0n ||
     rpcInt(exactSim.value.unitsConsumed) >
-      BigInt(tx.instructions.find((i) => i.programId.equals(ComputeBudgetProgram.programId))!.data.readUInt32LE(1))
+      BigInt(
+        bytes(tx.instructions.find((i) => i.programId.equals(ComputeBudgetProgram.programId))!.data).readUInt32LE(1)
+      )
   )
     fail("Exact final Solana message simulation failed");
   const fee = (await rpc.request("getFeeForMessage", [
-    tx.serializeMessage().toString("base64"),
+    bytes(tx.serializeMessage()).toString("base64"),
     { commitment: "finalized" },
   ])) as { value: number | null };
   if (fee?.value === null || fee?.value === undefined) fail("Solana fee evidence unavailable");
@@ -660,11 +677,11 @@ export async function executeSolanaV14Settlement(
   )
     fail("stale or unauthorized Solana preparation");
   const tx = plan.transaction;
-  tx.sign(ctx.keypair);
+  await tx.sign(ctx.keypair);
   const prepared: SolanaV14Prepared = {
     family: "solana",
     hash: bs58.encode(tx.signature!),
-    serializedTransactionBase64: tx.serialize().toString("base64"),
+    serializedTransactionBase64: bytes(await tx.serialize()).toString("base64"),
     network: plan.deployment.network,
     programId: plan.deployment.programId,
     idlSha256: plan.deployment.idl.sha256,
@@ -883,17 +900,20 @@ export function assertPreparedSolanaV14Recovery(
     p.serializedTransactionBase64.length > 1644
   )
     fail("invalid Solana recovery identity");
-  const bytes = Buffer.from(p.serializedTransactionBase64, "base64");
-  if (!bytes.length || bytes.toString("base64") !== p.serializedTransactionBase64) fail("invalid Solana signed bytes");
-  const tx = Transaction.from(bytes);
+  const signed = Buffer.from(p.serializedTransactionBase64, "base64");
+  if (!signed.length || signed.toString("base64") !== p.serializedTransactionBase64)
+    fail("invalid Solana signed bytes");
+  const tx = Transaction.from(signed);
+  const message = tx.serializeMessage();
+  // Sole fee-payer signature over the legacy message; wire = shortvec(1) || sig || message.
   if (
-    !tx.verifySignatures() ||
     tx.signatures.length !== 1 ||
     tx.feePayer?.toBase58() !== payer ||
     !tx.signature ||
+    !nacl.sign.detached.verify(message, tx.signature, key(payer).toBytes()) ||
     bs58.encode(tx.signature) !== p.hash ||
     tx.recentBlockhash !== p.recentBlockhash ||
-    !tx.serialize().equals(bytes)
+    !Buffer.concat([Buffer.from([1]), tx.signature, message]).equals(signed)
   )
     fail("Solana signature/message recovery mismatch");
   const settle = tx.instructions.at(-1);
@@ -901,7 +921,7 @@ export function assertPreparedSolanaV14Recovery(
   if (
     !settle ||
     !settle.programId.equals(expected.programId) ||
-    !settle.data.equals(expected.data) ||
+    !bytes(settle.data).equals(expected.data) ||
     settle.keys.length !== expected.keys.length ||
     settle.keys.some(
       (k, i) =>
@@ -912,18 +932,18 @@ export function assertPreparedSolanaV14Recovery(
   )
     fail("Solana settlement instruction recovery mismatch");
   let compute = 0;
-  const canonical = new Transaction({ feePayer: key(payer), recentBlockhash: p.recentBlockhash });
+  const canonical = new Transaction({ feePayer: key(payer), recentBlockhash: p.recentBlockhash as Blockhash });
   for (const i of tx.instructions.slice(0, -1)) {
     if (i.programId.equals(ComputeBudgetProgram.programId)) {
       if (
         ++compute !== 1 ||
         i.data.length !== 5 ||
         i.data[0] !== 2 ||
-        i.data.readUInt32LE(1) === 0 ||
-        i.data.readUInt32LE(1) > 1_400_000
+        bytes(i.data).readUInt32LE(1) === 0 ||
+        bytes(i.data).readUInt32LE(1) > 1_400_000
       )
         fail("unsupported Solana compute instruction");
-      canonical.add(ComputeBudgetProgram.setComputeUnitLimit({ units: i.data.readUInt32LE(1) }));
+      canonical.add(ComputeBudgetProgram.setComputeUnitLimit({ units: bytes(i.data).readUInt32LE(1) }));
     } else {
       const match =
         call.asset !== "SOL" &&
@@ -933,7 +953,7 @@ export function assertPreparedSolanaV14Recovery(
           .find(
             (a) =>
               i.programId.equals(a.programId) &&
-              i.data.equals(a.data) &&
+              bytes(i.data).equals(a.data) &&
               i.keys.length === a.keys.length &&
               i.keys.every(
                 (k, n) =>
@@ -948,5 +968,5 @@ export function assertPreparedSolanaV14Recovery(
   }
   if (compute !== 1 || tx.instructions.length > 4) fail("invalid Solana instruction count");
   canonical.add(expected);
-  if (!canonical.serializeMessage().equals(tx.serializeMessage())) fail("Solana message privileges/order mismatch");
+  if (!bytes(canonical.serializeMessage()).equals(message)) fail("Solana message privileges/order mismatch");
 }

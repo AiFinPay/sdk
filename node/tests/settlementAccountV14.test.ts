@@ -5,6 +5,7 @@ import bs58 from "bs58";
 import nacl from "tweetnacl";
 import { privateKeyToAccount } from "viem/accounts";
 import fixture from "./fixtures/account-v14-backend-quotes.json";
+import { NEAR_V14_DEPLOYMENTS } from "../src/generated/nearV14Deployments.generated.js";
 import {
   AccountV14Error,
   AccountV14HttpStatusError,
@@ -1216,7 +1217,10 @@ describe("selection and helpers", () => {
   it("never defaults a network and honours the registry gate", () => {
     expect(() => authorizedAccountV14Pin("aptos", "dev", undefined as never)).toThrow(/explicit network/i);
     expect(() => authorizedAccountV14Pin("aptos", "prod", "testnet")).toThrow(/No v1.4 deployment/);
-    expect(() => authorizedAccountV14Pin("near", "dev", "testnet")).toThrow(/disabled/);
+    // NEAR testnet is enabled in the registry; the disabled gate is covered in accountDeploymentResolver.test.ts.
+    expect(authorizedAccountV14Pin("near", "dev", "testnet").contract).toBe(
+      NEAR_V14_DEPLOYMENTS.testnet!.contractAccountId
+    );
     expect(() => authorizedAccountV14Pin("solana" as never, "dev", "testnet")).toThrow(/unknown account chain/);
     expect(() => accountV14InventoryPin("solana" as never, "dev", "testnet")).toThrow(/unknown account chain/);
     expect(authorizedAccountV14Pin("aptos", "dev", "testnet").contract).toMatch(/^0x/);

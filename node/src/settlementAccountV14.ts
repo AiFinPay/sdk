@@ -2,8 +2,8 @@
 import { createHash } from "node:crypto";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
-import { sha3_256 } from "@noble/hashes/sha3";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import { sha3_256 } from "@noble/hashes/sha3.js";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { settlementHttp } from "./settlementHttp.js";
 import type { SdkEnvironment } from "./deploymentResolver.js";
 import {
@@ -423,10 +423,10 @@ function recoverQuoteSigner(digest: Uint8Array, signature: Uint8Array): string {
   );
   const s = BigInt(`0x${Buffer.from(signature.subarray(32, 64)).toString("hex")}`);
   need(s <= SECP256K1_HALF_N, "non-canonical quote signature");
-  const recovered = secp256k1.Signature.fromCompact(signature.subarray(0, 64))
+  const recovered = secp256k1.Signature.fromBytes(signature.subarray(0, 64), "compact")
     .addRecoveryBit(signature[64]! - 27)
     .recoverPublicKey(digest)
-    .toRawBytes(false);
+    .toBytes(false);
   return Buffer.from(recovered).toString("hex");
 }
 
