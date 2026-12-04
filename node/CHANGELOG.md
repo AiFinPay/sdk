@@ -7,8 +7,9 @@ with 4.0.0:
 
 - A passport verifies only against a pinned issuer key named by its
   `issuer.key_id` (`AGENT_PASSPORT_ISSUER_KEYS`, or `trustedIssuerKeys`), never
-  the key the answer carries. The SDK pins no production key yet, so every
-  check fails closed until one is pinned. A retired key carries `not_after`.
+  the key the answer carries. The production issuer key is pinned; a pin
+  whose `key_id` does not derive from its key is ignored. A retired key
+  carries `not_after`.
 - Answers are `aifp3.passport.vnext.2` with a signed `valid_until`; an answer
   more than five minutes past it, or valid for more than a day, is refused.
   `checkAgentPassport` says why; `resolveAgentPassport`, `issueAgentPassport`

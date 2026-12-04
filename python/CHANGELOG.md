@@ -8,7 +8,7 @@
   builders.
 - A passport verifies only under a pinned issuer key named by `issuer.key_id`
   (`PASSPORT_ISSUER_KEYS`, or `trusted_issuer_keys=`) and within its signed
-  `valid_until`. No production key is pinned yet, so every check fails closed.
+  `valid_until`. The production issuer key is pinned in `PASSPORT_ISSUER_KEYS`.
 - Holder and wallet sign only messages rebuilt locally; issue never sends a
   username. The message builders and the verifier replay
   `contract-fixtures/aifp3/`. Needs only PyNaCl, base58 and requests, so the

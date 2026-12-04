@@ -32,8 +32,13 @@ export type PassportVerdict =
 
 export const PASSPORT_SCHEMA = "aifp3.passport.vnext.2";
 
-/** Production issuer keys this server trusts; empty until the production issuer key exists, so checks fail closed. */
-export const PASSPORT_ISSUER_KEYS: readonly IssuerKey[] = Object.freeze([]);
+/** Production issuer keys this server trusts. */
+export const PASSPORT_ISSUER_KEYS: readonly IssuerKey[] = Object.freeze([
+  {
+    key_id: "aifp3-ed25519-e465f7c8fdb3a9e7",
+    public_key_spki_der_b64: "MCowBQYDK2VwAyEA6TLi1Dem7nZ6uhCrQ+m2mKirBqOkoLFS9kIaizfFHUM=",
+  },
+]);
 
 const CLOCK_SKEW_S = 300;
 const MAX_VALIDITY_S = 86400;

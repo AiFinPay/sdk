@@ -130,8 +130,13 @@ export class AgentPassportError extends Error {
 
 export const AGENT_PASSPORT_SCHEMA = "aifp3.passport.vnext.2";
 
-/** Production issuer keys this SDK trusts; empty until the production issuer key exists, so every check fails closed. */
-export const AGENT_PASSPORT_ISSUER_KEYS: readonly AgentPassportIssuerKey[] = Object.freeze([]);
+/** Production issuer keys this SDK trusts; trustedIssuerKeys replaces them. */
+export const AGENT_PASSPORT_ISSUER_KEYS: readonly AgentPassportIssuerKey[] = Object.freeze([
+  {
+    key_id: "aifp3-ed25519-e465f7c8fdb3a9e7",
+    public_key_spki_der_b64: "MCowBQYDK2VwAyEA6TLi1Dem7nZ6uhCrQ+m2mKirBqOkoLFS9kIaizfFHUM=",
+  },
+]);
 
 const DEFAULT_BASE = "https://aifinpay.io";
 const CLOCK_SKEW_S = 300;

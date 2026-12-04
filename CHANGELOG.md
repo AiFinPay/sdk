@@ -11,8 +11,8 @@ from the corresponding CI or payment artifacts.
 - The AIFP-3 Agent Passport client matches the issuer in aifinpay-web: signed
   issue, wallet-challenge and action requests, wallet binding and holder
   rotation, and verification only under a pinned issuer key within the
-  answer's signed `valid_until`. No production issuer key is pinned yet, so
-  every check fails closed until one is.
+  answer's signed `valid_until`. Node, MCP and Python pin the production
+  issuer key; each suite checks that a pinned `key_id` derives from its key.
 - `contract-fixtures/aifp3/` holds backend-generated vectors that the Node,
   MCP and Python tests replay.
 - MCP adds `agent_passport_issue` and `agent_passport_bind_wallet`; its

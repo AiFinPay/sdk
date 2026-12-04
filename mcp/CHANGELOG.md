@@ -15,7 +15,7 @@
 - `agent_passport_resolve` and `agent_history` with `passport` return a
   passport only when its issuer signature verifies against a pinned AiFinPay
   issuer key named by `issuer.key_id` and it is within its signed
-  `valid_until`. No production key is pinned yet, so both refuse until one is.
+  `valid_until`. The production issuer key is pinned in `PASSPORT_ISSUER_KEYS`.
 - `server.json` and `smithery.yaml` carry 2.22.0.
 
 ## 2.21.1 — directory `quote_cost` follows the published fee profile
