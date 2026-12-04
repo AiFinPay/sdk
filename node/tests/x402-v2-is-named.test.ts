@@ -6,10 +6,10 @@
 // EIP-3009 TransferWithAuthorization.
 
 import { describe, it, expect } from "vitest";
-import type { Agent } from "../src/agent.js";
+import type { Agent } from "../src/agent/base.js";
 import { detectFacilitator } from "../src/facilitators/detect.js";
 import { StandardX402Facilitator } from "../src/facilitators/standard-x402.js";
-import { UnsupportedFacilitatorError } from "../src/errors.js";
+import { UnsupportedFacilitatorError } from "../src/lib/errors.js";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
 
 // Testnet USDC read from the registry, not pinned here.

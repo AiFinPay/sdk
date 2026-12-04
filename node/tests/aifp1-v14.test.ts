@@ -1,22 +1,19 @@
-import { PAYMENT_CHAINS, nativePayable, paymentStableAsset, type PaymentChain } from "../src/paymentChains.js";
+import { PAYMENT_CHAINS, nativePayable, paymentStableAsset, type PaymentChain } from "../src/config/paymentChains.js";
 import { describe, it, expect, vi } from "vitest";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { keccak256, stringToHex } from "viem";
-import {
-  aifp1Fetch,
-  recoverAifp1Payment,
-  Aifp1ReceiptCache,
-  type Aifp1Quote,
-  type Aifp1Deps,
-  type Aifp1FetchOptions,
-} from "../src/aifp1.js";
-import { routeIdOf, V14SettlementError, type V14SettlementCall } from "../src/settlementV14.js";
-import { FileSpendLedger } from "../src/spendLedger.js";
+import { aifp1Fetch } from "../src/aifp1/fetch.js";
+import { recoverAifp1Payment } from "../src/aifp1/recovery.js";
+import { Aifp1ReceiptCache } from "../src/aifp1/receiptCache.js";
+import { type Aifp1Quote } from "../src/aifp1/types.js";
+import { type Aifp1Deps, type Aifp1FetchOptions } from "../src/aifp1/options.js";
+import { routeIdOf, V14SettlementError, type V14SettlementCall } from "../src/settlement/evm.js";
+import { FileSpendLedger } from "../src/agent/spendLedger.js";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
-import { SettlementConfirmationPendingError } from "../src/settlementErrors.js";
+import { SettlementConfirmationPendingError } from "../src/settlement/errors.js";
 
 const payer = "0x1111111111111111111111111111111111111111";
 const merchant = "0x2222222222222222222222222222222222222222";

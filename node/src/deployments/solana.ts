@@ -16,13 +16,13 @@
  * Program ids live in solanaV14Deployments.generated.ts, never inline here —
  * this module is selection logic only.
  */
-import type { SdkEnvironment } from "./deploymentResolver.js";
-import { DeploymentResolverError } from "./deploymentErrors.js";
+import type { SdkEnvironment } from "./evm.js";
+import { DeploymentResolverError } from "./errors.js";
 import {
   SOLANA_DEV_NETWORKS,
   SOLANA_V14_DEPLOYMENTS,
   type SolanaV14Deployment,
-} from "./generated/solanaV14Deployments.generated.js";
+} from "../generated/solanaV14Deployments.generated.js";
 
 /** The only supported protocol version. */
 export type SolanaProtocolVersion = "v1.4";

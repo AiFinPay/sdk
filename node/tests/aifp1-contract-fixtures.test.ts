@@ -3,14 +3,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import {
-  aifp1Fetch,
-  evmQuoteAuthorizationMessage,
-  Aifp1ReceiptCache,
-  type Aifp1Deps,
-  type Aifp1FetchOptions,
-} from "../src/aifp1.js";
-import { PAYMENT_CHAINS, type PaymentChain } from "../src/paymentChains.js";
+import { aifp1Fetch } from "../src/aifp1/fetch.js";
+import { evmQuoteAuthorizationMessage } from "../src/aifp1/quote.js";
+import { Aifp1ReceiptCache } from "../src/aifp1/receiptCache.js";
+import { type Aifp1Deps, type Aifp1FetchOptions } from "../src/aifp1/options.js";
+import { PAYMENT_CHAINS, type PaymentChain } from "../src/config/paymentChains.js";
 
 const DIR = new URL("../../contract-fixtures/aifp1/", import.meta.url);
 const read = (name: string) => readFileSync(new URL(name, DIR), "utf8");

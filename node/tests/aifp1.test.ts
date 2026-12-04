@@ -20,34 +20,34 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { generateKeyPairSync, sign as signEd25519 } from "node:crypto";
 import { verifyMessage, keccak256, stringToHex, encodeFunctionData, zeroAddress } from "viem";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
-import { routeIdOf, type V14SettlementCall } from "../src/settlementV14.js";
-import { AiFinPayAgent, BudgetCapExceededError } from "../src/unifiedAgent.js";
-import { MemorySpendLedger } from "../src/spendLedger.js";
+import { routeIdOf, type V14SettlementCall } from "../src/settlement/evm.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { BudgetCapExceededError } from "../src/agent/errors.js";
+import { MemorySpendLedger } from "../src/agent/spendLedger.js";
+import { Aifp1ReceiptCache, type Aifp1CachedReceipt } from "../src/aifp1/receiptCache.js";
 import {
-  Aifp1ReceiptCache,
   Aifp1QuoteError,
   Aifp1PayError,
   Aifp1ReceiptRejectedError,
   Aifp1MerchantChangedError,
   Aifp1GatewayRetiredError,
   Aifp1ActiveReceiptError,
-  FileMerchantPinStore,
-  recoverAifp1Payment,
-  idempotencyKeyFor,
+} from "../src/aifp1/errors.js";
+import { FileMerchantPinStore } from "../src/aifp1/merchantPins.js";
+import { recoverAifp1Payment } from "../src/aifp1/recovery.js";
+import { idempotencyKeyFor } from "../src/aifp1/pay.js";
+import {
   scopeCovers,
   challengeCovers,
   patternCovers,
   prefixHint,
   parseGatewayUrl,
-  defaultUnitsFor,
-  type Aifp1CachedReceipt,
   readPath,
   readResource,
-  aifp1Fetch,
-  type Aifp1Deps,
-  type Aifp1FlowEvent,
-} from "../src/aifp1.js";
-import { SDK_USER_AGENT, SDK_VERSION } from "../src/version.js";
+} from "../src/aifp1/scope.js";
+import { defaultUnitsFor, type Aifp1Deps, type Aifp1FlowEvent } from "../src/aifp1/options.js";
+import { aifp1Fetch } from "../src/aifp1/fetch.js";
+import { SDK_USER_AGENT, SDK_VERSION } from "../src/config/version.js";
 
 const GATEWAY = "https://gateway.aifinpay.io";
 const API = "https://api.aifinpay.io";

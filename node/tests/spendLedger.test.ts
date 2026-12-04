@@ -5,7 +5,7 @@ import { join } from "node:path";
 import bs58 from "bs58";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { MemorySpendLedger, FileSpendLedger, type SpendLedgerBinding } from "../src/spendLedger.js";
+import { MemorySpendLedger, FileSpendLedger, type SpendLedgerBinding } from "../src/agent/spendLedger.js";
 
 // The daily cap was a number compared against a ring buffer in one object's
 // memory, and it failed in two ways that between them made it decorative.
@@ -248,7 +248,7 @@ describe("durable refusal and shared admission", () => {
           "--input-type=module",
           "-e",
           script,
-          new URL("../dist/spendLedger.js", import.meta.url).href,
+          new URL("../dist/agent/spendLedger.js", import.meta.url).href,
           path,
           id,
           signature,

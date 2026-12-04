@@ -4,15 +4,12 @@ import { readFileSync } from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { keccak256, stringToHex, verifyMessage } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import {
-  aifp1Fetch,
-  evmQuoteAuthorizationMessage,
-  Aifp1ReceiptCache,
-  type Aifp1Quote,
-  type Aifp1Deps,
-  type Aifp1FetchOptions,
-} from "../src/aifp1.js";
-import { routeIdOf, type V14SettlementCall } from "../src/settlementV14.js";
+import { aifp1Fetch } from "../src/aifp1/fetch.js";
+import { evmQuoteAuthorizationMessage } from "../src/aifp1/quote.js";
+import { Aifp1ReceiptCache } from "../src/aifp1/receiptCache.js";
+import { type Aifp1Quote } from "../src/aifp1/types.js";
+import { type Aifp1Deps, type Aifp1FetchOptions } from "../src/aifp1/options.js";
+import { routeIdOf, type V14SettlementCall } from "../src/settlement/evm.js";
 
 type Vector = {
   name: string;

@@ -1,4 +1,4 @@
-"""v1.4 execution in Python: the same checks and codes as node/src/settlementV14.ts.
+"""v1.4 execution in Python: the same checks and codes as node/src/settlement/evm.ts.
 
 Real EIP-712 and transaction signing against a fake chain client, with the
 pinned signer and runtime replaced in memory. Every refusal must happen before

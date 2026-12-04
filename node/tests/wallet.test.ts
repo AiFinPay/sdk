@@ -7,7 +7,14 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as walletApi from "../src/wallet.js";
-import { createWalletCLI, deriveWallet, DerivationDomain, MAX_DERIVATION_INDEX, newWallet, walletFromSeed } from "../src/wallet.js";
+import {
+  createWalletCLI,
+  deriveWallet,
+  DerivationDomain,
+  MAX_DERIVATION_INDEX,
+  newWallet,
+  walletFromSeed,
+} from "../src/wallet.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 

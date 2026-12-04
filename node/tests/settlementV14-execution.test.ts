@@ -1,4 +1,4 @@
-import { nativePayable, PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/paymentChains.js";
+import { nativePayable, PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/config/paymentChains.js";
 import { describe, it, expect, vi } from "vitest";
 import { privateKeyToAccount } from "viem/accounts";
 import {
@@ -18,7 +18,7 @@ import {
   routeIdOf,
   type V14SettlementCall,
   type V14ExecutionContext,
-} from "../src/settlementV14.js";
+} from "../src/settlement/evm.js";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
 
 // Test-only independent deployment pins, with real EIP-712 and transaction signing.

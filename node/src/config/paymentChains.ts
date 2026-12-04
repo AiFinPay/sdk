@@ -1,6 +1,6 @@
 import type { Chain } from "viem";
 import { arbitrum, avalanche, base, bsc, optimism, polygon, unichain } from "viem/chains";
-import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
+import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
 import { arc, arcTestnet, botchain, robinhood, xrplevm } from "./chains.js";
 
 /** Default RPC: the chain object's first public endpoint. Callers may override. */

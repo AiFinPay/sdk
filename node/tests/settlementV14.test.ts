@@ -18,7 +18,7 @@ import {
   KNOWN_V14_ROUTES,
   V14SettlementError,
   type V14SettlementCall,
-} from "../src/settlementV14.js";
+} from "../src/settlement/evm.js";
 
 const CONTRACT = "0xBdC126193FADf38A86Cd509e56018a95d5B6eeFA";
 const PAYER = "0x1111111111111111111111111111111111111111";

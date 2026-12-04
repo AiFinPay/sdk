@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { toSafeError, AiFinPayError } from "../src/errors.js";
-import { AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "../src/agentHistory.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { toSafeError, AiFinPayError } from "../src/lib/errors.js";
+import { AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "../src/agent/history.js";
 
 // Node↔MCP alignment surface: non-signing helpers the MCP server should call
 // instead of reimplementing, plus the safe error shape for tool results.
@@ -126,7 +126,7 @@ describe("AiFinPayAgent non-signing MCP helpers", () => {
       fetchImpl: fetchImpl as typeof fetch,
     });
     await expect(agent.getQuota({ merchantId: "mrch_a" })).resolves.toMatchObject({ batches: [] });
-    const { getQuota } = await import("../src/agentHistory.js");
+    const { getQuota } = await import("../src/agent/history.js");
     await expect(getQuota({ address: "not-an-address", fetchImpl: fetchImpl as typeof fetch })).rejects.toThrow(
       /EVM address/
     );

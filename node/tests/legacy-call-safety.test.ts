@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
 
 const provider = {
   name: "evil-provider",

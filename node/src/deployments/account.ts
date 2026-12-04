@@ -1,7 +1,7 @@
-import type { SdkEnvironment } from "./deploymentResolver.js";
-import { DeploymentResolverError } from "./deploymentErrors.js";
-import { APTOS_V14_DEPLOYMENTS, type AptosV14Deployment } from "./generated/aptosV14Deployments.generated.js";
-import { NEAR_V14_DEPLOYMENTS, type NearV14Deployment } from "./generated/nearV14Deployments.generated.js";
+import type { SdkEnvironment } from "./evm.js";
+import { DeploymentResolverError } from "./errors.js";
+import { APTOS_V14_DEPLOYMENTS, type AptosV14Deployment } from "../generated/aptosV14Deployments.generated.js";
+import { NEAR_V14_DEPLOYMENTS, type NearV14Deployment } from "../generated/nearV14Deployments.generated.js";
 
 export type AccountChainFamily = "aptos" | "near";
 export type AccountRequestedVersion = "v1.4" | "auto";

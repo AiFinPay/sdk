@@ -14,9 +14,9 @@
 // in `crossChainSolana.ts` (Phase 1.5b: Wormhole/deBridge + Jupiter swap).
 // ──────────────────────────────────────────────────────────────────────────
 import { zeroAddress, type PublicClient, type WalletClient } from "viem";
-import { AiFinPayError } from "./errors.js";
-import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
-import { pinnedTokenDecimals } from "./paymentChains.js";
+import { AiFinPayError } from "../lib/errors.js";
+import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
+import { pinnedTokenDecimals } from "../config/paymentChains.js";
 
 const LIFI_API = "https://li.quest/v1";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { settlementHttp } from "../src/settlementHttp.js";
+import { settlementHttp } from "../src/lib/settlementHttp.js";
 
 describe("bounded payment API transport", () => {
   it("bounds a stalled response body even if fetch ignores abort", async () => {

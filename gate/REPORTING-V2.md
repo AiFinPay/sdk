@@ -152,7 +152,7 @@ attached. This is optional propagation, not proof that a B2B price-view endpoint
 creates an authoritative flow/quote witness. Backend frozen `/v1/quote` linkage
 is the later S03/S04 integration contract. The shared syntax/destination helper
 `reportingHeaders(token:unknown,endpoint:string):Record<string,string>` is
-exported from `node/src/agent.ts`; existing Node package export map is unchanged.
+exported from `node/src/agent/base.ts`; existing Node package export map is unchanged.
 
 Tokens are not added to pay JSON/headers, quote authorization statements,
 budget binding, durable admission, prepared journal, recovery, receipts,

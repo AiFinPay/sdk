@@ -1,4 +1,4 @@
-import { UnsupportedFacilitatorError } from "../errors.js";
+import { UnsupportedFacilitatorError } from "../lib/errors.js";
 import { AiFinPayFacilitator } from "./aifinpay.js";
 import type { Facilitator, FacilitatorClass } from "./base.js";
 import { CoinbaseX402Facilitator } from "./coinbase.js";

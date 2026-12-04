@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AiFinPayAgent, SettlementHttpError } from "../src/index.js";
-import { settlementHttp } from "../src/settlementHttp.js";
+import { settlementHttp } from "../src/lib/settlementHttp.js";
 
 afterEach(() => vi.unstubAllGlobals());
 

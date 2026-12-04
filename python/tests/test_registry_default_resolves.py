@@ -60,11 +60,11 @@ def test_default_host_matches_the_node_sdk():
     its first try, so nobody debugging Python's extra 404 had a reference to
     compare against.
     """
-    node_agent = Path(__file__).resolve().parents[2] / "node" / "src" / "agent.ts"
+    node_agent = Path(__file__).resolve().parents[2] / "node" / "src" / "agent" / "base.ts"
     if not node_agent.exists():  # python package published on its own
         return
     m = re.search(r'DEFAULT_BASE_URL\s*=\s*"([^"]+)"', node_agent.read_text(encoding="utf-8"))
-    assert m, "node/src/agent.ts no longer declares DEFAULT_BASE_URL — update this test"
+    assert m, "node/src/agent/base.ts no longer declares DEFAULT_BASE_URL — update this test"
     node_host = m.group(1).rstrip("/")
     assert ua.DEFAULT_REGISTRY_HOST.rstrip("/") == node_host, (
         f"Python defaults to {ua.DEFAULT_REGISTRY_HOST!r}, Node to {node_host!r}. "

@@ -1,6 +1,6 @@
 import { zeroAddress } from "viem";
-import type { Agent } from "../agent.js";
-import { PaymentTooExpensiveError, UnsupportedFacilitatorError } from "../errors.js";
+import type { Agent } from "../agent/base.js";
+import { PaymentTooExpensiveError, UnsupportedFacilitatorError } from "../lib/errors.js";
 import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
 import type { AuthPayload, Facilitator, PayOptions } from "./base.js";
 

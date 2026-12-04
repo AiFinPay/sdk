@@ -15,15 +15,15 @@ import {
   type Blockhash,
 } from "@solana/web3.js";
 import { keccak256, stringToHex } from "viem";
-import { settlementHttp } from "./settlementHttp.js";
+import { settlementHttp } from "../lib/settlementHttp.js";
 import {
   SOLANA_V14_DEPLOYMENTS,
   type SolanaV14Deployment,
   type SolanaNetwork,
-} from "./generated/solanaV14Deployments.generated.js";
-import { resolveSolanaDeployment } from "./solanaDeploymentResolver.js";
-import type { SdkEnvironment } from "./deploymentResolver.js";
-import { validFeeBps } from "./feeBps.js";
+} from "../generated/solanaV14Deployments.generated.js";
+import { resolveSolanaDeployment } from "../deployments/solana.js";
+import type { SdkEnvironment } from "../deployments/evm.js";
+import { validFeeBps } from "../config/feeBps.js";
 
 const ZERO = "11111111111111111111111111111111";
 export const SOLANA_TOKEN_PROGRAM = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";

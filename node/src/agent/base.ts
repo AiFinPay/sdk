@@ -2,13 +2,13 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { sha256 } from "./crypto.js";
-import { AiFinPayError, FacilitatorNotImplementedError, FundingTimeoutError, X402Error } from "./errors.js";
-import { detectFacilitator } from "./facilitators/detect.js";
-import type { PayOptions } from "./facilitators/base.js";
+import { sha256 } from "../lib/crypto.js";
+import { AiFinPayError, FacilitatorNotImplementedError, FundingTimeoutError, X402Error } from "../lib/errors.js";
+import { detectFacilitator } from "../facilitators/detect.js";
+import type { PayOptions } from "../facilitators/base.js";
 import { privateKeyToAccount } from "viem/accounts";
-import type { AgentWallet } from "./agentWallet.js";
-import { SDK_USER_AGENT } from "./version.js";
+import type { AgentWallet } from "./wallet.js";
+import { SDK_USER_AGENT } from "../config/version.js";
 
 // Canonical domain is aifinpay.io. The legacy aifinpay.company host still
 // answers, with a 301 to aifinpay.io — do not use it: a client that follows a

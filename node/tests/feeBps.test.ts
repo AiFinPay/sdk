@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_TREASURY_BPS, protocolFeeUnits, quotedFeeBps } from "../src/feeBps.js";
+import { MAX_TREASURY_BPS, protocolFeeUnits, quotedFeeBps } from "../src/config/feeBps.js";
 
 describe("quotedFeeBps", () => {
   it("reads the fee from fee_bps or fee_policy", () => {

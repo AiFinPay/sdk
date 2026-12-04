@@ -161,7 +161,7 @@ owner reconciliation; receipt recovery is not a replacement broadcast.
 MCP payment integration uses the same private journal/cache/lock controls.
 Applications using the SDK directly own persistence and process coordination.
 `fetchPaid` supports the non-testnet EVM networks listed in
-[`src/paymentChains.ts`](src/paymentChains.ts) in live mode, with the
+[`src/config/paymentChains.ts`](src/config/paymentChains.ts) in live mode, with the
 selected native currency or a stablecoin pinned for that chain. Every non-Polygon
 rail requires explicit owner selection. It never changes routes or assets after
 a refusal. Amoy remains a low-level test executor, separate from live receipts.

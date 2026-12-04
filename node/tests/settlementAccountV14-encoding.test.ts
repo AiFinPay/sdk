@@ -35,11 +35,13 @@ import {
   aptosTransactionHash,
   encodeAptosRawTransaction,
   encodeAptosSignedTransaction,
+} from "../src/settlement/account/aptos.js";
+import {
   encodeNearSignedTransaction,
   encodeNearTransaction,
   nearPublicKeyString,
   nearTransactionHash,
-} from "../src/settlementAccountV14.js";
+} from "../src/settlement/account/near.js";
 
 const hex = (b: Uint8Array) => `0x${Buffer.from(b).toString("hex")}`;
 const U64_MAX = (1n << 64n) - 1n;

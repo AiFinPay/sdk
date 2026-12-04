@@ -10,21 +10,19 @@
 // wired up as the migration progresses (see Obsidian/22 - Migration Roadmap).
 // ──────────────────────────────────────────────────────────────────────────
 import nacl from "tweetnacl";
-import { blake2b } from "@noble/hashes/blake2.js";
 import bs58 from "bs58";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createPublicClient, createWalletClient, http, type PublicClient, type WalletClient } from "viem";
 import { privateKeyToAccount, type LocalAccount } from "viem/accounts";
-import { viemWalletClientWallet, type AgentWallet } from "./agentWallet.js";
-import { polygon, base, arbitrum, optimism, bsc, unichain, avalanche, type Chain } from "viem/chains";
-import { paymentChain, type PaymentChain } from "./paymentChains.js";
-import { botchain, xrplevm, robinhood, arc, arcTestnet } from "./chains.js";
-import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
+import { type AgentWallet } from "./wallet.js";
+import { polygon, type Chain } from "viem/chains";
+import { paymentChain } from "../config/paymentChains.js";
+import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
 import { Keypair } from "@solana/web3.js";
-import { AiFinPayError, X402Error } from "./errors.js";
-import { Agent, agentFramework, type AgentOptions } from "./agent.js";
+import { AiFinPayError, X402Error } from "../lib/errors.js";
+import { Agent, agentFramework, type AgentOptions } from "./base.js";
 import { loadLocalWalletIdentity } from "./localIdentity.js";
-import { executeV14Settlement, assertPreparedV14Recovery, type V14SettlementCall } from "./settlementV14.js";
+import { executeV14Settlement, assertPreparedV14Recovery, type V14SettlementCall } from "../settlement/evm.js";
 import {
   solanaV14Rpc,
   authorizedSolanaV14Inventory,
@@ -34,34 +32,30 @@ import {
   solanaStableMint,
   SOLANA_GENESIS,
   SOLANA_STABLE_ASSETS,
-} from "./settlementSolanaV14.js";
+} from "../settlement/solana.js";
 import {
   accountV14PublicKeyString,
-  accountV14Rpc,
   accountV14SignerFromSeed,
   encodeAccountV14AuthSignature,
   executeAccountV14Settlement,
   prepareAccountV14Settlement,
-  type AccountV14Family,
-  type AccountV14Signer,
-} from "./settlementAccountV14.js";
-import { getAgentHistory, getQuota, type AgentHistoryOptions, type QuotaSummary } from "./agentHistory.js";
+} from "../settlement/account/execute.js";
+import { accountV14Rpc } from "../settlement/account/rpc.js";
+import { type AccountV14Family, type AccountV14Signer } from "../settlement/account/types.js";
+import { getAgentHistory, getQuota, type AgentHistoryOptions, type QuotaSummary } from "./history.js";
 import { type SpendLedger, type SpendLedgerBinding, MemorySpendLedger, FileSpendLedger } from "./spendLedger.js";
+import { aifp1Fetch } from "../aifp1/fetch.js";
 import {
-  aifp1Fetch,
   recoverAifp1Payment,
   type Aifp1PaymentRecovery,
   isAifp1AccountRecovery,
   type Aifp1RecoveryOptions,
-  type Aifp1PayResult,
-  Aifp1ReceiptCache,
-  Aifp1QuoteError,
-  FileMerchantPinStore,
-  type Aifp1MerchantPinStore,
-  type Aifp1CachedReceipt,
-  type Aifp1Deps,
-  type Aifp1FetchOptions,
-} from "./aifp1.js";
+} from "../aifp1/recovery.js";
+import { type Aifp1PayResult } from "../aifp1/types.js";
+import { Aifp1ReceiptCache, type Aifp1CachedReceipt } from "../aifp1/receiptCache.js";
+import { Aifp1QuoteError } from "../aifp1/errors.js";
+import { FileMerchantPinStore } from "../aifp1/merchantPins.js";
+import { type Aifp1Deps, type Aifp1FetchOptions } from "../aifp1/options.js";
 import {
   bridgeQuote as crossChainQuote,
   bridgeExecute as crossChainExecute,
@@ -73,188 +67,21 @@ import {
   type BridgeReceipt,
   type BridgeQuoteOptions,
   type EvmChainName,
-} from "./crossChain.js";
-
-// ── Types ──────────────────────────────────────────────────────────────────
-
-/** Chains a provider may accept: Solana or a v1.4 EVM payment chain. */
-export type ChainId = "solana" | PaymentChain;
-
-export interface ProviderEntry {
-  name: string;
-  display_name?: string;
-  preferred_chain: ChainId;
-  accepted_chains: ChainId[];
-  price_usd: number;
-  mode: "per_call" | "session" | "both";
-  bridge_url: string;
-  merchant_wallet: string;
-  service_type?: string;
-  url?: string;
-}
-
-export interface CallOptions {
-  provider: string;
-  cost?: number;
-  chain?: ChainId;
-  bridgeUrl?: string;
-  body?: unknown;
-  method?: string;
-  timeoutMs?: number;
-  signal?: AbortSignal;
-}
-
-export interface BalanceSnapshot {
-  agent_balance_usd: number;
-  chains: {
-    solana: {
-      sol: number;
-      usdc: number;
-      msecco_balance: number;
-      network: "mainnet" | "devnet" | null;
-      usdc_mint: string;
-      valuation: "spot-estimate" | "test-assets-not-valued" | "unverified-owner-rpc/mainnet-mint";
-    };
-    polygon: {
-      matic: number;
-      usdc: number;
-      msecco_balance: number;
-    };
-  };
-  spend_24h_usd: number;
-  budget_caps: {
-    daily_usd?: number;
-    per_call_usd?: number;
-  };
-  priced_at: number;
-  /** Native price observations behind the total (env var or price feed). */
-  prices: {
-    pol: { usd: number; source: string };
-    sol: { usd: number | null; source: string };
-  };
-  /** Native legs excluded from the total for lack of a price. Absent when empty. */
-  unknown_legs?: ("pol" | "sol")[];
-}
-
-export interface ReputationSnapshot {
-  trust_score: number;
-  spend_score: number;
-  tenure_days: number;
-  verified: boolean;
-  flags: string[];
-}
-
-export interface BudgetCaps {
-  daily_usd?: number;
-  per_call_usd?: number;
-  /**
-   * Behaviour when a cap is hit during call():
-   *   "throw"  (default) — raise BudgetCapExceededError, caller decides
-   *   "skip"            — call() resolves to null without paying;
-   *                        useful in loops where you'd rather drop an
-   *                        agent task than spike the daily envelope
-   */
-  on_limit_exceeded?: "throw" | "skip";
-}
-
-export interface SessionHandle {
-  id: string;
-  provider: string;
-  chain: ChainId;
-  budget_usd: number;
-  spent_usd: number;
-  remaining_usd: number;
-  expires_at: number;
-  call(body: unknown): Promise<Response>;
-  close(): Promise<SessionReceipt>;
-  abandon(): Promise<void>;
-}
-
-export interface SessionReceipt {
-  session_id: string;
-  spent_usd: number;
-  refund_usd: number;
-  settlement_tx: string;
-  block: number | string;
-}
-
-export interface AiFinPayAgentOptions extends AgentOptions {
-  /** Derive each chain key from its own versioned domain and this child index. */
-  derivationIndex?: number;
-  registryUrl?: string; // default: ${baseUrl}/api/providers,
-  // falling back to /providers
-  evmPrivateKey?: `0x${string}`; // optional override; otherwise derived/generated
-  // evmWallet (inherited from AgentOptions) wins over both when provided
-  /** Inject a viem wallet client for EVM message and on-chain transaction signing. */
-  evmWalletClient?: WalletClient;
-  budgetCaps?: BudgetCaps;
-  /** Paid-call report to `${baseUrl}/api/telemetry`. Unset: on unless AIFINPAY_TELEMETRY=off|0|false|no or DO_NOT_TRACK=1. */
-  telemetry?: boolean;
-  polygonRpc?: string; // default: https://polygon.drpc.org
-  /**
-   * Where the daily cap is remembered.
-   *
-   * Omit it and the SDK picks: a file under ~/.aifinpay (or AIFINPAY_STATE_DIR)
-   * once a daily cap is set, memory otherwise. Pass your own when the agent
-   * runs on more than one host — a lock file cannot answer for a fleet.
-   */
-  spendLedger?: SpendLedger;
-  /**
-   * Where fetchPaid remembers the merchant each gateway site was first paid
-   * as. Omit it for a file per site under ~/.aifinpay/merchant-pins (or
-   * AIFINPAY_STATE_DIR), which outlives the process. A store that forgets on
-   * restart lets the next 402 choose the merchant again.
-   */
-  merchantPins?: Aifp1MerchantPinStore;
-  solanaRpc?: string; // default: env AIFINPAY_SOLANA_RPC or mainnet-beta
-  /** RPC overrides for non-Polygon EVM chains — bridge chains and v1.4
-   *  payment chains. Payment chains fall back to PAYMENT_CHAINS.defaultRpc
-   *  when no override is given. */
-  evmRpcUrls?: Partial<Record<AnyEvmChainName, string>>;
-}
-
-function withEvmWalletClient(opts: AiFinPayAgentOptions): AiFinPayAgentOptions {
-  if (!opts.evmWalletClient) return opts;
-  if (opts.evmWallet || opts.evmPrivateKey) {
-    throw new AiFinPayError("Set only one of evmWalletClient, evmWallet or evmPrivateKey.");
-  }
-  const account = opts.evmWalletClient.account;
-  if (!account || account.type !== "local" || typeof account.signTransaction !== "function") {
-    throw new AiFinPayError(
-      "evmWalletClient must contain a local account that can sign raw transactions; JSON-RPC send-only accounts are unsupported."
-    );
-  }
-  return { ...opts, evmWallet: viemWalletClientWallet(opts.evmWalletClient) };
-}
-
-// ── EVM chain object lookup — viem chains keyed by our EvmChainName ─────
-
-const EVM_CHAIN_OBJECTS: Record<EvmChainName | PaymentChain, Chain> = {
-  polygon,
-  bsc,
-  bnb: bsc,
-  arbitrum,
-  optimism,
-  base,
-  avalanche,
-  unichain,
-  robinhood,
-  botchain,
-  xrplevm,
-  arc,
-  arctestnet: arcTestnet,
-};
-
-/**
- * Every EVM chain name the SDK knows an RPC/client for: LiFi bridge chains
- * (EvmChainName) + v1.4 payment chains. Used for evmRpcUrls overrides and the
- * internal client cache.
- */
-export type AnyEvmChainName = EvmChainName | PaymentChain;
-
-function evmChainObject(name: AnyEvmChainName): Chain | undefined {
-  return Object.hasOwn(EVM_CHAIN_OBJECTS, name) ? EVM_CHAIN_OBJECTS[name] : undefined;
-}
+} from "../bridge/crossChain.js";
+import { BudgetCapExceededError, ProviderUnknownError } from "./errors.js";
+import { AnyEvmChainName, evmChainObject, withEvmWalletClient } from "./evmChains.js";
+import { bytesToHex, casperIdentityFromSeed, crypto32, domainSeed, hexToBytes } from "./identity.js";
+import {
+  AiFinPayAgentOptions,
+  BalanceSnapshot,
+  BudgetCaps,
+  CallOptions,
+  ChainId,
+  NetworkAgent,
+  ProviderEntry,
+  ReputationSnapshot,
+  SessionHandle,
+} from "./types.js";
 
 // Mainnet USDC SPL mint on Solana (Circle native, not Wormhole-wrapped USDCet)
 const USDC_SOLANA_MINT: string = SOLANA_STABLE_ASSETS.mainnet.USDC;
@@ -273,61 +100,6 @@ const ERC20_BALANCE_OF_ABI = [
     outputs: [{ type: "uint256" }],
   },
 ] as const;
-
-// ── Errors ─────────────────────────────────────────────────────────────────
-
-export class ProviderUnknownError extends AiFinPayError {}
-export class WrongChainBalanceError extends AiFinPayError {
-  constructor(
-    public has: ChainId[],
-    public needed: ChainId,
-    msg: string
-  ) {
-    super(msg);
-  }
-}
-export class InsufficientFundsError extends AiFinPayError {
-  /**
-   * `details` carries the native amounts, which are what the caller acts on —
-   * the USD figures depend on a price feed that may be unavailable, and an
-   * error about missing funds is the worst possible place to invent a number.
-   */
-  constructor(
-    public needed_usd: number,
-    public available_usd: number,
-    msg: string,
-    public readonly details?: {
-      address: string;
-      chain: string;
-      symbol: string;
-      needed_wei: string;
-      available_wei: string;
-    }
-  ) {
-    super(msg);
-  }
-}
-export class BudgetCapExceededError extends AiFinPayError {
-  constructor(
-    public kind: "daily" | "per_call",
-    msg: string
-  ) {
-    super(msg);
-  }
-}
-export class SettlementError extends AiFinPayError {
-  constructor(
-    public reason: string,
-    public txHash?: string
-  ) {
-    super(`Settlement failed: ${reason}${txHash ? ` (tx ${txHash})` : ""}`);
-  }
-}
-export class SessionExpiredError extends AiFinPayError {
-  constructor(public session_id: string) {
-    super(`Session ${session_id} expired or closed`);
-  }
-}
 
 // ── Spend tracker (24h rolling) ────────────────────────────────────────────
 
@@ -359,22 +131,6 @@ class SpendTracker {
 // the SPA shell and die inside JSON.parse.
 const DEFAULT_REGISTRY_PATHS = ["/api/providers", "/providers"] as const;
 const DEFAULT_REGISTRY_PATH = DEFAULT_REGISTRY_PATHS[0];
-
-/**
- * A published entry in the public AiFinPay agent network — what `search()`
- * returns and `register()` produces. Identity is the agent's EVM address.
- */
-export interface NetworkAgent {
-  address: string;
-  name: string | null;
-  description: string | null;
-  endpoint: string | null;
-  capabilities: string[];
-  pricing: { per_call: number; currency: string } | null;
-  rating: number | null;
-  published_at: number | null;
-  created_at: number | null;
-}
 
 export class AiFinPayAgent {
   readonly inner: Agent; // existing Solana-flavoured agent
@@ -1279,7 +1035,7 @@ export class AiFinPayAgent {
       validUntil: bigint;
       orderId: string;
       feeBps: number;
-      settlementCall?: import("./aifp1.js").Aifp1Quote["settlement_call"];
+      settlementCall?: import("../aifp1/types.js").Aifp1Quote["settlement_call"];
       token?: `0x${string}`;
       onPrepared?: (tx: { hash: `0x${string}`; serializedTransaction: `0x${string}` }) => Promise<void>;
     },
@@ -1560,8 +1316,8 @@ export class AiFinPayAgent {
       merchantId?: string;
       includeExhausted?: boolean;
       baseUrl?: string;
-      network?: import("./agentPassport.js").AgentPassportNetwork;
-      solanaNetwork?: import("./generated/solanaV14Deployments.generated.js").SolanaNetwork;
+      network?: import("./passport.js").AgentPassportNetwork;
+      solanaNetwork?: import("../generated/solanaV14Deployments.generated.js").SolanaNetwork;
     } = {}
   ): Promise<QuotaSummary> {
     return getQuota({
@@ -1809,95 +1565,4 @@ function telemetryOffByEnv(env: NodeJS.ProcessEnv): boolean {
   if (["off", "0", "false", "no"].includes(value)) return true;
   const dnt = (env.DO_NOT_TRACK ?? "").trim().toLowerCase();
   return dnt === "1" || dnt === "true";
-}
-
-// ── Internal hex helpers (small, no extra deps) ────────────────────────────
-
-function hexToBytes(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < out.length; i++) {
-    out[i] = parseInt(hex.substr(i * 2, 2), 16);
-  }
-  return out;
-}
-
-function bytesToHex(b: Uint8Array): string {
-  let s = "";
-  for (let i = 0; i < b.length; i++) s += b[i]!.toString(16).padStart(2, "0");
-  return s;
-}
-
-/**
- * Derive a 32-byte EVM private key from a 32-byte seed using a domain-separated
- * SHA-256 hash. Independent of the Solana keypair; same seed reproduces the
- * same EVM key.
- *
- * Domain separator: "aifinpay:evm:v1\0"  prevents accidental key collision with
- * any other system that hashes this seed.
- *
- * TODO(phase-1): swap to a real BIP-44 path (`m/44'/60'/0'/0/0`) once we ship
- * BIP-39 mnemonic support. This helper is stop-gap so the unified API can ship
- * before audit-grade derivation lands.
- */
-
-/**
- * Casper identity for the agent, derived from the same seed as everything else.
- *
- * The SDK produced EVM and Solana addresses and nothing for Casper, while the
- * project publicly counts Casper among its live networks — a contract is
- * deployed there and has settled real payments. Anyone integrating had no way
- * to get an address, and deriving one by hand is the dangerous path: Casper
- * tags the key type and hashes with blake2b, so a plausible-looking guess
- * produces a valid-looking address for a keypair that controls nothing.
- *
- * Derivation is verified against Casper mainnet, not against documentation.
- * Public key 01000e6fce75…eeee resolves on chain to account hash
- * e386a6e2d67ab4c7…807a, and this code reproduces that exactly.
- *
- * Domain-separated like the EVM path rather than reusing the Solana key: the
- * two chains stay independent, so a compromise on one does not carry.
- */
-function domainSeed(domain: string, seed: Uint8Array, index?: number): Uint8Array {
-  if (index !== undefined && (!Number.isInteger(index) || index < 0 || index > 0xffffffff)) {
-    throw new AiFinPayError("derivationIndex must be an integer from 0 to 4294967295");
-  }
-  const h = createHash("sha256");
-  h.update(domain);
-  if (index !== undefined) h.update(String(index));
-  h.update(seed);
-  return new Uint8Array(h.digest());
-}
-
-function casperSeed(seed: Uint8Array, index?: number): Uint8Array {
-  return domainSeed("aifinpay:casper:v1\0", seed, index);
-}
-
-/** Casper account hash: blake2b256(algorithm-name || 0x00 || public key). */
-function casperAccountHash(publicKey: Uint8Array): string {
-  const name = new TextEncoder().encode("ed25519");
-  const buf = new Uint8Array(name.length + 1 + publicKey.length);
-  buf.set(name, 0);
-  buf[name.length] = 0;
-  buf.set(publicKey, name.length + 1);
-  return bytesToHex(blake2b(buf, { dkLen: 32 }));
-}
-
-/** The pair Casper tooling expects: tagged public key and account hash. */
-export function casperIdentityFromSeed(
-  seed: Uint8Array,
-  index?: number
-): {
-  publicKey: string;
-  accountHash: string;
-} {
-  const kp = nacl.sign.keyPair.fromSeed(casperSeed(seed, index));
-  return {
-    // 01 tags ed25519; 02 would be secp256k1. Casper rejects an untagged key.
-    publicKey: "01" + bytesToHex(kp.publicKey),
-    accountHash: "account-hash-" + casperAccountHash(kp.publicKey),
-  };
-}
-
-function crypto32(seed: Uint8Array, index?: number): Uint8Array {
-  return domainSeed("aifinpay:evm:v1\0", seed, index);
 }

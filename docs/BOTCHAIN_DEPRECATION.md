@@ -4,7 +4,7 @@
 **Scope:** Historical deprecation notice; not current compatibility or availability evidence.
 
 Current supported chain names, exports and route approval must be checked in
-[chain definitions](../node/src/chains.ts), [SDK exports](../node/src/index.ts),
+[chain definitions](../node/src/config/chains.ts), [SDK exports](../node/src/index.ts),
 [the registry](../deployments/registry/splitter/evm/v1.4/deployments.json) and
 [CI](../.github/workflows/ci.yml). The examples below record the historical
 migration intent, not a guarantee that old APIs or BOT settlement remain usable.

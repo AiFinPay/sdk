@@ -30,6 +30,10 @@ Breaking:
 
 Other changes:
 
+- Source is split into `config/`, `lib/`, `deployments/`, `settlement/`,
+  `aifp1/`, `agent/` and `bridge/`; the large AIFP-1, agent and Aptos/NEAR
+  modules are split by concern. The `.` and `./wallet` exports and every
+  exported name are unchanged; only file paths inside `dist/` moved.
 - `SettlementProtocolError` and `SettlementConfirmationPendingError` are still
   exported, now from their own module.
 - Solana PDA derivation and recovery signature checks stay synchronous, so

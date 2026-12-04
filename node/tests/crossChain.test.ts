@@ -1,6 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import { bridgeQuote, EVM_CHAINS, USDC_NATIVE, AiFinPayAgent } from "../src/index.js";
-import { bridgeTokenDecimals, usdcToBaseUnits } from "../src/crossChain.js";
+import { bridgeTokenDecimals, usdcToBaseUnits } from "../src/bridge/crossChain.js";
 
 // ── LiFi quote response fixture — modeled after a real Base→Polygon USDC
 //    call captured from li.quest/v1/quote. Trimmed to the fields the SDK
@@ -233,7 +233,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
       return answer(429, { message: "rate limited" }, { "retry-after": "0" });
     }) as typeof fetch;
 
-    const { bridgeWaitForArrival } = await import("../src/crossChain.js");
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
     await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(/cannot READ/);
 
     // and it says why, and where to look, rather than declaring a failure
@@ -247,7 +247,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
 
   it("does not claim the transfer failed — the wording is about observation", async () => {
     globalThis.fetch = (async () => answer(429, {})) as typeof fetch;
-    const { bridgeWaitForArrival } = await import("../src/crossChain.js");
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
     const err = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 3_000 }).catch((e) => e as Error);
     expect(err.message).toMatch(/NOT evidence that it failed/);
     expect(err.message).not.toMatch(/did not finalise/);
@@ -261,7 +261,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
       return answer(200, { status: "DONE", receiving: { txHash: "0xdest" } });
     }) as typeof fetch;
 
-    const { bridgeWaitForArrival } = await import("../src/crossChain.js");
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
     const out = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 10_000 });
     expect(out.status).toBe("done");
     expect(out.dest_tx).toBe("0xdest");
@@ -271,7 +271,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
     globalThis.fetch = (async () => {
       throw new TypeError("fetch failed");
     }) as typeof fetch;
-    const { bridgeWaitForArrival } = await import("../src/crossChain.js");
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
     await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(
       /cannot REACH LiFi/
     );
@@ -282,7 +282,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
     // to be a number that does not guarantee exhaustion; this fails if someone
     // lowers it back for responsiveness without reading the header.
     const src = await import("node:fs").then((fs) =>
-      fs.readFileSync(new URL("../src/crossChain.ts", import.meta.url), "utf8")
+      fs.readFileSync(new URL("../src/bridge/crossChain.ts", import.meta.url), "utf8")
     );
     const m = src.match(/DEFAULT_POLL_INTERVAL_MS = ([\d_]+)/);
     expect(m).toBeTruthy();

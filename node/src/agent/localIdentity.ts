@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createDecipheriv, scryptSync } from "node:crypto";
-import { AiFinPayError } from "./errors.js";
+import { AiFinPayError } from "../lib/errors.js";
 
 type LocalWalletIdentity =
   | { source: "SEED_HASH" | "agents.json"; seedHash: string; secretB58?: never }

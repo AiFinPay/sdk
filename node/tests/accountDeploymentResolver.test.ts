@@ -14,7 +14,7 @@ import {
   resolveNearDeployment,
   type ResolveAccountDeploymentOptions,
 } from "../src/index.js";
-import { paymentChain } from "../src/paymentChains.js";
+import { paymentChain } from "../src/config/paymentChains.js";
 
 const require = createRequire(import.meta.url);
 const deploymentsRoot = dirname(require.resolve("@aifinpay/deployments/package.json"));

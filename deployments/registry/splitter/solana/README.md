@@ -10,8 +10,8 @@ activation from the presence of a program ID or IDL.
 
 ## Verification
 
-Use the [deployment resolver](../../../../node/src/solanaDeploymentResolver.ts)
-and [settlement checks](../../../../node/src/settlementSolanaV14.ts) to understand
+Use the [deployment resolver](../../../../node/src/deployments/solana.ts)
+and [settlement checks](../../../../node/src/settlement/solana.ts) to understand
 SDK gating and transaction validation. Before settlement, verify the executable
 program, ProgramData, upgrade authority, configuration, selected asset and
 receipt binding for the selected cluster. Fresh backend and end-to-end evidence

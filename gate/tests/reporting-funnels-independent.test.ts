@@ -4,8 +4,9 @@ import { createRequire } from "node:module";
 import { createServer, type Server } from "node:http";
 import * as gate from "../src/index.js";
 import { issuer } from "./helpers.js"; // pre-existing receipt fixture, actual jose verification
-import { Agent, reportingHeaders } from "../../node/src/agent.js";
-import { Aifp1ReceiptCache, aifp1Fetch } from "../../node/src/aifp1.js";
+import { Agent, reportingHeaders } from "../../node/src/agent/base.js";
+import { Aifp1ReceiptCache } from "../../node/src/aifp1/receiptCache.js";
+import { aifp1Fetch } from "../../node/src/aifp1/fetch.js";
 
 const MID = "mrch_0123456789abcdef";
 const CAP = "I".repeat(43); // synthetic, never a live credential

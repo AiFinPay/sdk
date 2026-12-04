@@ -10,17 +10,15 @@ import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak256, stringToHex } from "viem";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import * as resolver from "../src/solanaDeploymentResolver.js";
+import * as resolver from "../src/deployments/solana.js";
 import { SOLANA_V14_DEPLOYMENTS } from "../src/generated/solanaV14Deployments.generated.js";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { MemorySpendLedger, FileSpendLedger } from "../src/spendLedger.js";
-import {
-  Aifp1FinalizedFailureError,
-  paymentAuthorizationMessage,
-  solanaQuoteAuthorizationMessage,
-  type Aifp1Quote,
-  type Aifp1SolanaPaymentRecovery,
-} from "../src/aifp1.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { MemorySpendLedger, FileSpendLedger } from "../src/agent/spendLedger.js";
+import { Aifp1FinalizedFailureError } from "../src/aifp1/errors.js";
+import { paymentAuthorizationMessage } from "../src/aifp1/pay.js";
+import { solanaQuoteAuthorizationMessage } from "../src/aifp1/quote.js";
+import { type Aifp1Quote } from "../src/aifp1/types.js";
+import { type Aifp1SolanaPaymentRecovery } from "../src/aifp1/recovery.js";
 import {
   encodeSolanaV14Quote,
   solanaV14Digest,
@@ -39,7 +37,7 @@ import {
   type SolanaV14SettlementCall,
   type SolanaV14Rpc,
   type SolanaV14Prepared,
-} from "../src/settlementSolanaV14.js";
+} from "../src/settlement/solana.js";
 
 const zero = "11111111111111111111111111111111";
 const payer = await Keypair.fromSeed(new Uint8Array(32).fill(0x42));

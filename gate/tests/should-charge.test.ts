@@ -210,7 +210,7 @@ describe("our own clients are agents", () => {
   // aifinpay-agent-node/0.3.0 the response was 200, with GPTBot it was 402.
   //
   // The AIFP-Agent-Id branch already covers the AIFP-1 client, which sets that
-  // header on every request. It does not cover node/src/agent.ts, and the
+  // header on every request. It does not cover node/src/agent/base.ts, and the
   // Python client sets it nowhere, so the outcome depended on which of our own
   // clients the integrator picked.
   it("recognises the node client", () => {

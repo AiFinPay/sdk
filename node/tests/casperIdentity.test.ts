@@ -11,7 +11,7 @@
 // state_get_account_info for that public key returns exactly that account hash.
 
 import { describe, it, expect } from "vitest";
-import { casperIdentityFromSeed } from "../src/unifiedAgent.js";
+import { casperIdentityFromSeed } from "../src/agent/identity.js";
 import { createHash } from "node:crypto";
 import { blake2b } from "@noble/hashes/blake2.js";
 

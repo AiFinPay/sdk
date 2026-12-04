@@ -5,7 +5,7 @@ import {
   paymentStableAsset,
   pinnedTokenDecimals,
   type PaymentChain,
-} from "./paymentChains.js";
+} from "../config/paymentChains.js";
 /**
  * B2BSplitter v1.4 settlement — the client half.
  *
@@ -40,9 +40,9 @@ import {
 } from "viem";
 import { chainConfig as opStackChainConfig } from "viem/op-stack";
 
-import { V14_DEPLOYMENTS } from "./generated/v14Deployments.generated.js";
-import { SettlementConfirmationPendingError } from "./settlementErrors.js";
-import { validFeeBps } from "./feeBps.js";
+import { V14_DEPLOYMENTS } from "../generated/v14Deployments.generated.js";
+import { SettlementConfirmationPendingError } from "./errors.js";
+import { validFeeBps } from "../config/feeBps.js";
 
 /** The Quote struct, exactly as B2BSplitterV14 declares it. Field ORDER is part
  *  of the EIP-712 hash — this mirrors _QUOTE_TYPEHASH and must not be reordered. */

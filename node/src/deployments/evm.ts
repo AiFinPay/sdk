@@ -19,9 +19,9 @@
  * module is selection logic only, so a payout address can never be changed by
  * editing control flow.
  */
-import { V14_DEPLOYMENTS, V14_DEV_NETWORKS, type V14Deployment } from "./generated/v14Deployments.generated.js";
-import { DeploymentResolverError } from "./deploymentErrors.js";
-export { DeploymentResolverError } from "./deploymentErrors.js";
+import { V14_DEPLOYMENTS, V14_DEV_NETWORKS, type V14Deployment } from "../generated/v14Deployments.generated.js";
+import { DeploymentResolverError } from "./errors.js";
+export { DeploymentResolverError } from "./errors.js";
 
 export type SdkEnvironment = "dev" | "prod";
 

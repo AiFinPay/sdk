@@ -1,9 +1,9 @@
-import { resolveAgentPassport, agentPassportWallet, type AgentPassportNetwork } from "./agentPassport.js";
-import { aifinpayApiUrl } from "./apiUrl.js";
-import { SDK_USER_AGENT } from "./version.js";
+import { resolveAgentPassport, agentPassportWallet, type AgentPassportNetwork } from "./passport.js";
+import { aifinpayApiUrl } from "../config/apiUrl.js";
+import { SDK_USER_AGENT } from "../config/version.js";
 import { PublicKey } from "@solana/web3.js";
-import { solanaV14Inventory } from "./settlementSolanaV14.js";
-import type { SolanaNetwork } from "./generated/solanaV14Deployments.generated.js";
+import { solanaV14Inventory } from "../settlement/solana.js";
+import type { SolanaNetwork } from "../generated/solanaV14Deployments.generated.js";
 
 export interface AgentHistoryOptions {
   address?: string;

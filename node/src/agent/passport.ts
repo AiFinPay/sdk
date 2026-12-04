@@ -1,6 +1,6 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { aifinpayApiUrl } from "./apiUrl.js";
-import { SDK_USER_AGENT } from "./version.js";
+import { aifinpayApiUrl } from "../config/apiUrl.js";
+import { SDK_USER_AGENT } from "../config/version.js";
 
 /**
  * Networks supported in Agent Passport.

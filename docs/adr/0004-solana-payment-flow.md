@@ -16,7 +16,7 @@ or alternate architecture is needed. EVM defaults/options remain compatible.
 Solana authorization is explicit chain plus independently selected
 environment/network. Inventory lookup can encode/recover historical bytes;
 high-level authorization separately requires an enabled accepted canonical
-record through the [runtime resolver](../../node/src/solanaDeploymentResolver.ts)
+record through the [runtime resolver](../../node/src/deployments/solana.ts)
 and [canonical registry](../../deployments/registry/splitter/solana/deployments.json).
 This ADR is not availability authority and permits no bypass.
 Approved-path tests inject synthetic records without changing registry flags.

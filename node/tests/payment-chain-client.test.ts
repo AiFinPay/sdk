@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/paymentChains.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/config/paymentChains.js";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
-import { arcTestnet } from "../src/chains.js";
+import { arcTestnet } from "../src/config/chains.js";
 
 describe("canonical chain names select the matching owner RPC and signer context", () => {
   it.each(Object.keys(PAYMENT_CHAINS) as PaymentChain[])("selects %s without a network request", async (chain) => {
