@@ -67,14 +67,6 @@ export interface BalanceSnapshot {
   unknown_legs?: ("pol" | "sol")[];
 }
 
-export interface ReputationSnapshot {
-  trust_score: number;
-  spend_score: number;
-  tenure_days: number;
-  verified: boolean;
-  flags: string[];
-}
-
 export interface BudgetCaps {
   daily_usd?: number;
   per_call_usd?: number;
@@ -86,27 +78,6 @@ export interface BudgetCaps {
    *                        agent task than spike the daily envelope
    */
   on_limit_exceeded?: "throw" | "skip";
-}
-
-export interface SessionHandle {
-  id: string;
-  provider: string;
-  chain: ChainId;
-  budget_usd: number;
-  spent_usd: number;
-  remaining_usd: number;
-  expires_at: number;
-  call(body: unknown): Promise<Response>;
-  close(): Promise<SessionReceipt>;
-  abandon(): Promise<void>;
-}
-
-export interface SessionReceipt {
-  session_id: string;
-  spent_usd: number;
-  refund_usd: number;
-  settlement_tx: string;
-  block: number | string;
 }
 
 export interface AiFinPayAgentOptions extends AgentOptions {

@@ -27,6 +27,12 @@ Breaking:
 - Remove `USDC_BRIDGED` (deprecated USDC.e) and x402 Base Sepolia support.
 - Move to `@solana/web3.js` 3, `@noble/curves` 2 and `@noble/hashes` 2.
   `executeSolanaV14Settlement` takes a web3.js 3 `Keypair`.
+- Removed the stubs that never worked: `AiFinPayAgent.verify()`, `deposit()`
+  and `openSession()` always threw, and `reputation()` returned zeros. Their
+  types `SessionHandle`, `SessionReceipt` and `ReputationSnapshot` are gone.
+- Removed `Agent.reserveSeatInvoice()` and `Agent.payWithSplitInvoice()`,
+  deprecated since 0.3.0, and the `Invoice` type. A provider in `session` mode
+  is still refused by `call()`.
 
 - `bridgeWaitForArrival` returns `BridgeArrival`, whose `status` adds
   `"partial"` and `"refunded"`. Before, a LiFi `DONE` result counted as
@@ -56,8 +62,8 @@ Other changes:
   `/status` is not on that list.
 - Source is split into `config/`, `lib/`, `deployments/`, `settlement/`,
   `aifp1/`, `agent/` and `bridge/`; the large AIFP-1, agent and Aptos/NEAR
-  modules are split by concern. The `.` and `./wallet` exports and every
-  exported name are unchanged; only file paths inside `dist/` moved.
+  modules are split by concern. The move itself changes no export of `.` or
+  `./wallet`; only file paths inside `dist/` moved.
 - `SettlementProtocolError` and `SettlementConfirmationPendingError` are still
   exported, now from their own module.
 - Solana PDA derivation and recovery signature checks stay synchronous, so

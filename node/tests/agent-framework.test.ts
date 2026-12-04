@@ -34,7 +34,6 @@ async function everyRequest(agent: Agent) {
   await agent.pay("https://aifinpay.io/v1/data");
   await agent.manifesto();
   await agent.quoteSplit({ chain: "polygon", merchantAmount: 1 });
-  await agent.payWithSplitInvoice({ chain: "polygon", merchantWallet: "0x1", merchantAmount: 1, orderId: "o1" });
 }
 
 describe("Agent framework option", () => {
@@ -62,7 +61,6 @@ describe("Agent framework option", () => {
       "https://aifinpay.io/v1/data",
       "https://aifinpay.io/manifesto.json",
       "https://aifinpay.io/api/b2b/quote-split",
-      "https://aifinpay.io/api/b2b/pay-with-split",
     ]);
     expect(seen.every((r) => r.framework === "openai-agents")).toBe(true);
   });
@@ -81,7 +79,7 @@ describe("Agent framework option", () => {
     const { agent, seen } = recordingAgent();
     expect(agent.framework).toBeUndefined();
     await everyRequest(agent);
-    expect(seen).toHaveLength(5);
+    expect(seen).toHaveLength(4);
     expect(seen.every((r) => r.framework === null)).toBe(true);
   });
 

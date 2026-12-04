@@ -2,12 +2,9 @@
 // AiFinPayAgent — unified, chain-opaque developer surface.
 //
 // Wraps the legacy chain-aware Agent (Solana keypair + native methods) and
-// adds an EVM signer plus high-level call/openSession/balance/verify flows.
+// adds an EVM signer plus high-level call/fetchPaid/balance flows.
 // Chain selection happens inside the SDK via the provider registry +
 // cost-band heuristics.
-//
-// This is the Phase 1 skeleton. Methods marked `// TODO(phase-N)` will be
-// wired up as the migration progresses (see Obsidian/22 - Migration Roadmap).
 // ──────────────────────────────────────────────────────────────────────────
 import nacl from "tweetnacl";
 import bs58 from "bs58";
@@ -80,8 +77,6 @@ import {
   ChainId,
   NetworkAgent,
   ProviderEntry,
-  ReputationSnapshot,
-  SessionHandle,
 } from "./types.js";
 
 // Mainnet USDC SPL mint on Solana (Circle native, not Wormhole-wrapped USDCet)
@@ -795,30 +790,6 @@ export class AiFinPayAgent {
     throw new AiFinPayError(`Provider ${provider.name} declares no accepted_chains`);
   }
 
-  // ── Verify (one-time on-chain registration) ─────────────────────────────
-
-  /**
-   * TODO(phase-4): mint AgentPassport on the cheapest chain available
-   * with the requested `stake_usd`. For now wires only the Solana side
-   * via the existing `reserveSeatInvoice` semantics.
-   */
-  async verify(_args?: { stake_usd?: number }): Promise<{ verified: boolean }> {
-    throw new AiFinPayError("verify() not implemented yet — see migration phase 4");
-  }
-
-  // ── Funding (deposit) ───────────────────────────────────────────────────
-
-  /**
-   * TODO(phase-1): pick a chain (preferred USDC on Polygon for stability;
-   * fallback Solana SOL). Return signed-tx instructions for the wallet.
-   */
-  async deposit(
-    _usd: number,
-    _opts?: { asset?: "USDC" | "USDT" | "SOL" | "MATIC"; chain?: ChainId }
-  ): Promise<unknown> {
-    throw new AiFinPayError("deposit() not implemented yet — see migration phase 1.5");
-  }
-
   // ── Cross-chain orchestration (Phase 1.5a: EVM↔EVM via LiFi) ────────────
   //
   // We orchestrate; we do not custody. The agent signs every step.
@@ -936,9 +907,7 @@ export class AiFinPayAgent {
 
     try {
       if (provider.mode === "session") {
-        throw new AiFinPayError(
-          `Provider ${provider.name} requires session mode — use openSession() (phase-3 feature)`
-        );
+        throw new AiFinPayError(`Provider ${provider.name} requires session mode, which this SDK does not support`);
       }
 
       const url = opts.bridgeUrl ?? provider.bridge_url;
@@ -1332,16 +1301,6 @@ export class AiFinPayAgent {
     });
   }
 
-  // ── Sessions ────────────────────────────────────────────────────────────
-
-  /**
-   * TODO(phase-3): open a metered budget session.
-   * @deprecated Not implemented — always throws. Tracked for phase 3; do not call.
-   */
-  async openSession(_args: { provider: string; budget_usd: number; ttl_seconds?: number }): Promise<SessionHandle> {
-    throw new AiFinPayError("openSession() not implemented yet — see migration phase 3");
-  }
-
   // ── Balance ─────────────────────────────────────────────────────────────
 
   /**
@@ -1527,22 +1486,6 @@ export class AiFinPayAgent {
     } catch {
       return 0;
     }
-  }
-
-  // ── Reputation ──────────────────────────────────────────────────────────
-
-  /**
-   * TODO(phase-4 / phase-5): query operator backend reputation engine.
-   * @deprecated Zero-stub — returns unverified zeros until the engine lands; do not treat as signal.
-   */
-  async reputation(): Promise<ReputationSnapshot> {
-    return {
-      trust_score: 0,
-      spend_score: 0,
-      tenure_days: 0,
-      verified: false,
-      flags: [],
-    };
   }
 
   // ── Telemetry (opt-out) ─────────────────────────────────────────────────

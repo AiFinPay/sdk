@@ -133,10 +133,7 @@ export type {
   ChainId,
   ProviderEntry,
   BalanceSnapshot,
-  ReputationSnapshot,
   BudgetCaps,
-  SessionHandle,
-  SessionReceipt,
   NetworkAgent,
 } from "./agent/types.js";
 export type { AnyEvmChainName } from "./agent/evmChains.js";
@@ -195,7 +192,7 @@ export { SDK_VERSION, SDK_USER_AGENT } from "./config/version.js";
 
 // ── Legacy chain-aware public API (back-compat only) ─────────────────────
 export { Agent, AGENT_FRAMEWORKS } from "./agent/base.js";
-export type { AgentFramework, AgentOptions, Invoice, PayInit } from "./agent/base.js";
+export type { AgentFramework, AgentOptions, PayInit } from "./agent/base.js";
 export {
   AiFinPayError,
   FacilitatorNotImplementedError,

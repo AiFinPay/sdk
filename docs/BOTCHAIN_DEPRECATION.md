@@ -63,21 +63,17 @@ AIFINPAY_CHAIN=robinhood
 
 **Before:**
 ```typescript
-await agent.payWithSplitInvoice({
+await agent.quoteSplit({
   chain: "botchain",
-  merchantWallet: "...",
   merchantAmount: 1000000n,
-  orderId: "order-123",
 });
 ```
 
 **After:**
 ```typescript
-await agent.payWithSplitInvoice({
+await agent.quoteSplit({
   chain: "robinhood",
-  merchantWallet: "...",
   merchantAmount: 1000000n,
-  orderId: "order-123",
 });
 ```
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 import { sha256 } from "../lib/crypto.js";
-import { AiFinPayError, FacilitatorNotImplementedError, FundingTimeoutError, X402Error } from "../lib/errors.js";
+import { AiFinPayError, FundingTimeoutError, X402Error } from "../lib/errors.js";
 import { detectFacilitator } from "../facilitators/detect.js";
 import type { PayOptions } from "../facilitators/base.js";
 import { privateKeyToAccount } from "viem/accounts";
@@ -59,14 +59,6 @@ export function reportingHeaders(reportingToken: unknown, endpoint: string): Rec
   } catch {
     return {};
   }
-}
-
-export interface Invoice {
-  amountUsd: number;
-  treasuryVault: string;
-  programId: string;
-  nonce: string;
-  raw: Record<string, unknown>;
 }
 
 export interface AgentOptions {
@@ -251,36 +243,6 @@ export class Agent {
     throw new FundingTimeoutError(`address ${this.address} never reached ${minUsdCents} cents on-chain`);
   }
 
-  // ── Invoices ──────────────────────────────────────────────────────────
-
-  /**
-   * @deprecated since 0.3.0 — use `AiFinPayAgent.deposit(usd, { asset })`
-   * instead. The unified surface picks the chain and asset for you.
-   * Kept for back-compat; will not be removed before 1.0.0.
-   */
-  async reserveSeatInvoice({
-    amountUsd,
-    asset = "USDC",
-  }: {
-    amountUsd: number;
-    asset?: "SOL" | "USDC" | "USDT";
-  }): Promise<Invoice> {
-    const endpoint = asset === "SOL" ? "/api/invoice" : "/api/invoice-spl";
-    const payload: Record<string, unknown> = {
-      amount_usd: amountUsd,
-      agent_pubkey: this.address,
-    };
-    if (asset !== "SOL") payload.asset = asset;
-    const data = (await this.json("POST", endpoint, payload)) as Record<string, unknown>;
-    return {
-      amountUsd,
-      treasuryVault: (data.treasury_vault as string) || "",
-      programId: (data.program_id as string) || "",
-      nonce: (data.nonce as string) || "",
-      raw: data,
-    };
-  }
-
   // ── Fee-on-top split (b2b_pay_with_split / AiFinPaySplitter) ─────────
 
   /**
@@ -309,67 +271,6 @@ export class Agent {
     });
     if (!r.ok) {
       throw new AiFinPayError(`GET /api/b2b/quote-split → ${r.status}`);
-    }
-    return (await r.json()) as Record<string, unknown>;
-  }
-
-  /**
-   * @deprecated since 0.3.0 — use `AiFinPayAgent.call({ provider })`,
-   * which selects the chain, builds the tx, and submits it for you.
-   * Kept for back-compat through 1.0.0.
-   *
-   * Get the on-chain instructions for a fee-on-top split payment.
-   *
-   * The merchant receives `merchantAmount` units (lamports for Solana,
-   * wei for Polygon). Treasury fee + IP-creator fee are added ON TOP.
-   *
-   * The SDK does **not** submit the transaction — it's non-custodial.
-   * Caller uses the returned `args` + `accounts` (Solana) or
-   * `args` + `msg_value_wei` (Polygon) with a chain SDK of choice
-   * (`@solana/web3.js`, `viem`, `ethers`, …).
-   *
-   * Throws `FacilitatorNotImplementedError` if the corresponding splitter
-   * is not yet deployed on the requested chain (backend returns 503 with
-   * onboarding message).
-   */
-  async payWithSplitInvoice(args: {
-    chain: "solana" | "polygon" | "base" | "optimism" | "unichain" | "botchain" | "xrplevm";
-    merchantWallet: string;
-    merchantAmount: bigint | number | string;
-    orderId: string;
-    feeRecipient?: string;
-  }): Promise<Record<string, unknown>> {
-    if (!args.orderId || args.orderId.length > 64) {
-      throw new AiFinPayError("orderId required, max 64 chars");
-    }
-    const r = await this.fetchImpl(`${this.baseUrl}/api/b2b/pay-with-split`, {
-      method: "POST",
-      headers: {
-        accept: "application/json",
-        "content-type": "application/json",
-        ...this.sdkHeaders(),
-      },
-      body: JSON.stringify({
-        chain: args.chain,
-        agent_pubkey: this.address,
-        merchant_wallet: args.merchantWallet,
-        merchant_amount: String(args.merchantAmount),
-        order_id: args.orderId,
-        ...(args.feeRecipient ? { fee_recipient: args.feeRecipient } : {}),
-      }),
-    });
-    if (r.status === 503) {
-      let msg = "splitter not deployed";
-      try {
-        const body = (await r.json()) as { message?: string };
-        if (body.message) msg = body.message;
-      } catch {
-        /* ignore */
-      }
-      throw new FacilitatorNotImplementedError(msg);
-    }
-    if (!r.ok) {
-      throw new AiFinPayError(`POST /api/b2b/pay-with-split → ${r.status}`);
     }
     return (await r.json()) as Record<string, unknown>;
   }
