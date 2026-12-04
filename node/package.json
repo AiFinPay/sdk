@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/agent",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "AiFinPay SDK for global Agent Passport identity and route-verified AIFP-1/AIFP-2 settlement for autonomous AI agents.",
   "type": "module",
   "packageManager": "pnpm@12.25.1",
@@ -21,8 +21,7 @@
     "README.md",
     "PAYMENT_RECEIPTS.md",
     "LICENSE",
-    "package.json",
-    "package-lock.json"
+    "package.json"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -93,7 +92,6 @@
   },
   "bugs": "https://github.com/AiFinPay/sdk/issues",
   "dependencies": {
-    "@aifinpay/deployments": "2.2.2",
     "@aifinpay/wallet": "2.1.1",
     "@noble/curves": "^2.4.0",
     "@noble/hashes": "^2.4.0",
@@ -103,6 +101,7 @@
     "viem": "^2.21.0"
   },
   "devDependencies": {
+    "@aifinpay/deployments": "2.2.2",
     "@aptos-labs/ts-sdk": "7.5.0",
     "@eslint/js": "^10.0.1",
     "@near-js/crypto": "2.5.1",

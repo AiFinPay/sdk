@@ -74,22 +74,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # pnpm version comes from node/package.json `packageManager`.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: node/package.json
+
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: node/package-lock.json
+          cache: pnpm
+          cache-dependency-path: node/pnpm-lock.yaml
 
-      # `npm ci` (not `npm install`) so the lockfile is authoritative and a bad
-      # upstream release cannot silently redden CI with no change on our side.
-      # The lockfile was stale — missing @solana/web3.js and its whole subtree —
-      # and has been regenerated; keep it in sync or this step fails loudly,
-      # which is the point.
+      # --frozen-lockfile so the lockfile is authoritative and a bad upstream
+      # release cannot silently redden CI with no change on our side; a lockfile
+      # out of sync with package.json fails this step loudly, which is the point.
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
 
       - name: Reject high and critical runtime dependency advisories
-        run: npm audit --omit=dev --audit-level=high
+        run: pnpm audit --prod --audit-level high
 
       # Installed canonical npm inputs must reproduce all SDK tables (offline).
       - name: Registry — generated tables match installed canonical registries
@@ -277,10 +280,14 @@ jobs:
           ref: bb5b06fa785a684bebbb1313deef2506bf6c006b
           path: .ci/skill-source
 
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: node/package.json
+
       - name: Build same-commit agent producer
         working-directory: node
         run: |
-          npm ci --no-audit --no-fund
+          pnpm install --frozen-lockfile
           npm run build
 
       # Byte-preserving fixed registry bootstrap plus genuine paired source
@@ -320,10 +327,14 @@ jobs:
           ref: bb5b06fa785a684bebbb1313deef2506bf6c006b
           path: .ci/skill-source
 
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: node/package.json
+
       - name: Build same-commit agent producer
         working-directory: node
         run: |
-          npm ci --no-audit --no-fund
+          pnpm install --frozen-lockfile
           npm run build
 
       # Independent packed-package matrix uses the same strict source guard.

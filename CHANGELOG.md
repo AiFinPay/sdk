@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Node agent 4.0.1 — deployments registry is build-time only
+
+- `@aifinpay/agent` 4.0.1 declares `@aifinpay/deployments` as a dev dependency;
+  CI installs and audits `node/` with pnpm from `node/pnpm-lock.yaml`. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
 ## Python agent 2.15.0 — Python 3.11 or later
 
 - `aifinpay-agent` 2.15.0 requires Python 3.11 or later; 3.9 and 3.10 are

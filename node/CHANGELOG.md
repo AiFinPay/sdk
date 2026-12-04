@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.0.1 — @aifinpay/deployments is a build-time dependency
+
+- `@aifinpay/deployments` moves from `dependencies` to `devDependencies`. The
+  SDK only reads it at build time to generate `src/generated/`; the published
+  `dist/` never imports it, so installing `@aifinpay/agent` no longer pulls the
+  registry package.
+- The registry provenance gate (`scripts/check-registry-provenance.mjs`) reads
+  `pnpm-lock.yaml` instead of the removed `package-lock.json`.
+- `package.json` `files` no longer lists the nonexistent `package-lock.json`.
+
 ## 4.0.0 — v1.4 only; @solana/web3.js 3 and @noble 2
 
 Breaking:
