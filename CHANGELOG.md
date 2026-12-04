@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Python agent 2.15.0 — Python 3.10 or later
+
+- `aifinpay-agent` 2.15.0 requires Python 3.10 or later. Python 3.9 is
+  end-of-life, and the fixed releases of its HTTP dependencies do not support
+  it. See [python/CHANGELOG.md](python/CHANGELOG.md).
+
 ## Python agent 2.14.0 — LiFi bridge guard
 
 - `aifinpay-agent` 2.14.0 brings the Node 4.0.0 LiFi bridge fix to Python:
