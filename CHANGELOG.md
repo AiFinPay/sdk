@@ -6,6 +6,20 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Agent Passport: Node agent 4.1.0, MCP 2.22.0, Python 2.14.0
+
+- The AIFP-3 Agent Passport client matches the issuer in aifinpay-web: signed
+  issue, wallet-challenge and action requests, wallet binding and holder
+  rotation, and verification only under a pinned issuer key within the
+  answer's signed `valid_until`. No production issuer key is pinned yet, so
+  every check fails closed until one is.
+- `contract-fixtures/aifp3/` holds backend-generated vectors that the Node,
+  MCP and Python tests replay.
+- MCP adds `agent_passport_issue` and `agent_passport_bind_wallet`; its
+  passport answers are verified too. See [node/CHANGELOG.md](node/CHANGELOG.md),
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md) and
+  [python/CHANGELOG.md](python/CHANGELOG.md).
+
 ## Node agent 4.0.0 — v1.4 only
 
 - `@aifinpay/agent` 4.0.0 removes every pre-v1.4 splitter path: the v1.3

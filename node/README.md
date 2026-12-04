@@ -452,7 +452,31 @@ const history = await getAgentHistory({ address: "0x…", source: "transactions"
 
 `transactions` covers indexed AiFinPay Polygon settlements, not arbitrary
 wallet transfers. `receipts` covers retained prepaid batches, including test
-payments. Follow `next_offset` with `limit`/`offset`. A passport requires a
-backend with the verified-wallet resolver deployed; passing both address and
-passport checks their match. Never pass a holder private key or API secret as
-an identifier. Public history does not return bearer receipt tokens.
+payments. Follow `next_offset` with `limit`/`offset`. A passport is used only
+when it verifies as below; passing both address and passport checks their
+match. Never pass a holder private key or API secret as an identifier. Public
+history does not return bearer receipt tokens.
+
+### Agent Passport
+
+```ts
+import { bindAgentPassportWallet, createAgentPassport, resolveAgentPassport } from "@aifinpay/agent";
+
+const { passport, holder } = await createAgentPassport({ display_name: "Research Bot" });
+// Keep holder.private_key_b64 secret: it is the only key that can act for this passport.
+await bindAgentPassportWallet(passport.agent_id, {
+  holder,
+  network: "polygon",
+  address: account.address,
+  signWallet: async (message) => ({ signature: await account.signMessage({ message }) }),
+});
+const resolved = await resolveAgentPassport("AIFP-000000042");
+```
+
+Every answer must verify under an issuer key pinned in
+`AGENT_PASSPORT_ISSUER_KEYS` and named by its `issuer.key_id`, and be within its
+signed `valid_until`; `checkAgentPassport` says why one does not. Pass
+`trustedIssuerKeys` to trust another issuer, such as a staging backend. The
+holder and the wallet sign only messages the SDK rebuilt itself; a challenge
+that differs is refused before anything is signed. Message builders replay
+[`contract-fixtures/aifp3`](../contract-fixtures/aifp3/).
