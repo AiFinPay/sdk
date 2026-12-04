@@ -27,8 +27,7 @@ const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
 // EVM: computed with @aifinpay/agent 2.3.0 built from node/ in this repository
 // (AiFinPayAgent.fromSeed, which uses viem — an implementation independent of
 // this package's @noble code). The wallet package does not install the SDK, so
-// the byte-identity test in wallet.test.ts skips in CI; these vectors keep that
-// promise checked.
+// these pinned vectors are what keep that promise checked.
 // Solana: Ed25519(SHA-256("aifinpay:solana:v1\0" || seed)), computed with
 // node:crypto and tweetnacl rather than this package's @noble code.
 const SDK = {

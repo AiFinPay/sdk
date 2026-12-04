@@ -6,6 +6,13 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Wallet 2.1.2 — noble 2.x and pnpm
+
+- `@aifinpay/wallet` moves to `@noble/curves` and `@noble/hashes` 2.x, as
+  `@aifinpay/agent` already is, and CI installs it with pnpm from
+  `wallet/pnpm-lock.yaml`. Derived addresses and keystores are unchanged. See
+  [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
+
 ## Node agent 4.0.1 — deployments registry is build-time only
 
 - `@aifinpay/agent` 4.0.1 declares `@aifinpay/deployments` as a dev dependency;

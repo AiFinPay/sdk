@@ -130,17 +130,20 @@ jobs:
         working-directory: wallet
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm version comes from wallet/package.json `packageManager`.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: wallet/package.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: wallet/package-lock.json
+          cache: pnpm
+          cache-dependency-path: wallet/pnpm-lock.yaml
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
       - name: Build (tsc)
         run: npm run build
-      # @aifinpay/agent is not installed here, so the live byte-identity test in
-      # tests/wallet.test.ts reports as skipped. Derivation is held to the full
+      # @aifinpay/agent is not installed here. Derivation is held to the full
       # SDK by vectors pinned in tests/cli-and-derivation.test.ts — an agent
       # funded from a drifted address would be unspendable.
       - name: Test (vitest)

@@ -8,9 +8,9 @@
 import { randomFillSync } from "node:crypto";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import { keccak_256, sha3_256 } from "@noble/hashes/sha3";
-import { sha256 } from "@noble/hashes/sha2";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import { keccak_256, sha3_256 } from "@noble/hashes/sha3.js";
+import { sha256 } from "@noble/hashes/sha2.js";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 
 const b58 = (bs58 as unknown as { default?: typeof bs58 }).default ?? bs58;
 
@@ -122,8 +122,10 @@ const CHAINS: Record<ChainName, ChainSpec> = {
 /** Public key for address derivation plus its hex form for `ChainAccount.publicKey`. */
 function publicKeys(curve: ChainSpec["curve"], secret: Uint8Array): { raw: Uint8Array; hex: string } {
   if (curve === "secp256k1") {
-    const point = secp256k1.ProjectivePoint.fromPrivateKey(secret);
-    return { raw: point.toRawBytes(false), hex: hex(point.toRawBytes(true)) };
+    return {
+      raw: secp256k1.getPublicKey(secret, false),
+      hex: hex(secp256k1.getPublicKey(secret, true)),
+    };
   }
   const kp = nacl.sign.keyPair.fromSeed(secret);
   kp.secretKey.fill(0);
