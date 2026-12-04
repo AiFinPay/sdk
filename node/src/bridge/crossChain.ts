@@ -20,17 +20,16 @@ import { pinnedTokenDecimals } from "../config/paymentChains.js";
 
 const LIFI_API = "https://li.quest/v1";
 
-// LiFi's public API answers callers without an API key, and says what that
-// costs in its own response headers: `ratelimit-limit: 75`, `ratelimit-reset:
-// 7200` — seventy-five requests every two hours, per caller. This SDK sends no
-// key, so that is the budget every bridge here has to fit inside.
+// LiFi's public API answers callers without an API key, within limits listed
+// at https://docs.li.fi/api-reference/rate-limits and reported on every
+// response in the `ratelimit-limit`, `ratelimit-remaining` and
+// `ratelimit-reset` headers. This SDK sends no key. Keyless /quote has the
+// tight budget (75 requests per two hours). /status is not named on that page;
+// it falls under the looser per-minute limit for other public endpoints.
 //
-// The old 5s interval did not fit. A Circle CCTP transfer on Polygon takes the
-// 15-25 minutes this file's own comment describes, which at 5s is 180-300
-// status requests for ONE bridge — the quota is gone around minute six, and
-// every poll after that is a 429. 20s keeps a full 30-minute wait at 90
-// requests, which still exceeds 75; hence the backoff below, which is what
-// actually makes a long wait survivable without a key.
+// A 20s poll keeps a full 30-minute wait at 90 status requests, so one long
+// Circle CCTP transfer does not crowd out other callers sharing the address.
+// The backoff below handles the 429s that still happen.
 const DEFAULT_POLL_INTERVAL_MS = 20_000;
 
 // How many unreadable answers in a row before we stop guessing. Low enough
@@ -49,6 +48,8 @@ function v14ChainId(network: string): number {
 
 // ── Supported EVM chains for cross-chain settlement ──────────────────────
 // EVM chain IDs (canonical, used by both viem and LiFi).
+// The registry mainnets that LiFi's https://li.quest/v1/chains lists.
+// botchain, xrplevm and amoy are not listed there, so they are not here.
 export const EVM_CHAINS = Object.freeze({
   polygon: v14ChainId("polygon"),
   bsc: v14ChainId("bnb"),
@@ -56,6 +57,9 @@ export const EVM_CHAINS = Object.freeze({
   optimism: v14ChainId("optimism"),
   base: v14ChainId("base"),
   robinhood: v14ChainId("robinhood"),
+  unichain: v14ChainId("unichain"),
+  arc: v14ChainId("arc"),
+  avalanche: v14ChainId("avalanche"),
 });
 
 export type EvmChainName = keyof typeof EVM_CHAINS;
@@ -92,6 +96,9 @@ export const USDC_NATIVE: Readonly<Record<Exclude<EvmChainName, "robinhood">, `0
   arbitrum: requiredV14Usdc("arbitrum"),
   optimism: requiredV14Usdc("optimism"),
   base: requiredV14Usdc("base"),
+  unichain: requiredV14Usdc("unichain"),
+  arc: requiredV14Usdc("arc"),
+  avalanche: requiredV14Usdc("avalanche"),
   ...(v14Usdc("robinhood") ? { robinhood: v14Usdc("robinhood") } : {}),
 });
 
@@ -250,6 +257,24 @@ const NATIVE_SENTINELS = new Set(["0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", 
 // name a number that empties the wallet through the fee alone.
 const MAX_BRIDGE_GAS = 3_000_000n;
 
+// LiFi's router (the "diamond") on each bridge chain, keyed by chain id. These
+// are trust pins: bridgeExecute() signs only transactions addressed to the
+// router of the chain the wallet is on. Source: `diamondAddress` in
+// https://li.quest/v1/chains. The address is not the same everywhere —
+// Robinhood, Unichain and Arc each have their own — so a new chain needs its own entry,
+// checked against that endpoint; without one, bridging from it is refused.
+const LIFI_ROUTERS: Readonly<Record<number, string>> = Object.freeze({
+  [EVM_CHAINS.polygon]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+  [EVM_CHAINS.bsc]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+  [EVM_CHAINS.arbitrum]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+  [EVM_CHAINS.optimism]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+  [EVM_CHAINS.base]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+  [EVM_CHAINS.robinhood]: "0xb477751b76cf82d00a686a1232f5fcd772414af3",
+  [EVM_CHAINS.unichain]: "0x864b314d4c5a0399368609581d3e8933a63b9232",
+  [EVM_CHAINS.arc]: "0xa4072583658fae592a3506a42431cb6316a8d40b",
+  [EVM_CHAINS.avalanche]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+});
+
 /**
  * Refuse to sign a transaction that does not match the quote it came with.
  *
@@ -270,15 +295,28 @@ const MAX_BRIDGE_GAS = 3_000_000n;
  *   Bridging the native coin sends exactly the amount quoted. More than that
  *   is, again, unquoted.
  *
- *   The destination must be a contract. A router is one; an attacker's wallet
- *   is not, and a plain transfer to an address is the simplest form of this
- *   attack.
+ *   The destination must be LiFi's router on the chain the wallet is on.
+ *   "Any contract" is not enough: the token contract is a contract, and
+ *   `transfer(attacker, balance)` sent to it passes every other check here.
+ *
+ *   The router must have code. If the RPC cannot say, nothing is signed.
  */
 async function assertQuoteMatchesTransaction(
   quote: BridgeQuote,
-  tx: { to: `0x${string}`; value?: string; gasLimit?: string },
+  tx: { to: `0x${string}`; value?: string; gasLimit?: string; chainId: number },
   publicClient: PublicClient
 ): Promise<void> {
+  const router = LIFI_ROUTERS[tx.chainId];
+  if (!router) {
+    throw new AiFinPayError(`bridgeExecute: no LiFi router is pinned for chain ${tx.chainId} — refusing to sign.`);
+  }
+  if (String(tx.to).toLowerCase() !== router) {
+    throw new AiFinPayError(
+      `bridgeExecute: quote sends the transaction to ${tx.to}, which is not the LiFi router ` +
+        `${router} on chain ${tx.chainId} — refusing to sign.`
+    );
+  }
+
   const value = BigInt(tx.value || "0x0");
   const fromToken = String(quote.from?.token ?? "").toLowerCase();
   const quotedAmount = BigInt(quote.from?.amount ?? "0");
@@ -307,10 +345,10 @@ async function assertQuoteMatchesTransaction(
   let code: string | undefined;
   try {
     code = await publicClient.getBytecode({ address: tx.to });
-  } catch {
-    // An RPC that will not answer is not evidence of an attack; let the send
-    // fail on its own terms rather than inventing a security verdict.
-    return;
+  } catch (err) {
+    throw new AiFinPayError(
+      `bridgeExecute: could not confirm that ${tx.to} has code (${String(err)}) — refusing to sign.`
+    );
   }
   if (!code || code === "0x") {
     throw new AiFinPayError(
@@ -382,6 +420,21 @@ export async function bridgeExecute(
 // ── Status polling ───────────────────────────────────────────────────────
 
 /**
+ * How a bridge ended, from LiFi's status and substatus:
+ *   done      DONE/COMPLETED — the requested token arrived.
+ *   partial   DONE/PARTIAL — funds arrived on the destination chain, but as a
+ *             different token from the one quoted.
+ *   refunded  DONE/REFUNDED — funds went back to the sender on the source chain.
+ *   failed    FAILED or INVALID.
+ * Only "done" means the destination holds what was asked for.
+ */
+export interface BridgeArrival {
+  status: "done" | "partial" | "refunded" | "failed";
+  dest_tx?: string;
+  raw: unknown;
+}
+
+/**
  * Poll LiFi's /v1/status for cross-chain arrival. Stargate/Across typically
  * finalise in 30s-3min; Circle CCTP can take 15-25min on Polygon side.
  *
@@ -393,7 +446,7 @@ export async function bridgeWaitForArrival(
     pollIntervalMs?: number;
     timeoutMs?: number;
   } = {}
-): Promise<{ status: "done" | "failed"; dest_tx?: string; raw: unknown }> {
+): Promise<BridgeArrival> {
   const pollMs = opts.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
   const timeoutMs = opts.timeoutMs ?? 30 * 60 * 1000; // 30 min ceiling
   const deadline = Date.now() + timeoutMs;
@@ -428,10 +481,19 @@ export async function bridgeWaitForArrival(
       consecutiveUnreadable = 0;
       const j = (await r.json()) as {
         status?: string;
+        substatus?: string;
         receiving?: { txHash?: string };
       };
       if (j.status === "DONE") {
-        return { status: "done", dest_tx: j.receiving?.txHash, raw: j };
+        if (j.substatus === "COMPLETED") return { status: "done", dest_tx: j.receiving?.txHash, raw: j };
+        if (j.substatus === "PARTIAL") return { status: "partial", dest_tx: j.receiving?.txHash, raw: j };
+        if (j.substatus === "REFUNDED") return { status: "refunded", raw: j };
+        // An end state we cannot classify is not a delivery.
+        throw new AiFinPayError(
+          `bridgeWaitForArrival: LiFi reports ${sourceTxHash} DONE with unrecognised substatus ` +
+            `${JSON.stringify(j.substatus)}; not treating it as delivered. ` +
+            `Check it at https://scan.li.fi/tx/${sourceTxHash}`
+        );
       }
       if (j.status === "FAILED" || j.status === "INVALID") {
         return { status: "failed", raw: j };
@@ -455,8 +517,8 @@ export async function bridgeWaitForArrival(
           `${r.status} ${consecutiveUnreadable} times in a row. This is a failure to observe ` +
           `the transfer, NOT evidence that it failed: the funds may already have arrived. ` +
           (r.status === 429
-            ? `LiFi rate-limits callers without an API key to 75 requests per two hours; ` +
-              `raise pollIntervalMs or configure a key. `
+            ? `LiFi is rate-limiting this caller (see the ratelimit-* response headers and ` +
+              `https://docs.li.fi/api-reference/rate-limits); raise pollIntervalMs. `
             : ``) +
           `Check it directly at https://scan.li.fi/tx/${sourceTxHash}`
       );

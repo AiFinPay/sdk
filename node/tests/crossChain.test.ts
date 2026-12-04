@@ -217,6 +217,24 @@ describe("bridge token decimals", () => {
 //
 // These assert the distinction the old code could not make: refusing to answer
 // and answering "not yet" are different facts.
+describe("bridge chains follow LiFi support", () => {
+  // Registry mainnets that LiFi's /v1/chains lists. botchain, xrplevm and amoy
+  // are absent there, so they are not bridge chains.
+  it("covers every LiFi-supported registry mainnet and nothing else", () => {
+    expect(Object.keys(EVM_CHAINS).sort()).toEqual(
+      ["arbitrum", "arc", "avalanche", "base", "bsc", "optimism", "polygon", "robinhood", "unichain"].sort()
+    );
+    expect(EVM_CHAINS).toMatchObject({ unichain: 130, arc: 5042, avalanche: 43114 });
+  });
+
+  it("uses the registry's 6-decimal USDC on the new chains", () => {
+    for (const chain of ["unichain", "arc", "avalanche"] as const) {
+      expect(USDC_NATIVE[chain]).toMatch(/^0x[0-9a-fA-F]{40}$/);
+      expect(bridgeTokenDecimals(chain, USDC_NATIVE[chain])).toBe(6);
+    }
+  });
+});
+
 describe("bridgeWaitForArrival under a rate limit", () => {
   const TX = ("0x" + "ab".repeat(32)) as `0x${string}`;
 
@@ -238,7 +256,7 @@ describe("bridgeWaitForArrival under a rate limit", () => {
 
     // and it says why, and where to look, rather than declaring a failure
     await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(
-      /RATE LIMIT|75 requests per two hours/
+      /rate-limiting this caller/
     );
 
     // it also stops early rather than spending the whole window on 429s
@@ -258,13 +276,41 @@ describe("bridgeWaitForArrival under a rate limit", () => {
     globalThis.fetch = (async () => {
       n += 1;
       if (n <= 2) return answer(429, {}, { "retry-after": "0" });
-      return answer(200, { status: "DONE", receiving: { txHash: "0xdest" } });
+      return answer(200, { status: "DONE", substatus: "COMPLETED", receiving: { txHash: "0xdest" } });
     }) as typeof fetch;
 
     const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
     const out = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 10_000 });
     expect(out.status).toBe("done");
     expect(out.dest_tx).toBe("0xdest");
+  });
+
+  it("DONE/REFUNDED is reported as refunded, not as delivered", async () => {
+    // The funds went back to the sender on the source chain. Reporting "done"
+    // sends the agent to pay on the destination with money that is not there.
+    globalThis.fetch = (async () =>
+      answer(200, { status: "DONE", substatus: "REFUNDED", receiving: { txHash: "0xrefund" } })) as typeof fetch;
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
+    const out = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 });
+    expect(out.status).toBe("refunded");
+    expect(out.dest_tx).toBeUndefined();
+  });
+
+  it("DONE/PARTIAL is reported as partial: something arrived, but not the token asked for", async () => {
+    globalThis.fetch = (async () =>
+      answer(200, { status: "DONE", substatus: "PARTIAL", receiving: { txHash: "0xdest" } })) as typeof fetch;
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
+    const out = await bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 });
+    expect(out.status).toBe("partial");
+    expect(out.dest_tx).toBe("0xdest");
+  });
+
+  it("DONE without a known substatus is not taken as delivered", async () => {
+    globalThis.fetch = (async () => answer(200, { status: "DONE", receiving: { txHash: "0xdest" } })) as typeof fetch;
+    const { bridgeWaitForArrival } = await import("../src/bridge/crossChain.js");
+    await expect(bridgeWaitForArrival(TX, { pollIntervalMs: 1, timeoutMs: 5_000 })).rejects.toThrow(
+      /unrecognised substatus/
+    );
   });
 
   it("a sustained network failure surfaces instead of being swallowed", async () => {

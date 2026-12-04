@@ -13,6 +13,11 @@ from the corresponding CI or payment artifacts.
   `settlementPin` option and the v1.2 resolver fallback. Ethereum mainnet,
   `USDC_BRIDGED` and x402 Base Sepolia are removed. It moves to
   `@solana/web3.js` 3 and `@noble` 2. See [node/CHANGELOG.md](node/CHANGELOG.md).
+- The LiFi bridge signs only transactions sent to LiFi's pinned router, refuses
+  when the router's code cannot be read, and reports refunded and partial
+  bridges as such instead of as delivered.
+- LiFi bridging adds Unichain, Arc and Avalanche, the registry mainnets that
+  LiFi supports.
 - `@aifinpay/mcp` builds against the published agent and is unchanged; its
   `agent_call` tool keeps working because `call()` is kept.
 

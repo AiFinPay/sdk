@@ -28,8 +28,32 @@ Breaking:
 - Move to `@solana/web3.js` 3, `@noble/curves` 2 and `@noble/hashes` 2.
   `executeSolanaV14Settlement` takes a web3.js 3 `Keypair`.
 
+- `bridgeWaitForArrival` returns `BridgeArrival`, whose `status` adds
+  `"partial"` and `"refunded"`. Before, a LiFi `DONE` result counted as
+  delivered whatever its substatus. `DONE/REFUNDED`, where the funds went back
+  to the sender on the source chain, and `DONE/PARTIAL`, where a different
+  token arrived, both came back as `"done"`. Only `DONE/COMPLETED` is `"done"`
+  now. Any other substatus throws instead of being taken as delivered.
+
+Security:
+
+- `bridgeExecute` signs only a transaction addressed to LiFi's router on the
+  chain the wallet is on. The routers are pinned per chain id from LiFi's
+  `/v1/chains` `diamondAddress`; Robinhood Chain's differs from the others. The
+  old check, "the destination has code", let through `transfer(attacker, …)`
+  sent to the token contract itself, because a token is a contract.
+- `bridgeExecute` refuses to sign when the RPC cannot return the router's
+  bytecode. Before, it skipped the check and signed.
+
 Other changes:
 
+- Bridge chains follow LiFi's `/v1/chains`: `EVM_CHAINS` and `USDC_NATIVE`
+  add `unichain`, `arc` and `avalanche`, each with its registry USDC and
+  pinned LiFi router. botchain, xrplevm and amoy are not LiFi chains and stay
+  out.
+- The `bridgeWaitForArrival` rate-limit message and comments follow LiFi's
+  rate-limit docs: the 75-per-two-hours keyless limit applies to `/quote`, and
+  `/status` is not on that list.
 - Source is split into `config/`, `lib/`, `deployments/`, `settlement/`,
   `aifp1/`, `agent/` and `bridge/`; the large AIFP-1, agent and Aptos/NEAR
   modules are split by concern. The `.` and `./wallet` exports and every

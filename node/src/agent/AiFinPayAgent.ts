@@ -65,6 +65,7 @@ import {
   usdcToBaseUnits,
   type BridgeQuote,
   type BridgeReceipt,
+  type BridgeArrival,
   type BridgeQuoteOptions,
   type EvmChainName,
 } from "../bridge/crossChain.js";
@@ -902,7 +903,7 @@ export class AiFinPayAgent {
   async bridgeWaitForArrival(
     sourceTxHash: `0x${string}`,
     opts: { pollIntervalMs?: number; timeoutMs?: number } = {}
-  ): Promise<{ status: "done" | "failed"; dest_tx?: string; raw: unknown }> {
+  ): Promise<BridgeArrival> {
     return bridgeWaitForArrival(sourceTxHash, opts);
   }
 

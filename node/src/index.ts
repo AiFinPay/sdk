@@ -183,7 +183,13 @@ export {
 
 // ── Cross-chain orchestration ─────────────────────────────────────────────
 export { bridgeQuote, bridgeExecute, bridgeWaitForArrival, EVM_CHAINS, USDC_NATIVE } from "./bridge/crossChain.js";
-export type { BridgeQuote, BridgeReceipt, BridgeQuoteOptions, EvmChainName } from "./bridge/crossChain.js";
+export type {
+  BridgeQuote,
+  BridgeReceipt,
+  BridgeArrival,
+  BridgeQuoteOptions,
+  EvmChainName,
+} from "./bridge/crossChain.js";
 
 export { SDK_VERSION, SDK_USER_AGENT } from "./config/version.js";
 
