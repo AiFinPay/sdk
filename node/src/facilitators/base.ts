@@ -1,4 +1,4 @@
-import type { Agent } from "../agent.js";
+import type { Agent } from "../agent/base.js";
 
 export interface PayOptions {
   /** Refuse to pay if the facilitator wants more than this. Undefined = no cap. */

@@ -14,7 +14,6 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE = "@aifinpay/deployments";
 const ARTIFACTS = [
-  "registry/splitter/evm/v1.3/deployments.json",
   "registry/splitter/evm/v1.4/deployments.json",
   "registry/splitter/solana/deployments.json",
 ];

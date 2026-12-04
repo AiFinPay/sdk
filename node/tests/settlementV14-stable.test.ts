@@ -1,4 +1,4 @@
-import { PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/paymentChains.js";
+import { PAYMENT_CHAINS, paymentStableAsset, type PaymentChain } from "../src/config/paymentChains.js";
 // v1.4 settleStable execution: approve exactly the gross, then settle.
 //
 // A token quote needs two transactions. The approval moves no funds and is
@@ -21,7 +21,7 @@ import {
   routeIdOf,
   type V14SettlementCall,
   type V14ExecutionContext,
-} from "../src/settlementV14.js";
+} from "../src/settlement/evm.js";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
 
 vi.mock("../src/generated/v14Deployments.generated.js", async (importOriginal) => {

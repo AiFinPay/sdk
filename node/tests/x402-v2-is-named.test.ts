@@ -6,16 +6,20 @@
 // EIP-3009 TransferWithAuthorization.
 
 import { describe, it, expect } from "vitest";
-import type { Agent } from "../src/agent.js";
+import type { Agent } from "../src/agent/base.js";
 import { detectFacilitator } from "../src/facilitators/detect.js";
 import { StandardX402Facilitator } from "../src/facilitators/standard-x402.js";
-import { UnsupportedFacilitatorError } from "../src/errors.js";
+import { UnsupportedFacilitatorError } from "../src/lib/errors.js";
+import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
+
+// Testnet USDC read from the registry, not pinned here.
+const AMOY = V14_DEPLOYMENTS.amoy!;
 
 const requirement = {
   scheme: "exact",
-  network: "eip155:84532",
+  network: `eip155:${AMOY.chainId}`,
   amount: "10000",
-  asset: "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  asset: AMOY.splitter.usdc,
   payTo: "0x209693Bc6afc0C5328bA36FaF03C514EF312287C",
   maxTimeoutSeconds: 300,
   extra: { name: "USDC", version: "2", decimals: 6 },
@@ -56,6 +60,20 @@ function fakeAgent(captured: Array<Record<string, unknown>> = []): Agent {
 }
 
 describe("standard x402 version 2", () => {
+  it.each(["eip155:1", "ethereum", "mainnet"])(
+    "refuses Ethereum mainnet offers (%s) before signing",
+    async (network) => {
+      const facilitator = new StandardX402Facilitator();
+      const req = { ...requirement, network, asset: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" };
+      const response = network.startsWith("eip155:")
+        ? v2Response([req])
+        : Response.json({ x402Version: 1, accepts: [{ ...req, maxAmountRequired: req.amount }] }, { status: 402 });
+      const captured: Array<Record<string, unknown>> = [];
+      await expect(facilitator.buildAuth(response, fakeAgent(captured), { maxAmountUsd: 0.02 })).rejects.toThrow();
+      expect(captured).toHaveLength(0);
+    }
+  );
+
   it("detects a v2 PAYMENT-REQUIRED response before the Coinbase compatibility adapter", async () => {
     expect(await StandardX402Facilitator.detect(v2Response())).toBe(true);
     expect(StandardX402Facilitator.isUnsupportedV2(v2Response())).toBe(false);
@@ -94,7 +112,7 @@ describe("standard x402 version 2", () => {
       primaryType: string;
       message: Record<string, unknown>;
     };
-    expect(typed.domain.chainId).toBe(84532);
+    expect(typed.domain.chainId).toBe(AMOY.chainId);
     expect(typed.domain.verifyingContract).toBe(requirement.asset);
     expect(typed.domain.name).toBe("USDC");
     expect(typed.domain.version).toBe("2");
@@ -161,7 +179,7 @@ describe("standard x402 version 2", () => {
                 accepts: [
                   {
                     ...req,
-                    network: change.network ? "polygon" : "base-sepolia",
+                    network: change.network ? "polygon" : "polygon-amoy",
                     maxAmountRequired: req.amount,
                   },
                 ],

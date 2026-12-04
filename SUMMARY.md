@@ -12,7 +12,7 @@ AiFinPay — інфраструктура платежів і монетизац
 | MCP tools та payment gates | [server.ts](mcp/src/server.ts), [config.ts](mcp/src/config.ts), [налаштування](mcp/README.md) |
 | Node payment API | [інструкції та recovery](node/PAYMENT_RECEIPTS.md) |
 | Python payment API | [Python README](python/README.md) |
-| Мережі й активи | [Node descriptors](node/src/paymentChains.ts), [Python descriptors](python/aifinpay/payment_chains.py) |
+| Мережі й активи | [Node descriptors](node/src/config/paymentChains.ts), [Python descriptors](python/aifinpay/payment_chains.py) |
 | Deployment pins і provenance | [реєстр](deployments/registry/splitter/INDEX.md) |
 | Архітектура | [ARCHITECTURE](ARCHITECTURE.md), [ADR](docs/adr/) |
 | Перевірки та їх результати | Тести відповідного пакета, workflow та артефакти конкретного CI run |

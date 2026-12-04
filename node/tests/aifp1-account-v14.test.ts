@@ -6,41 +6,40 @@ import bs58 from "bs58";
 import { deriveWallet } from "@aifinpay/wallet";
 import { privateKeyToAccount } from "viem/accounts";
 import fixture from "./fixtures/account-v14-backend-quotes.json";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { MemorySpendLedger, FileSpendLedger } from "../src/spendLedger.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { MemorySpendLedger, FileSpendLedger } from "../src/agent/spendLedger.js";
 import {
   Aifp1AccountRevertedError,
   Aifp1PayError,
   Aifp1QuoteError,
-  Aifp1ReceiptCache,
   Aifp1SettlementUnsupportedError,
-  aifp1Fetch,
-  describeQuote,
+} from "../src/aifp1/errors.js";
+import { Aifp1ReceiptCache } from "../src/aifp1/receiptCache.js";
+import { aifp1Fetch } from "../src/aifp1/fetch.js";
+import { describeQuote, type Aifp1Quote } from "../src/aifp1/types.js";
+import {
   isAifp1AccountRecovery,
-  MemoryMerchantPinStore,
   paymentBudgetBinding,
   recoverAifp1Payment,
   type Aifp1AccountPaymentRecovery,
-  type Aifp1Deps,
-  type Aifp1FetchOptions,
-  type Aifp1Quote,
-} from "../src/aifp1.js";
+} from "../src/aifp1/recovery.js";
+import { MemoryMerchantPinStore } from "../src/aifp1/merchantPins.js";
+import { type Aifp1Deps, type Aifp1FetchOptions } from "../src/aifp1/options.js";
+import { AccountV14Error, type AccountV14Family, type AccountV14Prepared } from "../src/settlement/account/types.js";
+import { accountV14InventoryPin } from "../src/settlement/account/quote.js";
+import { accountV14SignerFromSeed, type AccountV14Plan } from "../src/settlement/account/execute.js";
 import {
-  AccountV14Error,
-  accountV14InventoryPin,
-  accountV14SignerFromSeed,
   aptosAddressFromPublicKey,
   aptosV14Digest,
   aptosSigningMessage,
   aptosTransactionHash,
   encodeAptosSignedTransaction,
+} from "../src/settlement/account/aptos.js";
+import {
   encodeNearSignedTransaction,
   nearPublicKeyString,
   nearTransactionHash,
-  type AccountV14Family,
-  type AccountV14Plan,
-  type AccountV14Prepared,
-} from "../src/settlementAccountV14.js";
+} from "../src/settlement/account/near.js";
 
 const SEED = Buffer.alloc(32, 7);
 const signers = {
@@ -95,7 +94,8 @@ function freshPlan(family: AccountV14Family, feeUnits: bigint): AccountV14Plan {
 
 /** Signs a real transaction for the fixture quote, the way the executor does. */
 async function preparedFor(family: AccountV14Family): Promise<AccountV14Prepared> {
-  const { encodeAptosRawTransaction, encodeNearTransaction } = await import("../src/settlementAccountV14.js");
+  const { encodeAptosRawTransaction } = await import("../src/settlement/account/aptos.js");
+  const { encodeNearTransaction } = await import("../src/settlement/account/near.js");
   const call = (fixture[family] as any).settlement_call;
   const signer = signers[family];
   if (family === "aptos") {
@@ -286,8 +286,8 @@ function harness(family: AccountV14Family, over: { quote?: (q: any) => void; led
 }
 
 // NEAR testnet is disabled in the registry; these flows run Aptos through the gate and NEAR by mocking only the flag.
-vi.mock("../src/accountDeploymentResolver.js", async (original) => {
-  const actual = await original<typeof import("../src/accountDeploymentResolver.js")>();
+vi.mock("../src/deployments/account.js", async (original) => {
+  const actual = await original<typeof import("../src/deployments/account.js")>();
   return {
     ...actual,
     resolveNearDeployment: (options: any) => ({ ...actual.getNearDeployment(options) }),
@@ -318,7 +318,7 @@ describe("aifp1Fetch with accountV14", () => {
       expect(h.seen.payBody.chain).toBe(family);
       expect(auth.payer).toBe(signers[family].address);
       expect(auth.public_key).toBe(h.deps.paymentPublicKey);
-      const { paymentAuthorizationMessage } = await import("../src/aifp1.js");
+      const { paymentAuthorizationMessage } = await import("../src/aifp1/pay.js");
       const message = paymentAuthorizationMessage({
         quote: h.quote,
         apiBase: API,
@@ -1045,7 +1045,7 @@ describe("AiFinPayAgent", () => {
     expect(seen.pay.agent_id).toBe(payer);
     const publicKey = Buffer.from(seen.pay.payment_authorization.public_key.slice(2), "hex");
     expect(aptosAddressFromPublicKey(publicKey)).toBe(payer);
-    const { paymentAuthorizationMessage, idempotencyKeyFor } = await import("../src/aifp1.js");
+    const { paymentAuthorizationMessage, idempotencyKeyFor } = await import("../src/aifp1/pay.js");
     const message = paymentAuthorizationMessage({
       quote,
       apiBase: API,

@@ -3,11 +3,11 @@
 The repository contains independently built and published packages, with no root
 build orchestrator. Package instructions and lockfiles are authoritative.
 
-- `node/src/unifiedAgent.ts` provides the public agent facade and wallet/budget
+- `node/src/agent/AiFinPayAgent.ts` provides the public agent facade and wallet/budget
   integration. `aifp1.ts` owns HTTP 402 negotiation, batch purchases, receipt
   verification, receipt reuse, and payment recovery context.
 - `node/src/settlement*.ts` separates HTTP invoice retrieval, validation, and
-  on-chain execution. `settlementV14.ts` validates signed v1.4 quote structs;
+  on-chain execution. `settlement/evm.ts` validates signed v1.4 quote structs;
   execution support must independently establish deployment trust.
 - `deployments/` supplies canonical deployment metadata and
   `deployments/src/reference/payment-deployments.schema.json` for its EVM,
@@ -39,13 +39,13 @@ Decision provenance: [ADR 0001](docs/adr/0001-v14-public-payment.md).
 
 The conditional Solana extension retains these boundaries. Separate owner
 `solanaV14` options and the exact packaged IDL drive Node
-`settlementSolanaV14.ts` and Python `settlement_solana_v14.py`; the ordinary
+`settlement/solana.ts` and Python `settlement_solana_v14.py`; the ordinary
 `fetchPaid`/`fetch_paid` facade dispatches them. Local Ed25519 proofs, exact SOL9
 and classic SPL6 amounts, fee/rent preflight and same-signature recovery share the
 existing private wallet ledger. Failure-only fee accounting is canonical-proof
 bound and atomic; it cannot refund successful spending. Public history/quota
 preserve payer case and select cluster/program independently. Availability is
-enforced by [the resolver](node/src/solanaDeploymentResolver.ts) using generated
+enforced by [the resolver](node/src/deployments/solana.ts) using generated
 registry metadata. Source checks, deployed ELF/governance and funded acceptance
 are separate. See [ADR0004](docs/adr/0004-solana-payment-flow.md).
 

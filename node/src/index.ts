@@ -1,10 +1,10 @@
 /**
  * AiFinPay agent SDK — Unified Agent Economy layer for AI agents.
  *
- * Production-RC note: new value movement must use the canonical v1.3
- * SettlementClient / executeSettlementInvoice flow. Production signing
- * additionally requires an independently trusted deployment pin; a
- * backend-provided address/hash alone is never sufficient authority.
+ * Value movement uses the v1.4 settlement executors (EVM, Solana, Aptos,
+ * NEAR). Production signing requires an owner-authorized deployment from the
+ * registry; a backend-provided address/hash alone is never sufficient
+ * authority.
  */
 
 // ── AIFP-3 global Agent Passport ─────────────────────────────────────────
@@ -20,7 +20,7 @@ export {
   confirmAgentPassportWalletBinding,
   verifyAgentPassportIssuerSignature,
   agentPassportWallet,
-} from "./agentPassport.js";
+} from "./agent/passport.js";
 export type {
   AgentPassportNetwork,
   AgentPassportChainFamily,
@@ -31,51 +31,16 @@ export type {
   AgentPassportIdentity,
   AgentPassportHolderKeypair,
   AgentPassportWalletChallenge,
-} from "./agentPassport.js";
+} from "./agent/passport.js";
 
-// ── Canonical route-specific v1.3 settlement ─────────────────────────────
-export {
-  SettlementClient,
-  SettlementProtocolError,
-  SettlementConfirmationPendingError,
-  validateSettlementInvoice,
-  validateTrustedSettlementRoutePin,
-  verifySettlementRouteOnChain,
-  executeSettlementInvoice,
-  SETTLEMENT_CHAIN_IDS,
-  SETTLEMENT_EXPECTED_BPS,
-} from "./settlement.js";
-// Thrown by SettlementClient for transport failures (timeout, refused redirect,
-// oversized response) — export it so callers can tell those from protocol errors.
-export { SettlementHttpError } from "./settlementHttp.js";
-export * from "./settlementV14.js";
-export type {
-  SettlementRouteClass,
-  SettlementClientOptions,
-  SettlementEvmNetwork,
-  SettlementRoute,
-  TrustedSettlementRoutePin,
-  TrustedSettlementRouteRegistry,
-  SettlementInvoiceInput,
-  SettlementInvoice,
-  NativeSettlementInvoice,
-  StableSettlementInvoice,
-  SettlementExecution,
-} from "./settlement.js";
-
-// ── Unified surface (Phase 1+ / legacy callers remain source-compatible) ──
-export {
-  SPLITTER_ROUTES,
-  SPLITTER_GOVERNANCE,
-  SPLITTER_REGISTRY_SOURCE,
-  resolveSplitterRoute,
-  resolveSettlingSplitterRoute,
-  UnknownSplitterRouteError,
-  SplitterRouteNotSettlingError,
-} from "./splitterRoutes.js";
-export type { SplitterRoute, SplitterRouteChain, SplitterRouteKey, SplitterRouteDeployment } from "./splitterRoutes.js";
-export { botchain, robinhood, xrplevm } from "./chains.js";
-export { arc, arcTestnet } from "./chains.js";
+// ── Settlement errors and transport ──────────────────────────────────────
+export { SettlementProtocolError, SettlementConfirmationPendingError } from "./settlement/errors.js";
+// Thrown for transport failures (timeout, refused redirect, oversized
+// response) — export it so callers can tell those from protocol errors.
+export { SettlementHttpError } from "./lib/settlementHttp.js";
+export * from "./settlement/evm.js";
+export { botchain, robinhood, xrplevm } from "./config/chains.js";
+export { arc, arcTestnet } from "./config/chains.js";
 
 // ── Environment & protocol-version resolver (AIFINP-223) ─────────────────
 export {
@@ -86,14 +51,14 @@ export {
   VersionUnavailableError,
   DeploymentDisabledError,
   NoDeploymentError,
-} from "./deploymentResolver.js";
+} from "./deployments/evm.js";
 export type {
   SdkEnvironment,
   ProtocolVersion,
   RequestedVersion,
   ResolveDeploymentOptions,
   ResolvedDeployment,
-} from "./deploymentResolver.js";
+} from "./deployments/evm.js";
 export { V14_DEPLOYMENTS, V14_DEPLOYMENTS_SOURCE, V14_DEV_NETWORKS } from "./generated/v14Deployments.generated.js";
 export type { V14Deployment, V14Asset, V14Splitter, V14Safe } from "./generated/v14Deployments.generated.js";
 
@@ -103,16 +68,15 @@ export {
   isSolanaV14Available,
   UnsupportedSolanaDevNetworkError,
   SolanaVersionUnavailableError,
-  SolanaV12UnavailableError,
   SolanaDeploymentDisabledError,
   NoSolanaDeploymentError,
-} from "./solanaDeploymentResolver.js";
+} from "./deployments/solana.js";
 export type {
   SolanaProtocolVersion,
   SolanaRequestedVersion,
   ResolveSolanaDeploymentOptions,
   ResolvedSolanaDeployment,
-} from "./solanaDeploymentResolver.js";
+} from "./deployments/solana.js";
 export {
   SOLANA_V14_DEPLOYMENTS,
   SOLANA_V14_DEPLOYMENTS_SOURCE,
@@ -127,35 +91,34 @@ export {
   resolveAptosDeployment,
   resolveNearDeployment,
   AccountDeploymentResolverError,
-} from "./accountDeploymentResolver.js";
+} from "./deployments/account.js";
 export type {
   AccountChainFamily,
   AccountRequestedVersion,
   ResolveAccountDeploymentOptions,
-} from "./accountDeploymentResolver.js";
+} from "./deployments/account.js";
+export { AccountV14Error } from "./settlement/account/types.js";
+export { accountV14Rpc } from "./settlement/account/rpc.js";
 export {
-  AccountV14Error,
-  accountV14Rpc,
   accountV14SignerFromSeed,
-  authorizedAccountV14Pin,
-  validateAccountV14Quote,
   prepareAccountV14Settlement,
   executeAccountV14Settlement,
   assertPreparedAccountV14Recovery,
   readAccountV14Revert,
-} from "./settlementAccountV14.js";
+} from "./settlement/account/execute.js";
+export { authorizedAccountV14Pin, validateAccountV14Quote } from "./settlement/account/quote.js";
 export type {
   AccountV14Family,
   AccountV14Network,
   AccountV14Pin,
-  AccountV14Plan,
   AccountV14Prepared,
-  AccountV14Rpc,
   AccountV14Signer,
   AccountV14SettlementCall,
   AptosV14SettlementCall,
   NearV14SettlementCall,
-} from "./settlementAccountV14.js";
+} from "./settlement/account/types.js";
+export type { AccountV14Plan } from "./settlement/account/execute.js";
+export type { AccountV14Rpc } from "./settlement/account/rpc.js";
 export { APTOS_V14_DEPLOYMENTS, APTOS_V14_DEPLOYMENTS_SOURCE } from "./generated/aptosV14Deployments.generated.js";
 export type { AptosV14Deployment, AptosNetwork } from "./generated/aptosV14Deployments.generated.js";
 export { NEAR_V14_DEPLOYMENTS, NEAR_V14_DEPLOYMENTS_SOURCE } from "./generated/nearV14Deployments.generated.js";
@@ -163,22 +126,17 @@ export type { NearV14Deployment, NearNetwork } from "./generated/nearV14Deployme
 export { TRON_V14_DEPLOYMENTS, TRON_V14_DEPLOYMENTS_SOURCE } from "./generated/tronV14Deployments.generated.js";
 export type { TronV14Deployment } from "./generated/tronV14Deployments.generated.js";
 
-export { AiFinPayAgent, SPLITTER_DEPLOYMENTS, paymentIdFor } from "./unifiedAgent.js";
+export { AiFinPayAgent } from "./agent/AiFinPayAgent.js";
 export type {
   AiFinPayAgentOptions,
   CallOptions,
   ChainId,
-  SplitterChainName,
-  SplitterDeployment,
-  AnyEvmChainName,
   ProviderEntry,
   BalanceSnapshot,
-  ReputationSnapshot,
   BudgetCaps,
-  SessionHandle,
-  SessionReceipt,
   NetworkAgent,
-} from "./unifiedAgent.js";
+} from "./agent/types.js";
+export type { AnyEvmChainName } from "./agent/evmChains.js";
 export {
   ProviderUnknownError,
   WrongChainBalanceError,
@@ -186,38 +144,28 @@ export {
   BudgetCapExceededError,
   SettlementError,
   SessionExpiredError,
-} from "./unifiedAgent.js";
+} from "./agent/errors.js";
 
 // ── AIFP-1 merchant paywall (gateway.aifinpay.io) ────────────────────────
-export {
-  aifp1Fetch,
-  Aifp1ReceiptCache,
-  MemoryMerchantPinStore,
-  FileMerchantPinStore,
-  scopeCovers,
-  prefixHint,
-  parseGatewayUrl,
-  idempotencyKeyFor,
-  paymentAuthorizationMessage,
-  recoverAifp1Payment,
-  describeQuote,
-} from "./aifp1.js";
+export { aifp1Fetch } from "./aifp1/fetch.js";
+export { Aifp1ReceiptCache } from "./aifp1/receiptCache.js";
+export { MemoryMerchantPinStore, FileMerchantPinStore } from "./aifp1/merchantPins.js";
+export { scopeCovers, prefixHint, parseGatewayUrl } from "./aifp1/scope.js";
+export { idempotencyKeyFor, paymentAuthorizationMessage } from "./aifp1/pay.js";
+export { recoverAifp1Payment } from "./aifp1/recovery.js";
+export { describeQuote } from "./aifp1/types.js";
+export type { Aifp1PaymentRecovery, Aifp1PaymentSigner } from "./aifp1/recovery.js";
 export type {
-  Aifp1PaymentRecovery,
-  Aifp1PaymentSigner,
   Aifp1Scope,
   Aifp1Challenge,
   Aifp1Quote,
   Aifp1PayResult,
   CryptoPaymentMetadata,
-  Aifp1CachedReceipt,
-  Aifp1MerchantPinStore,
-  Aifp1FetchOptions,
-  Aifp1FlowEvent,
-  Aifp1V14Chain,
-  Aifp1Deps,
   QuoteSummary,
-} from "./aifp1.js";
+} from "./aifp1/types.js";
+export type { Aifp1CachedReceipt } from "./aifp1/receiptCache.js";
+export type { Aifp1MerchantPinStore } from "./aifp1/merchantPins.js";
+export type { Aifp1FetchOptions, Aifp1FlowEvent, Aifp1V14Chain, Aifp1Deps } from "./aifp1/options.js";
 export {
   Aifp1Error,
   Aifp1QuoteError,
@@ -228,24 +176,23 @@ export {
   Aifp1MerchantChangedError,
   Aifp1GatewayRetiredError,
   Aifp1ActiveReceiptError,
-} from "./aifp1.js";
+} from "./aifp1/errors.js";
 
 // ── Cross-chain orchestration ─────────────────────────────────────────────
-export {
-  bridgeQuote,
-  bridgeExecute,
-  bridgeWaitForArrival,
-  EVM_CHAINS,
-  USDC_NATIVE,
-  USDC_BRIDGED,
-} from "./crossChain.js";
-export type { BridgeQuote, BridgeReceipt, BridgeQuoteOptions, EvmChainName } from "./crossChain.js";
+export { bridgeQuote, bridgeExecute, bridgeWaitForArrival, EVM_CHAINS, USDC_NATIVE } from "./bridge/crossChain.js";
+export type {
+  BridgeQuote,
+  BridgeReceipt,
+  BridgeArrival,
+  BridgeQuoteOptions,
+  EvmChainName,
+} from "./bridge/crossChain.js";
 
-export { SDK_VERSION, SDK_USER_AGENT } from "./version.js";
+export { SDK_VERSION, SDK_USER_AGENT } from "./config/version.js";
 
 // ── Legacy chain-aware public API (back-compat only) ─────────────────────
-export { Agent, AGENT_FRAMEWORKS } from "./agent.js";
-export type { AgentFramework, AgentOptions, Invoice, PayInit } from "./agent.js";
+export { Agent, AGENT_FRAMEWORKS } from "./agent/base.js";
+export type { AgentFramework, AgentOptions, PayInit } from "./agent/base.js";
 export {
   AiFinPayError,
   FacilitatorNotImplementedError,
@@ -255,8 +202,8 @@ export {
   UnsupportedFacilitatorError,
   X402Error,
   toSafeError,
-} from "./errors.js";
-export type { SafeErrorShape } from "./errors.js";
+} from "./lib/errors.js";
+export type { SafeErrorShape } from "./lib/errors.js";
 /** @deprecated Legacy x402 facilitators — use AIFP-1/AIFP-2 settlement instead */
 export { AiFinPayFacilitator, CoinbaseX402Facilitator, REGISTERED, detectFacilitator } from "./facilitators/index.js";
 /** @deprecated Legacy x402 facilitators — use AIFP-1/AIFP-2 settlement instead */
@@ -274,13 +221,13 @@ export {
   type QuoteAdmission,
   MemorySpendLedger,
   FileSpendLedger,
-} from "./spendLedger.js";
+} from "./agent/spendLedger.js";
 
 export * from "./wallet.js";
-export { evmPrivateKeyWallet, eip1193Wallet, viemWalletClientWallet } from "./agentWallet.js";
-export type { AgentWallet, Eip1193Provider, EvmWalletClient } from "./agentWallet.js";
-export { getAgentHistory, getQuota, AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "./agentHistory.js";
-export type { AgentHistoryOptions, QuotaOptions, QuotaBatch, QuotaSummary } from "./agentHistory.js";
+export { evmPrivateKeyWallet, eip1193Wallet, viemWalletClientWallet } from "./agent/wallet.js";
+export type { AgentWallet, Eip1193Provider, EvmWalletClient } from "./agent/wallet.js";
+export { getAgentHistory, getQuota, AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "./agent/history.js";
+export type { AgentHistoryOptions, QuotaOptions, QuotaBatch, QuotaSummary } from "./agent/history.js";
 // Verified native v1.4 execution and read-only quote inspection.
 export {
   executeV14Settlement,
@@ -289,21 +236,21 @@ export {
   V14SettlementError,
   routeIdOf,
   assertPreparedV14Recovery,
-} from "./settlementV14.js";
-export type { V14ExecutionContext, V14SettlementCall, V14Quote, V14ValidateOptions } from "./settlementV14.js";
+} from "./settlement/evm.js";
+export type { V14ExecutionContext, V14SettlementCall, V14Quote, V14ValidateOptions } from "./settlement/evm.js";
 
 // Independent chain/native/gas/token descriptors, without activation authority.
-export { PAYMENT_CHAINS, nativePayable, paymentChain, paymentStableAsset } from "./paymentChains.js";
-export type { PaymentChain } from "./paymentChains.js";
+export { PAYMENT_CHAINS, nativePayable, paymentChain, paymentStableAsset } from "./config/paymentChains.js";
+export type { PaymentChain } from "./config/paymentChains.js";
 
 // Solana v1.4 codecs/preflight are inventory-aware; public payment availability
 // stays subject to the canonical registry gate.
-export * from "./settlementSolanaV14.js";
+export * from "./settlement/solana.js";
 export type {
   Aifp1EvmPaymentRecovery,
   Aifp1SolanaPaymentRecovery,
   Aifp1AccountPaymentRecovery,
   Aifp1SettlementChain,
   Aifp1RecoveryOptions,
-} from "./aifp1.js";
-export { solanaQuoteAuthorizationMessage } from "./aifp1.js";
+} from "./aifp1/recovery.js";
+export { solanaQuoteAuthorizationMessage } from "./aifp1/quote.js";

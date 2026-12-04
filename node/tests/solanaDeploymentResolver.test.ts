@@ -1,15 +1,13 @@
 // AIFINP-224 — Solana environment & protocol-version resolver. Static-shape
 // tests, no network calls. Every program id the resolver returns was read from
 // the solana-contract deploy logs/IDL; here we only assert the SELECTION logic
-// (which version, which environment, which errors), and the Solana-specific
-// "no v1.2 fallback" behaviour that distinguishes it from the EVM resolver.
+// (which version, which environment, which errors).
 import { describe, expect, it } from "vitest";
 import {
   resolveSolanaDeployment,
   isSolanaV14Available,
   UnsupportedSolanaDevNetworkError,
   SolanaVersionUnavailableError,
-  SolanaV12UnavailableError,
   SolanaDeploymentDisabledError,
   NoSolanaDeploymentError,
   DeploymentResolverError,
@@ -122,21 +120,10 @@ describe("resolveSolanaDeployment — explicit version selection", () => {
     ).toThrow(SolanaVersionUnavailableError);
   });
 
-  it("explicit v1.2 always throws — Solana has no v1.2 deployment", () => {
+  it("rejects an explicit v1.2 request — only v1.4 exists", () => {
     expect(() =>
-      resolveSolanaDeployment({
-        environment: "prod",
-        network: "mainnet",
-        version: "v1.2",
-      })
-    ).toThrow(SolanaV12UnavailableError);
-    expect(() =>
-      resolveSolanaDeployment({
-        environment: "dev",
-        network: "devnet",
-        version: "v1.2",
-      })
-    ).toThrow(SolanaV12UnavailableError);
+      resolveSolanaDeployment({ environment: "prod", network: "mainnet", version: "v1.2" as unknown as "v1.4" })
+    ).toThrow(DeploymentResolverError);
   });
 });
 

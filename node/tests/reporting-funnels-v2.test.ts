@@ -2,19 +2,23 @@ import { describe, expect, it, vi } from "vitest";
 import { generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { keccak256, stringToHex, verifyMessage } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
-import { routeIdOf } from "../src/settlementV14.js";
+import { routeIdOf } from "../src/settlement/evm.js";
 
 // Read-only pre-change source replay is an explicit author red control.
 const baseline = process.env.AIFP_S05_BASELINE === "1";
 const payerModule = baseline
   ? await import("../../../aifinpay-sdk/node/src/aifp1.js")
-  : await import("../src/aifp1.js");
+  : {
+      ...(await import("../src/aifp1/fetch.js")),
+      ...(await import("../src/aifp1/errors.js")),
+      ...(await import("../src/aifp1/receiptCache.js")),
+    };
 const agentModule = baseline
   ? await import("../../../aifinpay-sdk/node/src/agent.js")
-  : await import("../src/agent.js");
+  : await import("../src/agent/base.js");
 const unifiedModule = baseline
   ? await import("../../../aifinpay-sdk/node/src/unifiedAgent.js")
-  : await import("../src/unifiedAgent.js");
+  : await import("../src/agent/AiFinPayAgent.js");
 const token = "A".repeat(43);
 const api = "https://api.aifinpay.io";
 const url = "https://merchant.example/api/genres";
@@ -318,7 +322,7 @@ describe("S05 memory-only optional payer propagation", () => {
     );
     const agent = await unifiedModule.AiFinPayAgent.new({
       fetchImpl,
-      spendLedger: new (await import("../src/spendLedger.js")).MemorySpendLedger(),
+      spendLedger: new (await import("../src/agent/spendLedger.js")).MemorySpendLedger(),
     });
     await expect(
       agent.fetchPaid(url, {}, {

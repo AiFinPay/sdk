@@ -6,7 +6,7 @@ Traceability: AIFP1-RECEIPT-PAYER-BINDING-20261006.
 Historical proposal and threat analysis, not an implementation or mitigation
 attestation. The proposed claims/header checks below require coordinated review;
 this text does not prove authenticated payer possession or non-transferability.
-Current receipt behavior must be checked in the [SDK receipt flow](../../node/src/aifp1.ts),
+Current receipt behavior must be checked in the [SDK receipt flow](../../node/src/aifp1/),
 [receipt contract documentation](../../node/PAYMENT_RECEIPTS.md) and
 [tests/CI](../../.github/workflows/ci.yml), together with the backend verifier.
 

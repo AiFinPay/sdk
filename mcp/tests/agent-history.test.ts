@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runAgentHistory } from "../src/tools/agent-history.js";
-import { getAgentHistory } from "../../node/src/agentHistory.js";
+import { getAgentHistory } from "../../node/src/agent/history.js";
 import type { ToolContext } from "../src/server.js";
 
 const ADDRESS = "0x" + "ab".repeat(20);

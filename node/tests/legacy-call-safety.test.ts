@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
 
 const provider = {
   name: "evil-provider",
@@ -40,12 +40,12 @@ describe("legacy call() fail-closed settlement", () => {
       fetchImpl,
       registryUrl: "https://aifinpay.io/api/providers",
     });
-    await expect(agent.call({ provider: "evil-provider" })).rejects.toThrow(/legacy call\(\).*disabled|not trusted/i);
+    await expect(agent.call({ provider: "evil-provider" })).rejects.toThrow(/does not pay bridge challenges/);
     // One request to the bridge (the registry lookup also goes through fetchImpl).
     expect(fetchImpl.mock.calls.filter(([url]) => !String(url).includes("/api/providers"))).toHaveLength(1);
   });
 
-  it("refuses a paid challenge when the provider price is missing", async () => {
+  it("refuses a paid challenge when the provider price is missing too", async () => {
     const fetchImpl = makeFetch({ error: "Payment Required", protocol: "AIFP-1" });
     const agent = await AiFinPayAgent.fromSeed("22".repeat(32), {
       fetchImpl,
@@ -58,7 +58,7 @@ describe("legacy call() fail-closed settlement", () => {
         ? Response.json(registry)
         : Response.json({ error: "Payment Required" }, { status: 402 })
     );
-    await expect(agent.call({ provider: "evil-provider" })).rejects.toThrow(/no trusted positive USD price/i);
+    await expect(agent.call({ provider: "evil-provider" })).rejects.toThrow(/does not pay bridge challenges/);
   });
 
   it("keeps free bridge responses usable without entering settlement", async () => {

@@ -1,5 +1,89 @@
 # Changelog
 
+## 4.0.0 — v1.4 only; @solana/web3.js 3 and @noble 2
+
+Breaking:
+
+- Only splitter v1.4 is supported. Removed the v1.3 settlement client
+  (`SettlementClient`, `executeSettlementInvoice`, `validateSettlementInvoice`,
+  `validateTrustedSettlementRoutePin`, `verifySettlementRouteOnChain`,
+  `SETTLEMENT_CHAIN_IDS`, `SETTLEMENT_EXPECTED_BPS` and their types), the v1.3
+  route table (`SPLITTER_ROUTES`, `SPLITTER_GOVERNANCE`,
+  `SPLITTER_REGISTRY_SOURCE`, `resolveSplitterRoute`,
+  `resolveSettlingSplitterRoute`, their errors and types), and the v1.1/v1.2
+  splitter table (`SPLITTER_DEPLOYMENTS`, `SplitterDeployment`,
+  `SplitterChainName`, `paymentIdFor`).
+- `fetchPaid` drops the `settlementPin` option. EVM native payments require
+  `v14` authorization; recovery requires the original v1.4 call, and every
+  receipt is verified against the issuer's keys.
+- `AiFinPayAgent.settlementRoutes()` and `requestSettlementInvoice()` are
+  removed. `call()` still passes free bridge responses through but never pays
+  a bridge challenge.
+- `resolveDeployment` and `resolveSolanaDeployment` accept `"v1.4"` or
+  `"auto"` only and never fall back; `SolanaV12UnavailableError` is removed.
+- `ChainId` and `AnyEvmChainName` are built from `PaymentChain`.
+- Ethereum mainnet is no longer supported: removed from the bridge chains,
+  `USDC_NATIVE` and the x402 facilitator (`eip155:1`, `ethereum`, `mainnet`).
+- Remove `USDC_BRIDGED` (deprecated USDC.e) and x402 Base Sepolia support.
+- Move to `@solana/web3.js` 3, `@noble/curves` 2 and `@noble/hashes` 2.
+  `executeSolanaV14Settlement` takes a web3.js 3 `Keypair`.
+- Removed the stubs that never worked: `AiFinPayAgent.verify()`, `deposit()`
+  and `openSession()` always threw, and `reputation()` returned zeros. Their
+  types `SessionHandle`, `SessionReceipt` and `ReputationSnapshot` are gone.
+- Removed `Agent.reserveSeatInvoice()` and `Agent.payWithSplitInvoice()`,
+  deprecated since 0.3.0, and the `Invoice` type. A provider in `session` mode
+  is still refused by `call()`.
+
+- `bridgeWaitForArrival` returns `BridgeArrival`, whose `status` adds
+  `"partial"` and `"refunded"`. Before, a LiFi `DONE` result counted as
+  delivered whatever its substatus. `DONE/REFUNDED`, where the funds went back
+  to the sender on the source chain, and `DONE/PARTIAL`, where a different
+  token arrived, both came back as `"done"`. Only `DONE/COMPLETED` is `"done"`
+  now. Any other substatus throws instead of being taken as delivered.
+
+Security:
+
+- `bridgeExecute` signs only a transaction addressed to LiFi's router on the
+  chain the wallet is on. The routers are pinned per chain id from LiFi's
+  `/v1/chains` `diamondAddress`; Robinhood Chain's differs from the others. The
+  old check, "the destination has code", let through `transfer(attacker, …)`
+  sent to the token contract itself, because a token is a contract.
+- `bridgeExecute` refuses to sign when the RPC cannot return the router's
+  bytecode. Before, it skipped the check and signed.
+
+Other changes:
+
+- Bridge chains follow LiFi's `/v1/chains`: `EVM_CHAINS` and `USDC_NATIVE`
+  add `unichain`, `arc` and `avalanche`, each with its registry USDC and
+  pinned LiFi router. botchain, xrplevm and amoy are not LiFi chains and stay
+  out.
+- The `bridgeWaitForArrival` rate-limit message and comments follow LiFi's
+  rate-limit docs: the 75-per-two-hours keyless limit applies to `/quote`, and
+  `/status` is not on that list.
+- Source is split into `config/`, `lib/`, `deployments/`, `settlement/`,
+  `aifp1/`, `agent/` and `bridge/`; the large AIFP-1, agent and Aptos/NEAR
+  modules are split by concern. The move itself changes no export of `.` or
+  `./wallet`; only file paths inside `dist/` moved.
+- `SettlementProtocolError` and `SettlementConfirmationPendingError` are still
+  exported, now from their own module.
+- Solana PDA derivation and recovery signature checks stay synchronous, so
+  `solanaV14Pdas`, `associatedToken` and `assertPreparedSolanaV14Recovery`
+  keep their signatures. Signed wire format, digests and settlement checks are
+  unchanged.
+- `bridgeQuote` converts `amount_usdc` with the source token's pinned
+  decimals (BNB Chain USDC is 18, not 6) and refuses unpinned tokens.
+- `USDC_NATIVE.robinhood` is optional; the registry pins no USDC there, and
+  `bridgeQuote` now refuses instead of sending an undefined token.
+- botchain is a supported network; its `@deprecated` tags are removed.
+- `AgentPassportNetwork` adds `robinhood` and `arc`.
+- Stablecoin addresses and bridge/x402 chain ids come from
+  `@aifinpay/deployments`. `PAYMENT_CHAINS` default RPCs come from each
+  chain's viem definition; chain ids stay independent pins checked against
+  the registry.
+- Token decimal pins are keyed by network and registry symbol instead of
+  token address; `pinnedTokenDecimals` returns the same values for every
+  registry asset.
+
 ## 3.0.2 — signed payment metadata types
 
 - Add optional `payment` metadata types for verified crypto settlement, with exact base-unit amounts and Unix-second settlement timestamps. Existing receipt handling is unchanged.
@@ -294,7 +378,6 @@ addresses and payments are unchanged.
 - Preserve original payment/auth/access results, request counts and recovery
   semantics. Tokens never enter payment authorization, budget or recovery
   records. No dependency changes, network activation or publication.
-
 
 ## 2.6.0
 

@@ -7,7 +7,7 @@ import {
   signAgentPassportHolderMessage,
   verifyAgentPassportIssuerSignature,
   type AgentPassportIdentity,
-} from "../src/agentPassport.js";
+} from "../src/agent/passport.js";
 
 function canonicalize(value: unknown): string {
   if (value === null || typeof value !== "object") return JSON.stringify(value);

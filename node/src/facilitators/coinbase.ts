@@ -1,5 +1,9 @@
-import type { Agent } from "../agent.js";
-import { FacilitatorNotImplementedError, PaymentTooExpensiveError, UnsupportedFacilitatorError } from "../errors.js";
+import type { Agent } from "../agent/base.js";
+import {
+  FacilitatorNotImplementedError,
+  PaymentTooExpensiveError,
+  UnsupportedFacilitatorError,
+} from "../lib/errors.js";
 import type { AuthPayload, Facilitator, PayOptions } from "./base.js";
 
 /**

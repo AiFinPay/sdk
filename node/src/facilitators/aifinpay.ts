@@ -1,7 +1,7 @@
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import type { Agent } from "../agent.js";
-import { sha256 } from "../crypto.js";
+import type { Agent } from "../agent/base.js";
+import { sha256 } from "../lib/crypto.js";
 import type { AuthPayload, AuthRequestContext, Facilitator, PayOptions } from "./base.js";
 
 /**

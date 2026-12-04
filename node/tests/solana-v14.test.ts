@@ -6,21 +6,19 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { Keypair, PublicKey, Transaction } from "@solana/web3.js";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak256, stringToHex } from "viem";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
-import * as resolver from "../src/solanaDeploymentResolver.js";
+import * as resolver from "../src/deployments/solana.js";
 import { SOLANA_V14_DEPLOYMENTS } from "../src/generated/solanaV14Deployments.generated.js";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { MemorySpendLedger, FileSpendLedger } from "../src/spendLedger.js";
-import {
-  Aifp1FinalizedFailureError,
-  paymentAuthorizationMessage,
-  solanaQuoteAuthorizationMessage,
-  type Aifp1Quote,
-  type Aifp1SolanaPaymentRecovery,
-} from "../src/aifp1.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { MemorySpendLedger, FileSpendLedger } from "../src/agent/spendLedger.js";
+import { Aifp1FinalizedFailureError } from "../src/aifp1/errors.js";
+import { paymentAuthorizationMessage } from "../src/aifp1/pay.js";
+import { solanaQuoteAuthorizationMessage } from "../src/aifp1/quote.js";
+import { type Aifp1Quote } from "../src/aifp1/types.js";
+import { type Aifp1SolanaPaymentRecovery } from "../src/aifp1/recovery.js";
 import {
   encodeSolanaV14Quote,
   solanaV14Digest,
@@ -39,12 +37,21 @@ import {
   type SolanaV14SettlementCall,
   type SolanaV14Rpc,
   type SolanaV14Prepared,
-} from "../src/settlementSolanaV14.js";
+} from "../src/settlement/solana.js";
 
 const zero = "11111111111111111111111111111111";
-const payer = Keypair.fromSeed(new Uint8Array(32).fill(0x42));
-const merchant = Keypair.fromSeed(new Uint8Array(32).fill(2)).publicKey.toBase58();
-const treasury = Keypair.fromSeed(new Uint8Array(32).fill(3)).publicKey.toBase58();
+const payer = await Keypair.fromSeed(new Uint8Array(32).fill(0x42));
+const merchant = (await Keypair.fromSeed(new Uint8Array(32).fill(2))).publicKey.toBase58();
+const treasury = (await Keypair.fromSeed(new Uint8Array(32).fill(3))).publicKey.toBase58();
+// Bumps from web3.js's own derivation: an independent check of the SDK's synchronous PDA helper.
+const mainnetProgram = new PublicKey(SOLANA_V14_DEPLOYMENTS.mainnet!.programId);
+const bumpOf = async (seed: string) => (await PublicKey.findProgramAddress([Buffer.from(seed)], mainnetProgram))[1];
+const bumps = {
+  config: await bumpOf("config"),
+  profiles: await bumpOf("profiles-index"),
+  tokenList: await bumpOf("token-list"),
+};
+const keyBytes = (k: string | PublicKey) => Buffer.from(new PublicKey(k).toBytes());
 const signer = new Uint8Array(32).fill(7); // Synthetic test key, never funded.
 const api = "https://api.aifinpay.io",
   url = "https://merchant.example/api/items";
@@ -68,7 +75,10 @@ function fixture(asset = "SOL") {
     routeId: keccak256(stringToHex("merchant-aifp1")),
   };
   const pdas = solanaV14Pdas(d.programId, p, q.nonce);
-  const signature = secp256k1.sign(solanaV14Digest(d.programId, q), signer);
+  const signature = secp256k1.Signature.fromBytes(
+    secp256k1.sign(solanaV14Digest(d.programId, q), signer, { prehash: false, format: "recovered" }),
+    "recovered"
+  );
   const call: SolanaV14SettlementCall = {
     chain: "solana",
     network: "mainnet",
@@ -85,7 +95,7 @@ function fixture(asset = "SOL") {
     ...(asset === "SOL" ? { value_lamports: q.grossAmount } : {}),
     args: {
       quote: q,
-      signature: `0x${Buffer.concat([Buffer.from(signature.toCompactRawBytes()), Buffer.from([signature.recovery! + 27])]).toString("hex")}`,
+      signature: `0x${Buffer.concat([Buffer.from(signature.toBytes("compact")), Buffer.from([signature.recovery! + 27])]).toString("hex")}`,
     },
     accounts:
       asset === "SOL"
@@ -176,14 +186,14 @@ function fixture(asset = "SOL") {
   };
   const config = Buffer.alloc(234);
   Buffer.from([155, 12, 170, 224, 30, 250, 204, 130]).copy(config);
-  config[232] = PublicKey.findProgramAddressSync([Buffer.from("config")], new PublicKey(d.programId))[1];
+  config[232] = bumps.config;
   Buffer.from(secp256k1.getPublicKey(signer, false).subarray(1)).copy(config, 40);
   for (const [o, k] of [
     [136, treasury],
     [168, pdas.tokenList!.toBase58()],
     [200, pdas.profiles!.toBase58()],
   ] as const)
-    new PublicKey(k).toBuffer().copy(config, o);
+    keyBytes(k).copy(config, o);
   const profiles = Buffer.alloc(91);
   Buffer.from([226, 221, 186, 252, 104, 74, 245, 98]).copy(profiles);
   profiles.writeUInt32LE(1, 8);
@@ -191,18 +201,18 @@ function fixture(asset = "SOL") {
   profiles.writeUInt16LE(100, 44);
   profiles[48] = 1;
   profiles[89] = 1;
-  profiles[90] = PublicKey.findProgramAddressSync([Buffer.from("profiles-index")], new PublicKey(d.programId))[1];
+  profiles[90] = bumps.profiles;
   const tl = Buffer.alloc(77);
   Buffer.from([145, 167, 153, 173, 5, 187, 157, 150]).copy(tl);
   tl.writeUInt32LE(1, 40);
-  new PublicKey(q.token).toBuffer().copy(tl, 44);
-  tl[76] = PublicKey.findProgramAddressSync([Buffer.from("token-list")], new PublicKey(d.programId))[1];
+  keyBytes(q.token).copy(tl, 44);
+  tl[76] = bumps.tokenList;
   const mint = Buffer.alloc(82);
   mint[44] = 6;
   mint[45] = 1;
   const token = Buffer.alloc(165);
-  new PublicKey(q.token).toBuffer().copy(token);
-  payer.publicKey.toBuffer().copy(token, 32);
+  keyBytes(q.token).copy(token);
+  keyBytes(payer.publicKey).copy(token, 32);
   token.writeBigUInt64LE(1000000n, 64);
   token[108] = 1;
   const data = (b: Buffer, owner = d.programId) => ({
@@ -324,7 +334,7 @@ describe("Solana v1.4 exact source flow", () => {
     const f = fixture("USDC"),
       pn = Buffer.alloc(49);
     Buffer.from("ef21b02e80314128", "hex").copy(pn, 0);
-    payer.publicKey.toBuffer().copy(pn, 8);
+    keyBytes(payer.publicKey).copy(pn, 8);
     f.map[f.call.accounts.payerNonce!] = {
       owner: f.d.programId,
       executable: false,

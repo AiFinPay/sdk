@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { Keypair } from "@solana/web3.js";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
-import { getAgentHistory, getQuota } from "../src/agentHistory.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
+import { getAgentHistory, getQuota } from "../src/agent/history.js";
 import { SOLANA_V14_DEPLOYMENTS } from "../src/generated/solanaV14Deployments.generated.js";
 
-const address = Keypair.fromSeed(new Uint8Array(32).fill(0x42)).publicKey.toBase58();
+const address = (await Keypair.fromSeed(new Uint8Array(32).fill(0x42))).publicKey.toBase58();
 const program = SOLANA_V14_DEPLOYMENTS.mainnet!.programId;
 const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
 describe("case-preserving Solana public history and quota", () => {

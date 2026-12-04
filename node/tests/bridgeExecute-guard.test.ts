@@ -112,13 +112,64 @@ describe("a quote that does not describe the transaction it carries", () => {
     ).rejects.toThrow(/SIGNED/);
   });
 
-  it("does not turn an unreadable RPC into a security verdict", async () => {
+  it("refuses to sign when the RPC cannot confirm the router has code", async () => {
+    // Fail closed: an unanswered check is not a passed check.
     const broken = {
       ...publicClient,
       getBytecode: async () => {
         throw new Error("RPC down");
       },
     } as never;
-    await expect(bridgeExecute(quote(), walletClient, broken)).rejects.toThrow(/SIGNED/);
+    await expect(bridgeExecute(quote(), walletClient, broken)).rejects.toThrow(/could not confirm/);
+  });
+});
+
+describe("a transaction that does not go to the LiFi router", () => {
+  it("refuses an ERC-20 transfer aimed at the token contract itself", async () => {
+    // The drain the code check missed: value 0, sane gas, and the token
+    // contract has code. transfer(attacker, 1e6) moves the agent's USDC.
+    const transfer =
+      "0xa9059cbb" + "000000000000000000000000" + "ee".repeat(20) + (1_000_000).toString(16).padStart(64, "0");
+    await expect(
+      bridgeExecute(quote({}, { to: USDC_BASE, data: transfer }), walletClient, publicClient)
+    ).rejects.toThrow(/not the LiFi router/);
+  });
+
+  it("refuses any other contract on a pinned chain", async () => {
+    await expect(bridgeExecute(quote({}, { to: "0x" + "12".repeat(20) }), walletClient, publicClient)).rejects.toThrow(
+      /not the LiFi router/
+    );
+  });
+
+  it("uses the router of the chain the wallet is on, not the address of another chain", async () => {
+    // Robinhood Chain's LiFi router is not the address used on Base.
+    const robinhoodWallet = { ...(walletClient as object), getChainId: async () => 4663 } as never;
+    await expect(
+      bridgeExecute(
+        quote({ from: { chain: "robinhood", token: USDC_BASE, amount: "1" } }, { chainId: 4663 }),
+        robinhoodWallet,
+        publicClient
+      )
+    ).rejects.toThrow(/not the LiFi router/);
+  });
+
+  it.each([
+    [130, "0x864b314D4C5a0399368609581d3E8933a63b9232"],
+    [5042, "0xA4072583658Fae592A3506A42431cb6316a8d40b"],
+    [43114, ROUTER],
+  ])("signs for LiFi's own router on chain %i and refuses another chain's", async (chainId, router) => {
+    const wallet = { ...(walletClient as object), getChainId: async () => chainId } as never;
+    await expect(bridgeExecute(quote({}, { chainId, to: router }), wallet, publicClient)).rejects.toThrow(/SIGNED/);
+    if (router !== ROUTER) {
+      await expect(bridgeExecute(quote({}, { chainId, to: ROUTER }), wallet, publicClient)).rejects.toThrow(
+        /not the LiFi router/
+      );
+    }
+  });
+
+  it("accepts the router in any letter case", async () => {
+    await expect(
+      bridgeExecute(quote({}, { to: "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE" }), walletClient, publicClient)
+    ).rejects.toThrow(/SIGNED/);
   });
 });

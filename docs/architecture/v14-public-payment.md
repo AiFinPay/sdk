@@ -5,16 +5,16 @@ Decision: [ADR 0001](../adr/0001-v14-public-payment.md).
 
 Historical design baseline for the September 2026 integration, not a current
 implementation-status table or release approval. Current behavior is defined by
-the [executor](../../node/src/settlementV14.ts), [resolver](../../node/src/deploymentResolver.ts)
+the [executor](../../node/src/settlement/evm.ts), [resolver](../../node/src/deployments/evm.ts)
 and [CI](../../.github/workflows/ci.yml).
 
 ## Existing boundaries and minimal changes
 
 | Boundary | Existing behavior | Required change |
 |---|---|---|
-| `node/src/aifp1.ts` | Quote, USD caps, reserve/commit, verified receipt/cache, recovery | Validate supported v1.4 call against original quote; carry it into settlement callback |
-| `node/src/unifiedAgent.ts` | `fetchPaid` rebuilds a v1.3 invoice | Select verified v1.4 execution for v1.4 quotes; retain compatible v1.3 behavior |
-| `node/src/settlementV14.ts` | Structural validation, nonce/paused reads; disabled executor | Independent deployment/runtime/role/profile validation, native simulation/send/confirmation |
+| `node/src/aifp1/` | Quote, USD caps, reserve/commit, verified receipt/cache, recovery | Validate supported v1.4 call against original quote; carry it into settlement callback |
+| `node/src/agent/AiFinPayAgent.ts` | `fetchPaid` rebuilds a v1.3 invoice | Select verified v1.4 execution for v1.4 quotes; retain compatible v1.3 behavior |
+| `node/src/settlement/evm.ts` | Structural validation, nonce/paused reads; disabled executor | Independent deployment/runtime/role/profile validation, native simulation/send/confirmation |
 | Node deployment resolver/registry | Generated deployment metadata and enablement | Consume current verified pins; no manual generated edits or runtime trust from quote |
 | `mcp/src/config.ts`, `server.ts` | Wallet/config/safeFetch; read-only registered tools | Owner-configured payment enablement and limits; generic tool wired to reviewed SDK |
 | `mcp/src/tools/payable-fetch.ts` | Dormant protocol fallback, unbounded headers/body | Supported AIFP-1 only, bounded redacted output, recoverable errors, no post-send fallback |

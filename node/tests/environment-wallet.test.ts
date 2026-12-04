@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createCipheriv, scryptSync } from "node:crypto";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
 import { privateKeyToAccount } from "viem/accounts";
 
 const run = promisify(execFile);

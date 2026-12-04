@@ -2,15 +2,15 @@ import { describe, expect, it } from "vitest";
 import { verifyMessage, stringToHex, type WalletClient } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { polygon } from "viem/chains";
-import { Agent } from "../src/agent.js";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
+import { Agent } from "../src/agent/base.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
 import {
   eip1193Wallet,
   evmPrivateKeyWallet,
   viemWalletClientWallet,
   type AgentWallet,
   type Eip1193Provider,
-} from "../src/agentWallet.js";
+} from "../src/agent/wallet.js";
 
 // Well-known test key — never a real wallet.
 const PRIVATE_KEY = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d" as const;

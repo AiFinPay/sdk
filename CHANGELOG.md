@@ -6,6 +6,24 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Node agent 4.0.0 — v1.4 only
+
+- `@aifinpay/agent` 4.0.0 removes every pre-v1.4 splitter path: the v1.3
+  settlement client and route table, the v1.1/v1.2 splitter table, the
+  `settlementPin` option and the v1.2 resolver fallback. Ethereum mainnet,
+  `USDC_BRIDGED` and x402 Base Sepolia are removed. It moves to
+  `@solana/web3.js` 3 and `@noble` 2. See [node/CHANGELOG.md](node/CHANGELOG.md).
+- It also removes the agent methods that never worked (`verify`, `deposit`,
+  `openSession`, `reputation`) and the deprecated `reserveSeatInvoice` and
+  `payWithSplitInvoice`.
+- The LiFi bridge signs only transactions sent to LiFi's pinned router, refuses
+  when the router's code cannot be read, and reports refunded and partial
+  bridges as such instead of as delivered.
+- LiFi bridging adds Unichain, Arc and Avalanche, the registry mainnets that
+  LiFi supports.
+- `@aifinpay/mcp` builds against the published agent and is unchanged; its
+  `agent_call` tool keeps working because `call()` is kept.
+
 ## Remote MCP catalog and directory calculator state the current model — mcp-http 2.3.1, MCP 2.21.1
 
 - `GET /`, `GET /mcp` and the crawler answer on `@aifinpay/mcp-http` listed a

@@ -5,7 +5,7 @@
 // restoring an agent produced a DIFFERENT EVM address and any balance funded
 // on the original became unreachable. These tests fail if that regresses.
 import { describe, it, expect } from "vitest";
-import { AiFinPayAgent } from "../src/unifiedAgent.js";
+import { AiFinPayAgent } from "../src/agent/AiFinPayAgent.js";
 import { privateKeyToAccount } from "viem/accounts";
 import { verifyMessage } from "viem";
 import { createHash } from "node:crypto";
@@ -41,7 +41,7 @@ describe("wallet recovery", () => {
     const indexedAgain = await AiFinPayAgent.fromSeed(seed.toString("hex"), { derivationIndex: index });
     const ordinary = await AiFinPayAgent.fromSeed(seed.toString("hex"));
     expect(indexed.solanaAddress).toBe(
-      Keypair.fromSeed(indexedDomainSeed("aifinpay:solana:v1\0")).publicKey.toBase58()
+      (await Keypair.fromSeed(indexedDomainSeed("aifinpay:solana:v1\0"))).publicKey.toBase58()
     );
     expect(indexed.evmAddress).toBe(
       privateKeyToAccount(`0x${indexedDomainSeed("aifinpay:evm:v1\0").toString("hex")}`).address
@@ -122,7 +122,7 @@ describe("wallet recovery", () => {
     type Inner = {
       secretB58: string;
       evmAddress(): Promise<string>;
-      evmAccount(): ReturnType<import("../src/agent.js").Agent["evmAccount"]>;
+      evmAccount(): ReturnType<import("../src/agent/base.js").Agent["evmAccount"]>;
     };
     const fixture = await AiFinPayAgent.fromSeed(seed);
     const secret = (fixture as unknown as { inner: Inner }).inner.secretB58;
