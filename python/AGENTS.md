@@ -11,7 +11,7 @@ Unified chain-opaque agent SDK: `AiFinPayAgent` call/balance/verify over the EVM
 
 - Install: `pip install -e .` (from `python/`); legacy light install: `pip install -e .[legacy]` (Solana-only `Agent`, skips `AiFinPayAgent`)
 - Tests: `python -m pip install -e . pytest`, then `python -m pytest tests -q` (from `python/`)
-- Supports Python >= 3.10 (`requires-python`); CI runs 3.13
+- Supports Python >= 3.11 (`requires-python`); CI runs 3.13
 
 ## Rules
 

@@ -1,10 +1,13 @@
-## 2.15.0 — Python 3.10 or later
+## 2.15.0 — Python 3.11 or later
 
-- `requires-python` is `>=3.10`; Python 3.9 has been end-of-life since October
-  2025. The fixed `aiohttp`, `requests`, `urllib3`, `multidict` and `black`
-  releases do not support 3.9, so `uv.lock` resolved known-vulnerable versions
-  for it (`uv audit` reported 80 advisories, all on the 3.9 branch). The lock
-  now has no 3.9 branch; every other locked version is unchanged.
+- `requires-python` is `>=3.11`, the oldest Python release still supported
+  upstream; 3.9 and 3.10 are end-of-life. The fixed `aiohttp`, `requests`,
+  `urllib3`, `multidict` and `black` releases do not support 3.9, so `uv.lock`
+  resolved known-vulnerable versions for it (`uv audit` reported 80
+  advisories, all on the 3.9 branch). The lock now has no 3.9 or 3.10 branch;
+  the versions locked for 3.11 and later are unchanged.
+- The package classifiers list Python 3.11 to 3.15, the supported releases.
+  CI tests 3.13.
 
 ## 2.14.0 — the LiFi bridge signs only for LiFi's router and reports refunds
 
