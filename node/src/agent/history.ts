@@ -1,4 +1,9 @@
-import { resolveAgentPassport, agentPassportWallet, type AgentPassportNetwork } from "./passport.js";
+import {
+  resolveAgentPassport,
+  agentPassportWallet,
+  type AgentPassportNetwork,
+  type AgentPassportVerifyOptions,
+} from "./passport.js";
 import { aifinpayApiUrl } from "../config/apiUrl.js";
 import { SDK_USER_AGENT } from "../config/version.js";
 import { PublicKey } from "@solana/web3.js";
@@ -17,6 +22,8 @@ export interface AgentHistoryOptions {
   offset?: number;
   baseUrl?: string;
   fetchImpl?: typeof fetch;
+  /** Issuer keys and clock for the passport check; the SDK's pinned keys by default. */
+  passportOptions?: AgentPassportVerifyOptions;
 }
 
 /** Public fields returned for source="receipts". Single source of truth — MCP must import, not copy. */
@@ -140,7 +147,7 @@ export async function getAgentHistory(options: AgentHistoryOptions): Promise<Rec
   if (source !== "transactions" && source !== "receipts") throw new Error("Unknown history source");
   let address = options.address;
   if (options.passport) {
-    const identity = await resolveAgentPassport(options.passport, base, fetchImpl);
+    const identity = await resolveAgentPassport(options.passport, base, fetchImpl, options.passportOptions);
     identity.wallets = identity.wallets.filter(
       (wallet) => wallet.chain_family === (network === "solana" ? "solana" : "evm") && Number(wallet.verified_at) > 0
     );

@@ -1,5 +1,38 @@
 # Changelog
 
+## 4.1.0 — Agent Passport: issue, wallet binding and pinned verification
+
+Matches the AIFP-3 issuer in aifinpay-web. Breaking against 3.x, released
+with 4.0.0:
+
+- A passport verifies only against a pinned issuer key named by its
+  `issuer.key_id` (`AGENT_PASSPORT_ISSUER_KEYS`, or `trustedIssuerKeys`), never
+  the key the answer carries. The SDK pins no production key yet, so every
+  check fails closed until one is pinned. A retired key carries `not_after`.
+- Answers are `aifp3.passport.vnext.2` with a signed `valid_until`; an answer
+  more than five minutes past it, or valid for more than a day, is refused.
+  `checkAgentPassport` says why; `resolveAgentPassport`, `issueAgentPassport`
+  and every write verify the answer they get back.
+- `issueAgentPassport({ holder, display_name })` signs the issue message with
+  `issued_at` and never sends a username. `createAgentPassport` takes
+  `display_name` only.
+- `requestAgentPassportWalletBinding` and `confirmAgentPassportWalletBinding`
+  take the holder keypair, sign the request, rebuild the binding message from
+  the normalized wallet and refuse to sign a challenge that differs.
+  `bindAgentPassportWallet` does both steps with a wallet signer.
+- New `revokeAgentPassportWallet` and `rotateAgentPassportHolder` send the
+  signed action request; rotation signs the action with both keys.
+- Wallet addresses are normalized as the issuer does
+  (`normalizeAgentPassportWallet`), and wallets are ordered by code unit, so
+  mixed-case Solana addresses verify.
+- `verifyAgentPassportIssuerSignature(passport, trusted?, { now })` takes a
+  key list or one SPKI key and checks the validity window too.
+- Message builders, `agentPassportIssuerKeyId` and
+  `agentPassportHolderFingerprint` are exported and replay
+  `contract-fixtures/aifp3/`.
+- `getAgentHistory({ passport })` resolves the passport through the same
+  check; `passportOptions` passes issuer keys and a clock to it.
+
 ## 4.0.0 — v1.4 only; @solana/web3.js 3 and @noble 2
 
 Breaking:

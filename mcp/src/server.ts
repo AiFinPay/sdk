@@ -13,6 +13,12 @@ import { agentHistoryTool, runAgentHistory } from "./tools/agent-history.js";
 import { devPaymentQuoteTool, runDevPaymentQuote } from "./tools/dev-payment-quote.js";
 import { agentAddressTool, runAgentAddress } from "./tools/agent-address.js";
 import { agentClaimSelfTool, runAgentClaimSelf } from "./tools/agent-claim-self.js";
+import {
+  agentPassportBindWalletTool,
+  agentPassportIssueTool,
+  runAgentPassportBindWallet,
+  runAgentPassportIssue,
+} from "./tools/agent-passport.js";
 import { agentQuotaTool, runAgentQuota } from "./tools/agent-quota.js";
 import { makeSafeFetch } from "./safe-fetch.js";
 import { loadConfigFromEnv, validatePaymentConfig } from "./config.js";
@@ -215,6 +221,9 @@ export async function createServer(config: McpConfig = {}) {
       agentHistoryTool(),
       ...(config.devMode ? [devPaymentQuoteTool()] : []),
       agentPassportResolveTool(),
+      // Signs only AiFinPay passport messages rebuilt locally; the holder key never leaves the keystore folder.
+      agentPassportIssueTool(),
+      agentPassportBindWalletTool(),
       settlementRoutesTool(),
       settlementInvoiceTool(),
       settlementSolanaTool(),
@@ -306,6 +315,10 @@ export async function createServer(config: McpConfig = {}) {
         return runDevPaymentQuote(ctx, args ?? {});
       case "agent_passport_resolve":
         return runAgentPassportResolve(ctx, args ?? {});
+      case "agent_passport_issue":
+        return runAgentPassportIssue(ctx, args ?? {});
+      case "agent_passport_bind_wallet":
+        return runAgentPassportBindWallet(ctx, args ?? {});
       case "settlement_routes":
         return runSettlementRoutes(ctx, args ?? {});
       case "settlement_invoice":

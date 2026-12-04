@@ -2,6 +2,8 @@ import { PAYMENT_CHAINS, V14_DEPLOYMENTS, type Aifp1V14Chain } from "@aifinpay/a
 import type { ToolContext } from "../server.js";
 import { apiUrl } from "../api.js";
 import { PAY_CHAINS } from "../pay-chains.js";
+import { checkPassport, passportMatches } from "../passport.js";
+import type { PassportToolOptions } from "./agent-passport.js";
 
 const DEFAULT_BASE = "https://aifinpay.io";
 const ROUTES = new Set(["AIFP-1", "AIFP-2"]);
@@ -53,7 +55,7 @@ export function agentPassportResolveTool() {
     name: "agent_passport_resolve",
     description:
       "Resolve an AiFinPay Agent Passport by @username, permanent AIFP number, or immutable agent id. " +
-      "Returns verified public wallet bindings only. Resolution never authorizes a payment.",
+      "Returns the passport only when its issuer signature checks out against the pinned AiFinPay issuer key and it is still within its validity window. Resolution never authorizes a payment.",
     inputSchema: {
       type: "object",
       properties: {
@@ -69,11 +71,18 @@ export function agentPassportResolveTool() {
   };
 }
 
-export async function runAgentPassportResolve(ctx: ToolContext, args: Record<string, unknown>) {
+export async function runAgentPassportResolve(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  options: PassportToolOptions = {}
+) {
   const identifier = String(args.identifier || "").trim();
   if (!identifier) return errorResult("missing required arg: identifier");
   try {
-    const body = await api(ctx, `/api/agent/resolve/${encodeURIComponent(identifier)}`);
+    const body: any = await api(ctx, `/api/agent/resolve/${encodeURIComponent(identifier)}`);
+    const verdict = checkPassport(body?.agent, options.trusted, options.now?.());
+    if (verdict !== "ok") return errorResult(`Agent Passport not verified: ${verdict}`);
+    if (!passportMatches(body.agent, identifier)) return errorResult("Agent Passport answer is for another agent");
     return result(body);
   } catch (e) {
     return errorResult(`Agent Passport resolve failed: ${(e as Error).message}`);

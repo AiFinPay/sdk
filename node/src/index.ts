@@ -18,7 +18,21 @@ export {
   createAgentPassport,
   requestAgentPassportWalletBinding,
   confirmAgentPassportWalletBinding,
+  bindAgentPassportWallet,
+  revokeAgentPassportWallet,
+  rotateAgentPassportHolder,
   verifyAgentPassportIssuerSignature,
+  checkAgentPassport,
+  normalizeAgentPassportWallet,
+  agentPassportIssuerKeyId,
+  agentPassportHolderFingerprint,
+  agentPassportIssueMessage,
+  agentPassportWalletChallengeRequestMessage,
+  agentPassportWalletBindingMessage,
+  agentPassportActionRequestMessage,
+  agentPassportActionMessage,
+  AGENT_PASSPORT_SCHEMA,
+  AGENT_PASSPORT_ISSUER_KEYS,
   agentPassportWallet,
 } from "./agent/passport.js";
 export type {
@@ -31,6 +45,12 @@ export type {
   AgentPassportIdentity,
   AgentPassportHolderKeypair,
   AgentPassportWalletChallenge,
+  AgentPassportIssuerKey,
+  AgentPassportVerifyOptions,
+  AgentPassportRequestOptions,
+  AgentPassportWalletProof,
+  AgentPassportVerdict,
+  AgentPassportActionPayload,
 } from "./agent/passport.js";
 
 // ── Settlement errors and transport ──────────────────────────────────────

@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { runAgentHistory } from "../src/tools/agent-history.js";
 import { getAgentHistory } from "../../node/src/agent/history.js";
 import type { ToolContext } from "../src/server.js";
+import { readFileSync } from "node:fs";
+
+const V = JSON.parse(readFileSync(new URL("../../contract-fixtures/aifp3/vectors.json", import.meta.url), "utf8"));
+const PIN = { key_id: V.issuer.key_id, public_key_spki_der_b64: V.issuer.public_key_spki_der_b64 };
+const SIGNED = { agent: V.passport };
+const SIGNED_EVM = V.passport.wallets.find((w: any) => w.network === "polygon").address;
 
 const ADDRESS = "0x" + "ab".repeat(20);
 const PASSPORT = {
@@ -29,14 +35,21 @@ const PASSPORT = {
 for (const implementation of ["MCP", "SDK"])
   describe(`${implementation} payment history`, () => {
     async function run(args: any, fetchImpl: typeof fetch) {
-      if (implementation === "SDK") return getAgentHistory({ ...args, baseUrl: "https://api.aifinpay.io", fetchImpl });
+      if (implementation === "SDK")
+        return getAgentHistory({
+          ...args,
+          baseUrl: "https://api.aifinpay.io",
+          fetchImpl,
+          passportOptions: { trustedIssuerKeys: [PIN], now: V.now },
+        });
       const result = await runAgentHistory(
         {
           config: { baseUrl: "https://api.aifinpay.io" },
           agent: { evmAddress: ADDRESS, inner: { fetchImpl } },
           log: () => {},
         } as unknown as ToolContext,
-        args
+        args,
+        { trusted: [PIN], now: () => V.now }
       );
       if (result.isError) throw new Error(result.content[0].text);
       return JSON.parse(result.content[0].text);
@@ -59,20 +72,32 @@ for (const implementation of ["MCP", "SDK"])
       const calls: string[] = [];
       const fetchImpl = (async (url: any) => {
         calls.push(String(url));
-        if (calls.length === 1) return Response.json(PASSPORT);
+        if (calls.length === 1) return Response.json(SIGNED);
         return Response.json({ transactions: [] });
       }) as typeof fetch;
-      const result = await run({ passport: "AIFP-1" }, fetchImpl);
-      expect(calls[0]).toBe("https://api.aifinpay.io/agent/resolve/AIFP-1");
-      expect(calls[1]).toContain(`/v1/agents/${ADDRESS}/transactions`);
-      expect(result.address).toBe(ADDRESS);
+      const result = await run({ passport: "AIFP-42" }, fetchImpl);
+      expect(calls[0]).toBe("https://api.aifinpay.io/agent/resolve/AIFP-42");
+      expect(calls[1]).toContain(`/v1/agents/${SIGNED_EVM}/transactions`);
+      expect(result.address).toBe(SIGNED_EVM);
+    });
+    it("refuses a passport it cannot verify before fetching history", async () => {
+      for (const agent of [PASSPORT.agent, { ...V.passport, verification_level: "enhanced_verified" }]) {
+        let calls = 0;
+        await expect(
+          run({ passport: "AIFP-42" }, (async () => {
+            calls++;
+            return Response.json({ agent });
+          }) as typeof fetch)
+        ).rejects.toThrow(/Agent Passport/);
+        expect(calls).toBe(1);
+      }
     });
     it("refuses address/passport mismatch before fetching history", async () => {
       let calls = 0;
       await expect(
-        run({ passport: "AIFP-1", address: "0x" + "cd".repeat(20) }, (async () => {
+        run({ passport: "AIFP-42", address: "0x" + "cd".repeat(20) }, (async () => {
           calls++;
-          return Response.json(PASSPORT);
+          return Response.json(SIGNED);
         }) as typeof fetch)
       ).rejects.toThrow(/match/);
       expect(calls).toBe(1);

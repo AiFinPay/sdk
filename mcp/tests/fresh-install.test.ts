@@ -51,6 +51,8 @@ describe("fresh install", () => {
         "agent_quota",
         "agent_history",
         "agent_passport_resolve",
+        "agent_passport_issue",
+        "agent_passport_bind_wallet",
         "settlement_routes",
         "settlement_invoice",
         "settlement_solana",

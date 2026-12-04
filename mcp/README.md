@@ -319,20 +319,27 @@ state file in chat. Unconfirmed payments consume the budget conservatively.
 
 ## Tools
 
-| Tool                     | Purpose                                                  |
-| ------------------------ | -------------------------------------------------------- |
-| `agent_address`          | Read the current Solana, EVM and Casper addresses.       |
-| `agent_claim_self`       | Link this agent to its owner's dashboard (one-time URL). |
-| `agent_reload`           | Reload local wallet files in the current MCP connection. |
-| `agent_quota`            | Read the agent's quota.                                  |
-| `agent_passport_resolve` | Resolve the global Agent Passport identity.              |
-| `payment_setup_status`   | Setup checklist, owner's dashboard Controls, `next_step`. |
-| `settlement_routes`      | Splitter v1.4 routes (live now).                         |
-| `settlement_invoice`     | Deprecated (v1.3): prepare a non-signing settlement invoice. |
-| `agent_history`          | Read indexed settlements or retained receipt batches.    |
-| `settlement_solana`      | Build a non-signing Solana settlement invoice.           |
-| `settlement_casper`      | Build a non-signing Casper settlement invoice.           |
-| `deployment_info`        | Read deployments: addresses, assets, settlement status.  |
+| Tool                         | Purpose                                                            |
+| ---------------------------- | ------------------------------------------------------------------ |
+| `agent_address`              | Read the current Solana, EVM and Casper addresses.                 |
+| `agent_claim_self`           | Link this agent to its owner's dashboard (one-time URL).           |
+| `agent_reload`               | Reload local wallet files in the current MCP connection.           |
+| `agent_quota`                | Read the agent's quota.                                            |
+| `agent_passport_resolve`     | Resolve an Agent Passport, verified against the pinned issuer key. |
+| `agent_passport_issue`       | Issue this agent's Agent Passport; the holder key stays local.     |
+| `agent_passport_bind_wallet` | Bind this server's EVM or Solana wallet to its passport.           |
+| `payment_setup_status`       | Setup checklist, owner's dashboard Controls, `next_step`.          |
+| `settlement_routes`          | Splitter v1.4 routes (live now).                                   |
+| `settlement_invoice`         | Deprecated (v1.3): prepare a non-signing settlement invoice.       |
+| `agent_history`              | Read indexed settlements or retained receipt batches.              |
+| `settlement_solana`          | Build a non-signing Solana settlement invoice.                     |
+| `settlement_casper`          | Build a non-signing Casper settlement invoice.                     |
+| `deployment_info`            | Read deployments: addresses, assets, settlement status.            |
+
+`agent_passport_issue` needs the persistent wallet and
+`AIFINPAY_WALLET_PASSPHRASE`: it keeps the holder key beside the keystore in
+`agent-passport.json`, encrypted with that passphrase, and never shows it.
+Passport answers are trusted only when signed by a pinned AiFinPay issuer key.
 
 `payable_fetch` is always listed. It signs only with a persistent wallet, and
 not when the owner set `AIFINPAY_PAYMENTS_ENABLED=0`; otherwise it returns the

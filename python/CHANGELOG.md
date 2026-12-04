@@ -1,3 +1,19 @@
+## 2.14.0 — Agent Passport (AIFP-3)
+
+- New `aifinpay.passport`, exported from the package, at parity with
+  `@aifinpay/agent` 4.1.0: `resolve_agent_passport`, `check_agent_passport` /
+  `verify_agent_passport`, `issue_agent_passport` / `create_agent_passport`,
+  `bind_agent_passport_wallet`, `revoke_agent_passport_wallet`,
+  `rotate_agent_passport_holder`, `normalize_passport_wallet` and the message
+  builders.
+- A passport verifies only under a pinned issuer key named by `issuer.key_id`
+  (`PASSPORT_ISSUER_KEYS`, or `trusted_issuer_keys=`) and within its signed
+  `valid_until`. No production key is pinned yet, so every check fails closed.
+- Holder and wallet sign only messages rebuilt locally; issue never sends a
+  username. The message builders and the verifier replay
+  `contract-fixtures/aifp3/`. Needs only PyNaCl, base58 and requests, so the
+  `legacy` install has it too.
+
 ## 2.13.1 — our API sees which SDK version calls it
 
 - `aifp1_fetch` sends `User-Agent: aifinpay-agent-py/<version>` on `/v1/quote`

@@ -57,7 +57,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `skill/` — moved-repo README only. Canonical `@aifinpay/skill` is the sibling `aifinpay-skill/agent/skills/`; the MCP build copies its installed payer guide into `mcp/skills/SKILL.md`.
 - `python-gate/` — `aifinpay-gate` (Python port of `@aifinpay/gate`, ASGI/WSGI). Held to the Node gate by `tests/fixtures/parity.json`, regenerated from the built `gate/`.
 - `conformance/` — language-neutral gate vectors and an HTTP runner (`SPEC.md`); drives both the Node and Python gates in CI. Not published.
-- `contract-fixtures/` — backend-generated AIFP-1 402/quote/receipt fixtures (produced in aifinpay-web), replayed by `node/` and `python/` tests. Do not hand-edit; regenerate upstream.
+- `contract-fixtures/` — backend-generated fixtures (produced in aifinpay-web): AIFP-1 402/quote/receipt, replayed by `node/` and `python/` tests, and AIFP-3 Agent Passport vectors in `aifp3/`, replayed by `node/`, `mcp/` and `python/`. Do not hand-edit; regenerate upstream.
 - `scripts/` — repo-level CI checks (version gate, MCP source cohort, compat checks).
 - `docs/` — ADRs, architecture, security and review notes.
 - `examples/` — working reference bridges and framework integrations; syntax-checked in CI, not installed.
