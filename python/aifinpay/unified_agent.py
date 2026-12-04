@@ -1330,8 +1330,10 @@ class AiFinPayAgent:
         """Wait for the bridge to deliver on the destination chain.
 
         Wraps LiFi's /status polling; timeout default is 30 minutes (Circle
-        CCTP can take 15-25 min on Polygon side). Raises AiFinPayError on
-        timeout.
+        CCTP can take 15-25 min on Polygon side). ``status`` is ``"done"``,
+        ``"partial"``, ``"refunded"`` or ``"failed"``; only ``"done"`` means
+        the requested token arrived. Raises AiFinPayError on timeout or an
+        unrecognised DONE substatus.
         """
         return _bridge_wait_for_arrival(
             source_tx_hash,

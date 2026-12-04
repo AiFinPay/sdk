@@ -1,7 +1,7 @@
 """
 Cross-chain orchestration via LiFi (Phase 1.5a — EVM↔EVM).
 
-Mirrors `aifinpay-sdk/node/src/crossChain.ts`. We do NOT depend on a
+Mirrors `aifinpay-sdk/node/src/bridge/crossChain.ts`. We do NOT depend on a
 LiFi-specific SDK — we call the public REST API at https://li.quest/v1
 directly with `requests`, so the SDK footprint stays tiny and the flow
 is easy to mock in tests.
@@ -27,15 +27,16 @@ from .errors import AiFinPayError
 
 LIFI_API = "https://li.quest/v1"
 
-# LiFi answers callers without an API key, and states the price in its own
-# response headers: `ratelimit-limit: 75`, `ratelimit-reset: 7200` — seventy
-# five requests every two hours. This SDK sends no key, so that is the budget
-# every bridge here has to fit inside.
+# LiFi's public API answers callers without an API key, within limits listed
+# at https://docs.li.fi/api-reference/rate-limits and reported on every
+# response in the `ratelimit-limit`, `ratelimit-remaining` and
+# `ratelimit-reset` headers. This SDK sends no key. Keyless /quote has the
+# tight budget (75 requests per two hours). /status is not named on that page;
+# it falls under the looser per-minute limit for other public endpoints.
 #
-# The old 5s interval did not fit. A Circle CCTP transfer on Polygon takes the
-# 15-25 minutes the docstring below describes, which at 5s is 180-300 status
-# requests for ONE bridge. 20s keeps a full 30-minute wait at 90 requests;
-# the backoff on an unreadable answer is what makes it survivable without a key.
+# A 20s poll keeps a full 30-minute wait at 90 status requests, so one long
+# Circle CCTP transfer does not crowd out other callers sharing the address.
+# The backoff on an unreadable answer handles the 429s that still happen.
 DEFAULT_POLL_INTERVAL_MS = 20_000
 
 # Unreadable answers in a row before we stop guessing — low enough that a
@@ -44,8 +45,9 @@ DEFAULT_POLL_INTERVAL_MS = 20_000
 MAX_UNREADABLE_POLLS = 5
 
 # ── Supported EVM chains for cross-chain settlement ──────────────────────
-# EVM chain IDs (canonical, used by both web3.py and LiFi). Ported verbatim
-# from the Node SDK.
+# EVM chain IDs (canonical, used by both web3.py and LiFi). Only chains that
+# LiFi's https://li.quest/v1/chains lists: botchain, xrplevm and amoy are not
+# there, so they are not here.
 EVM_CHAINS: dict[str, int] = {
     "ethereum": 1,
     "polygon": 137,
@@ -56,8 +58,7 @@ EVM_CHAINS: dict[str, int] = {
     "robinhood": 4663,
     "avalanche": 43114,
     "unichain": 130,
-    "botchain": 677,  # deprecated, use robinhood
-    "xrplevm": 1440000,
+    "arc": 5042,
 }
 
 # USDC token addresses per chain. Native (Circle CCTP) variant where it
@@ -72,11 +73,44 @@ USDC_NATIVE: dict[str, str] = {
     "robinhood": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",  # USDe (Ethena); no Circle USDC on Robinhood
     "avalanche": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
     "unichain": "0x078D782b760474a361dDA0AF3839290b0EF57AD6",
+    "arc": "0x3600000000000000000000000000000000000000",
 }
 
 USDC_BRIDGED: dict[str, str] = {
     "polygon": "0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174",
     "arbitrum": "0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8",
+}
+
+
+# LiFi's sentinel for "the chain's own coin", plus the zero address some
+# integrators use for the same thing.
+_NATIVE_SENTINELS = frozenset(
+    {"0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee", "0x0000000000000000000000000000000000000000"}
+)
+
+# A bridge should never need more than this much gas. The cap is generous —
+# real LiFi routes land far below it — and exists so a quote cannot name a
+# number that empties the wallet through the fee alone.
+MAX_BRIDGE_GAS = 3_000_000
+
+# LiFi's router (the "diamond") on each bridge chain, keyed by chain id. These
+# are trust pins: bridge_execute() signs only transactions addressed to the
+# router of the chain the wallet is on. Source: `diamondAddress` in
+# https://li.quest/v1/chains. The address is not the same everywhere —
+# Robinhood, Unichain and Arc each have their own — so a new chain needs its
+# own entry, checked against that endpoint; without one, bridging from it is
+# refused.
+LIFI_ROUTERS: dict[int, str] = {
+    EVM_CHAINS["ethereum"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["polygon"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["bsc"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["arbitrum"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["optimism"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["base"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
+    EVM_CHAINS["robinhood"]: "0xb477751b76cf82d00a686a1232f5fcd772414af3",
+    EVM_CHAINS["unichain"]: "0x864b314d4c5a0399368609581d3e8933a63b9232",
+    EVM_CHAINS["arc"]: "0xa4072583658fae592a3506a42431cb6316a8d40b",
+    EVM_CHAINS["avalanche"]: "0x1231deb6f5749ef6ce6943a275a1d3e7486f4eae",
 }
 
 
@@ -215,6 +249,73 @@ def bridge_quote(
 # ── Execute ─────────────────────────────────────────────────────────────
 
 
+def _to_int(v: Any) -> int:
+    """LiFi sends value / gasLimit as hex strings; accept ints and decimals too."""
+    if v is None or v == "":
+        return 0
+    if isinstance(v, str):
+        return int(v, 0)
+    return int(v)
+
+
+def _assert_quote_matches_transaction(quote: BridgeQuote, tx: dict[str, Any], chain_id: int, web3: Any) -> None:
+    """Refuse to sign a transaction that does not match the quote it came with.
+
+    `raw_quote` is whatever an HTTP response (or a caller) said, so its
+    `transactionRequest` could have the agent sign a transfer of its own funds
+    to any address. The calldata is the router's business; what this checks
+    are the shapes that move money in ways the quote never described:
+
+    - The destination must be LiFi's router on the chain the wallet is on.
+      "Any contract" is not enough: the token contract is a contract, and
+      `transfer(attacker, balance)` sent to it passes every other check here.
+    - Bridging an ERC-20 sends no native value; bridging the native coin sends
+      at most the amount quoted.
+    - Gas is capped at MAX_BRIDGE_GAS.
+    - The router must have code. If the RPC cannot say, nothing is signed.
+    """
+    router = LIFI_ROUTERS.get(chain_id)
+    if not router:
+        raise AiFinPayError(f"bridge_execute: no LiFi router is pinned for chain {chain_id} — refusing to sign.")
+    to = str(tx.get("to") or "")
+    if to.lower() != router:
+        raise AiFinPayError(
+            f"bridge_execute: quote sends the transaction to {to}, which is not the LiFi router "
+            f"{router} on chain {chain_id} — refusing to sign."
+        )
+
+    value = _to_int(tx.get("value"))
+    from_token = str(quote.from_.token or "").lower()
+    quoted_amount = _to_int(quote.from_.amount or "0")
+    bridging_native = from_token in _NATIVE_SENTINELS
+    if not bridging_native and value != 0:
+        raise AiFinPayError(
+            f"bridge_execute: quote bridges token {quote.from_.token} but the transaction sends "
+            f"{value} native units. A token bridge sends no native value — refusing to sign."
+        )
+    if bridging_native and value > quoted_amount:
+        raise AiFinPayError(
+            f"bridge_execute: transaction sends {value} native units but the quote is for "
+            f"{quoted_amount} — refusing to sign for more than was quoted."
+        )
+
+    gas = _to_int(tx.get("gasLimit"))
+    if gas > MAX_BRIDGE_GAS:
+        raise AiFinPayError(
+            f"bridge_execute: quote asks for {gas} gas, above the {MAX_BRIDGE_GAS} ceiling — refusing to sign."
+        )
+
+    try:
+        code = web3.eth.get_code(web3.to_checksum_address(to))
+    except Exception as e:
+        raise AiFinPayError(f"bridge_execute: could not confirm that {to} has code ({e!r}) — refusing to sign.") from e
+    if not code or code == "0x":
+        raise AiFinPayError(
+            f"bridge_execute: quote sends funds to {to}, which has no code. Bridge routers are "
+            f"contracts — refusing to sign a transfer to a plain address."
+        )
+
+
 def bridge_execute(
     quote: BridgeQuote,
     *,
@@ -254,9 +355,11 @@ def bridge_execute(
             f"bridge_execute: web3 is on chain {chain_id}, quote requires " f"{expected_chain_id} ({quote.from_.chain})"
         )
 
+    _assert_quote_matches_transaction(quote, tx, chain_id, web3)
+
     # Build the tx. LiFi returns hex strings for value / gasLimit.
-    value = int(tx.get("value", "0x0"), 16) if isinstance(tx.get("value"), str) else int(tx.get("value") or 0)
-    gas_limit = int(tx["gasLimit"], 16) if isinstance(tx.get("gasLimit"), str) else int(tx.get("gasLimit") or 0)
+    value = _to_int(tx.get("value"))
+    gas_limit = _to_int(tx.get("gasLimit"))
 
     nonce = web3.eth.get_transaction_count(evm_account.address)
     tx_payload: dict[str, Any] = {
@@ -319,9 +422,20 @@ def bridge_wait_for_arrival(
     Stargate/Across typically finalise in 30s-3min; Circle CCTP can take
     15-25min on Polygon side. Returns a dict with::
 
-        {"status": "done" | "failed", "dest_tx": str | None, "raw": ...}
+        {"status": "done" | "partial" | "refunded" | "failed",
+         "dest_tx": str | None, "raw": ...}
 
-    Raises `AiFinPayError` on timeout.
+    From LiFi's status and substatus:
+
+    - ``done``: DONE/COMPLETED — the requested token arrived.
+    - ``partial``: DONE/PARTIAL — funds arrived on the destination chain, but
+      as a different token from the one quoted.
+    - ``refunded``: DONE/REFUNDED — funds went back to the sender on the
+      source chain.
+    - ``failed``: FAILED or INVALID.
+
+    Only ``done`` means the destination holds what was asked for. A DONE with
+    any other substatus raises `AiFinPayError`, as does a timeout.
     """
     poll_s = poll_interval_ms / 1000.0
     deadline = time.time() + (timeout_ms / 1000.0)
@@ -340,12 +454,20 @@ def bridge_wait_for_arrival(
                 j = r.json()
                 status = j.get("status")
                 if status == "DONE":
-                    receiving = j.get("receiving") or {}
-                    return {
-                        "status": "done",
-                        "dest_tx": receiving.get("txHash"),
-                        "raw": j,
-                    }
+                    substatus = j.get("substatus")
+                    dest_tx = (j.get("receiving") or {}).get("txHash")
+                    if substatus == "COMPLETED":
+                        return {"status": "done", "dest_tx": dest_tx, "raw": j}
+                    if substatus == "PARTIAL":
+                        return {"status": "partial", "dest_tx": dest_tx, "raw": j}
+                    if substatus == "REFUNDED":
+                        return {"status": "refunded", "dest_tx": None, "raw": j}
+                    # An end state we cannot classify is not a delivery.
+                    raise AiFinPayError(
+                        f"bridge_wait_for_arrival: LiFi reports {source_tx_hash} DONE with "
+                        f"unrecognised substatus {substatus!r}; not treating it as delivered. "
+                        f"Check it at https://scan.li.fi/tx/{source_tx_hash}"
+                    )
                 if status in ("FAILED", "INVALID"):
                     return {"status": "failed", "dest_tx": None, "raw": j}
                 time.sleep(poll_s)
@@ -353,19 +475,18 @@ def bridge_wait_for_arrival(
 
             # A non-2xx answer used to fall through to the same sleep as
             # "still in flight", making "LiFi would not tell us" identical to
-            # "it has not arrived". The anonymous quota is 75 requests per two
-            # hours, so at the old 5s interval every poll past minute six came
-            # back 429, each was read as in-flight, and at the deadline this
-            # announced that the transfer had not finalised — for a transfer
-            # that had. Money moved and the SDK said it had not.
+            # "it has not arrived": a rate-limited poll was read as in-flight,
+            # and at the deadline this announced that the transfer had not
+            # finalised — for a transfer that had.
             consecutive_unreadable += 1
             last_status_code = r.status_code
             if consecutive_unreadable >= MAX_UNREADABLE_POLLS:
                 hint = ""
                 if r.status_code == 429:
                     hint = (
-                        "LiFi rate-limits callers without an API key to 75 requests "
-                        "per two hours; raise poll_interval_ms or configure a key. "
+                        "LiFi is rate-limiting this caller (see the ratelimit-* response "
+                        "headers and https://docs.li.fi/api-reference/rate-limits); "
+                        "raise poll_interval_ms. "
                     )
                 raise AiFinPayError(
                     f"bridge_wait_for_arrival: cannot READ the status of {source_tx_hash} — "

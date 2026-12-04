@@ -6,6 +6,16 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Python agent 2.14.0 — LiFi bridge guard
+
+- `aifinpay-agent` 2.14.0 brings the Node 4.0.0 LiFi bridge fix to Python:
+  `bridge_execute` signs only transactions sent to LiFi's pinned router, with
+  no unquoted native value and capped gas, and refuses when the router's code
+  cannot be read; `bridge_wait_for_arrival` reports refunded and partial
+  bridges as such instead of as delivered. Bridging adds Arc and drops BOT
+  Chain and XRPL EVM, which LiFi does not list. See
+  [python/CHANGELOG.md](python/CHANGELOG.md).
+
 ## Node agent 4.0.0 — v1.4 only
 
 - `@aifinpay/agent` 4.0.0 removes every pre-v1.4 splitter path: the v1.3

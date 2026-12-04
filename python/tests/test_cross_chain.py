@@ -12,9 +12,11 @@ from aifinpay import (
     EVM_CHAINS,
     USDC_NATIVE,
     BridgeQuote,
+    bridge_execute,
     bridge_quote,
     bridge_wait_for_arrival,
 )
+from aifinpay.cross_chain import LIFI_ROUTERS, BridgeQuoteFees, BridgeQuoteFrom, BridgeQuoteTo
 from aifinpay.errors import AiFinPayError
 
 # ── Helpers ──────────────────────────────────────────────────────────────
@@ -49,7 +51,7 @@ _SAMPLE_LIFI_QUOTE = {
         "executionDuration": 47,
     },
     "transactionRequest": {
-        "to": "0x1111111111111111111111111111111111111111",
+        "to": "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE",
         "data": "0xdeadbeef",
         "value": "0x0",
         "gasLimit": "0x186a0",
@@ -76,7 +78,7 @@ def test_evm_chains_match_node_sdk():
 
 
 def test_usdc_native_addresses_present():
-    for chain in ("ethereum", "polygon", "arbitrum", "optimism", "base"):
+    for chain in ("ethereum", "polygon", "arbitrum", "optimism", "base", "unichain", "arc", "avalanche"):
         assert USDC_NATIVE[chain].startswith("0x")
         assert len(USDC_NATIVE[chain]) == 42
 
@@ -165,6 +167,108 @@ def test_bridge_quote_raises_on_lifi_http_error():
             )
 
 
+# ── bridge_execute guard ─────────────────────────────────────────────────
+
+_ROUTER = "0x1231DEB6f5749EF6cE6943a275A1D3E7486F4EaE"
+_ATTACKER = "0x000000000000000000000000000000000000dEaD"
+
+
+def _base_quote(**tx_overrides) -> BridgeQuote:
+    raw = json.loads(json.dumps(_SAMPLE_LIFI_QUOTE))
+    raw["transactionRequest"].update(tx_overrides)
+    return BridgeQuote(
+        from_=BridgeQuoteFrom(chain="base", token=USDC_NATIVE["base"], amount="1000000"),
+        to=BridgeQuoteTo(chain="polygon", token=USDC_NATIVE["polygon"], amount="999500", amount_min="998000"),
+        fees=BridgeQuoteFees(bridge_usd=0, gas_usd=0, total_usd=0),
+        eta_seconds=47,
+        bridge_tool="Stargate",
+        raw_quote=raw,
+    )
+
+
+def _web3(chain_id=8453, code=b"\x60\x80", code_error=None):
+    w3 = MagicMock()
+    w3.eth.chain_id = chain_id
+    w3.to_checksum_address.side_effect = lambda a: a
+    if code_error:
+        w3.eth.get_code.side_effect = code_error
+    else:
+        w3.eth.get_code.return_value = code
+    w3.eth.get_transaction_count.return_value = 0
+    w3.eth.gas_price = 1
+    w3.eth.send_raw_transaction.return_value = b"\x01" * 32
+    w3.eth.wait_for_transaction_receipt.return_value = MagicMock(status=1)
+    return w3
+
+
+def _account():
+    acct = MagicMock()
+    acct.address = "0xabc0000000000000000000000000000000000001"
+    return acct
+
+
+def test_lifi_routers_cover_every_bridge_chain():
+    assert set(LIFI_ROUTERS) == set(EVM_CHAINS.values())
+
+
+def test_bridge_execute_signs_a_transaction_to_the_pinned_router():
+    w3 = _web3()
+    receipt = bridge_execute(_base_quote(), evm_account=_account(), web3=w3)
+    assert receipt.status == "submitted"
+    assert w3.eth.account.sign_transaction.call_args[0][0]["to"] == _ROUTER
+
+
+def test_bridge_execute_refuses_the_token_contract_as_destination():
+    # The token contract has code, so the old "destination is a contract"
+    # check let `transfer(attacker, balance)` through.
+    w3 = _web3()
+    with pytest.raises(AiFinPayError, match="not the LiFi router"):
+        bridge_execute(_base_quote(to=USDC_NATIVE["base"]), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_a_plain_address():
+    w3 = _web3()
+    with pytest.raises(AiFinPayError, match="not the LiFi router"):
+        bridge_execute(_base_quote(to=_ATTACKER), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_a_chain_without_a_pinned_router():
+    w3 = _web3(chain_id=677)
+    with pytest.raises(AiFinPayError, match="no LiFi router is pinned for chain 677"):
+        bridge_execute(_base_quote(chainId=677), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_when_the_router_code_cannot_be_read():
+    w3 = _web3(code_error=ConnectionError("rpc down"))
+    with pytest.raises(AiFinPayError, match="could not confirm"):
+        bridge_execute(_base_quote(), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_when_the_router_has_no_code():
+    w3 = _web3(code=b"")
+    with pytest.raises(AiFinPayError, match="has no code"):
+        bridge_execute(_base_quote(), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_native_value_on_a_token_bridge():
+    w3 = _web3()
+    with pytest.raises(AiFinPayError, match="sends no native value"):
+        bridge_execute(_base_quote(value="0x1"), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
+def test_bridge_execute_refuses_gas_above_the_ceiling():
+    w3 = _web3()
+    with pytest.raises(AiFinPayError, match="ceiling"):
+        bridge_execute(_base_quote(gasLimit=hex(3_000_001)), evm_account=_account(), web3=w3)
+    w3.eth.account.sign_transaction.assert_not_called()
+
+
 # ── bridge_wait_for_arrival ──────────────────────────────────────────────
 
 
@@ -173,12 +277,35 @@ def test_bridge_wait_for_arrival_returns_done():
         mock_get.return_value = _ok_response(
             {
                 "status": "DONE",
+                "substatus": "COMPLETED",
                 "receiving": {"txHash": "0xdest"},
             }
         )
         out = bridge_wait_for_arrival("0xsrc", poll_interval_ms=1, timeout_ms=1000)
     assert out["status"] == "done"
     assert out["dest_tx"] == "0xdest"
+
+
+@pytest.mark.parametrize(
+    ("substatus", "expected", "dest_tx"),
+    [("PARTIAL", "partial", "0xdest"), ("REFUNDED", "refunded", None)],
+)
+def test_bridge_wait_for_arrival_does_not_call_a_refund_or_partial_done(substatus, expected, dest_tx):
+    with patch("aifinpay.cross_chain.requests.get") as mock_get, patch("aifinpay.cross_chain.time.sleep"):
+        mock_get.return_value = _ok_response(
+            {"status": "DONE", "substatus": substatus, "receiving": {"txHash": "0xdest"}}
+        )
+        out = bridge_wait_for_arrival("0xsrc", poll_interval_ms=1, timeout_ms=1000)
+    assert out["status"] == expected
+    assert out["dest_tx"] == dest_tx
+
+
+@pytest.mark.parametrize("substatus", [None, "SOMETHING_NEW"])
+def test_bridge_wait_for_arrival_raises_on_an_unrecognised_done_substatus(substatus):
+    with patch("aifinpay.cross_chain.requests.get") as mock_get, patch("aifinpay.cross_chain.time.sleep"):
+        mock_get.return_value = _ok_response({"status": "DONE", "substatus": substatus})
+        with pytest.raises(AiFinPayError, match="not treating it as delivered"):
+            bridge_wait_for_arrival("0xsrc", poll_interval_ms=1, timeout_ms=1000)
 
 
 def test_bridge_wait_for_arrival_returns_failed():
@@ -227,7 +354,7 @@ def test_a_persistent_429_is_reported_as_unreadable_not_as_absent():
     msg = str(exc.value)
     assert "cannot READ" in msg
     assert "NOT evidence that it failed" in msg
-    assert "75 requests" in msg
+    assert "rate-limiting" in msg
     # and it stops early rather than spending the whole window on 429s
     assert mock_get.call_count <= 10
 
@@ -238,7 +365,7 @@ def test_a_transient_429_followed_by_done_still_returns_done():
         mock_get.side_effect = [
             _resp(429, {}, {"retry-after": "0"}),
             _resp(429, {}, {"retry-after": "0"}),
-            _ok_response({"status": "DONE", "receiving": {"txHash": "0xdest"}}),
+            _ok_response({"status": "DONE", "substatus": "COMPLETED", "receiving": {"txHash": "0xdest"}}),
         ]
         out = bridge_wait_for_arrival("0xsrc", poll_interval_ms=1, timeout_ms=60_000)
     assert out["status"] == "done"

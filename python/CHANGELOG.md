@@ -1,3 +1,31 @@
+## 2.14.0 — the LiFi bridge signs only for LiFi's router and reports refunds
+
+Security:
+
+- `bridge_execute` checks the quote's `transactionRequest` before signing. It
+  had no check beyond the chain id, so a tampered quote could have the agent
+  sign any transfer. It now signs only a transaction addressed to LiFi's router
+  on the chain the wallet is on, pinned per chain id from LiFi's `/v1/chains`
+  `diamondAddress` (`LIFI_ROUTERS`); a chain without a pin is refused. A token
+  bridge may send no native value, a native bridge no more than quoted, and gas
+  is capped at 3,000,000.
+- `bridge_execute` refuses to sign when the RPC cannot return the router's
+  bytecode, or returns none.
+
+Changes:
+
+- `bridge_wait_for_arrival` returns `"status"` `"partial"` and `"refunded"`.
+  Before, a LiFi `DONE` counted as delivered whatever its substatus, so
+  `DONE/REFUNDED` (funds back on the source chain) and `DONE/PARTIAL` (a
+  different token arrived) came back as `"done"`. Only `DONE/COMPLETED` is
+  `"done"` now; any other `DONE` substatus raises `AiFinPayError`.
+- `EVM_CHAINS` and `USDC_NATIVE` add `arc`. `botchain` and `xrplevm` are
+  removed from `EVM_CHAINS`: LiFi does not list them, so no bridge from or to
+  them could be quoted.
+- The rate-limit message and comments follow LiFi's rate-limit docs: the
+  75-per-two-hours keyless limit applies to `/quote`, and `/status` is not on
+  that list. Matches `@aifinpay/agent` 4.0.0.
+
 ## 2.13.1 — our API sees which SDK version calls it
 
 - `aifp1_fetch` sends `User-Agent: aifinpay-agent-py/<version>` on `/v1/quote`
