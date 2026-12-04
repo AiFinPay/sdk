@@ -193,8 +193,8 @@ importers:
   .:
     dependencies:
       '@aifinpay/wallet':
-        specifier: 2.1.1
-        version: 2.1.1
+        specifier: 2.1.2
+        version: 2.1.2
       '@noble/curves':
         specifier: ^2.4.0
         version: 2.4.0
@@ -259,8 +259,8 @@ packages:
   '@aifinpay/deployments@2.2.2':
     resolution: {integrity: sha512-aVB9SEFG28IexT+P6+zVQ8MEFgoncF3dSYSo6LR+Hv6ENBObKa9hcuQhQAUeknVNhLeV237w0iTG22ARFgk55w==}
 
-  '@aifinpay/wallet@2.1.1':
-    resolution: {integrity: sha512-75Mdoa+PNyq/Yb4A99j7XkZoKcykLvx4qjFgDoQBu+UQK5eLLzxkGY9zkGTPYhjzolNfOJn+QcokcE3rW2mtag==}
+  '@aifinpay/wallet@2.1.2':
+    resolution: {integrity: sha512-coRKBPbwaGIjvQkKX/byWMP1OZixKJEMivxzvr78PFyZc3yqCIrQZJ9gN42MGPgUTVpXNNPnN96sZn/io9gzXQ==}
     engines: {node: '>=22'}
     hasBin: true
 
@@ -1875,10 +1875,10 @@ snapshots:
 
   '@aifinpay/deployments@2.2.2': {}
 
-  '@aifinpay/wallet@2.1.1':
+  '@aifinpay/wallet@2.1.2':
     dependencies:
-      '@noble/curves': 1.9.7
-      '@noble/hashes': 1.8.0
+      '@noble/curves': 2.4.0
+      '@noble/hashes': 2.4.0
       bs58: 6.0.0
       tweetnacl: 1.0.3
 

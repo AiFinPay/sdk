@@ -3,7 +3,7 @@ allowBuilds:
   secp256k1: true
   utf-8-validate: true
 minimumReleaseAgeExclude:
-  - '@aifinpay/wallet@2.1.1'
+  - '@aifinpay/wallet@2.1.1 || 2.1.2'
   - prettier@3.10.2
 overrides:
   stream-json@<3.6.0: ^3.6.0
