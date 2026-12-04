@@ -33,7 +33,7 @@ contract bytecode, configured signer, governance, treasury, allowed assets and
 backend receipt verification. Do not treat a listed address or ABI as proof of
 availability.
 
-See [SDK preflight and execution checks](../../../../../node/src/settlement/evm.ts)
+See [SDK preflight and execution checks](../../../../../node/src/settlementV14.ts)
 and the [registry verification checklist](../../INDEX.md). Keep disabled,
 invalid, testnet and policy gates intact; this guide does not authorize
 activation.
