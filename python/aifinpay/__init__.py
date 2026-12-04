@@ -90,6 +90,34 @@ def __getattr__(name: str):
         from . import aifp1
 
         return getattr(aifp1, name)
+    if name in (
+        "AgentPassportError",
+        "PASSPORT_SCHEMA",
+        "PASSPORT_ISSUER_KEYS",
+        "normalize_passport_identifier",
+        "normalize_passport_wallet",
+        "passport_issuer_key_id",
+        "passport_holder_fingerprint",
+        "passport_issue_message",
+        "passport_wallet_challenge_request_message",
+        "passport_wallet_binding_message",
+        "passport_action_request_message",
+        "passport_action_message",
+        "check_agent_passport",
+        "verify_agent_passport",
+        "generate_passport_holder_keypair",
+        "sign_passport_holder_message",
+        "resolve_agent_passport",
+        "issue_agent_passport",
+        "create_agent_passport",
+        "bind_agent_passport_wallet",
+        "revoke_agent_passport_wallet",
+        "rotate_agent_passport_holder",
+        "agent_passport_wallet",
+    ):
+        from . import passport
+
+        return getattr(passport, name)
     if name == "V14SettlementError":
         from . import settlement_v14
 
@@ -137,6 +165,30 @@ __all__ = [
     "Aifp1ActiveReceiptError",
     "get_agent_history",
     "get_quota",
+    # Agent Passport (AIFP-3)
+    "AgentPassportError",
+    "PASSPORT_SCHEMA",
+    "PASSPORT_ISSUER_KEYS",
+    "normalize_passport_identifier",
+    "normalize_passport_wallet",
+    "passport_issuer_key_id",
+    "passport_holder_fingerprint",
+    "passport_issue_message",
+    "passport_wallet_challenge_request_message",
+    "passport_wallet_binding_message",
+    "passport_action_request_message",
+    "passport_action_message",
+    "check_agent_passport",
+    "verify_agent_passport",
+    "generate_passport_holder_keypair",
+    "sign_passport_holder_message",
+    "resolve_agent_passport",
+    "issue_agent_passport",
+    "create_agent_passport",
+    "bind_agent_passport_wallet",
+    "revoke_agent_passport_wallet",
+    "rotate_agent_passport_holder",
+    "agent_passport_wallet",
     "V14SettlementError",
     "PayOptions",
     "Facilitator",

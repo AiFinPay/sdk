@@ -84,6 +84,26 @@ without a passport or signature, preserve case, and redact bearer receipts.
 Indexed history may lag and excludes unrelated wallet transfers. See
 [architecture decision](../docs/adr/0004-solana-payment-flow.md).
 
+## Agent Passport
+
+```python
+from aifinpay import bind_agent_passport_wallet, create_agent_passport, resolve_agent_passport
+
+issued = create_agent_passport(display_name="Research Bot")
+holder = issued["holder"]  # keep holder["private_key_b64"] secret
+bind_agent_passport_wallet(
+    issued["passport"]["agent_id"], holder, "polygon", address,
+    lambda message: {"signature": sign_eip191(message)},
+)
+passport = resolve_agent_passport("AIFP-000000042")
+```
+
+Answers verify only under an issuer key pinned in `PASSPORT_ISSUER_KEYS` (or
+`trusted_issuer_keys=`) and named by `issuer.key_id`, within their signed
+`valid_until`; `check_agent_passport` says why one does not. Holder and wallet
+sign only messages rebuilt locally, matching `@aifinpay/agent` and
+[`contract-fixtures/aifp3`](../contract-fixtures/aifp3/).
+
 ## Install
 
 ```bash
