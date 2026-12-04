@@ -146,8 +146,16 @@ def test_refuses_tampering_and_foreign_keys():
     assert p.check_agent_passport(borrowed, [PIN], NOW) == "issuer_key_not_trusted"
     mislabelled = {"key_id": PIN["key_id"], "public_key_spki_der_b64": attacker["public_key_b64"]}
     assert p.check_agent_passport(borrowed, [mislabelled], NOW) == "issuer_key_not_trusted"
-    assert all(p.passport_issuer_key_id(k["public_key_spki_der_b64"]) == k["key_id"] for k in p.PASSPORT_ISSUER_KEYS)
 
+
+
+def test_shipped_pins_derive_their_key_id():
+    for k in p.PASSPORT_ISSUER_KEYS:
+        der = base64.b64decode(k["public_key_spki_der_b64"], validate=True)
+        assert base64.b64encode(der).decode() == k["public_key_spki_der_b64"]
+        assert re.fullmatch(r"302a300506032b6570032100[0-9a-f]{64}", der.hex())
+        assert k["key_id"] == p.passport_issuer_key_id(k["public_key_spki_der_b64"])
+    assert len({k["key_id"] for k in p.PASSPORT_ISSUER_KEYS}) == len(p.PASSPORT_ISSUER_KEYS)
 
 def test_validity_window_and_retired_keys():
     passport = fixture()

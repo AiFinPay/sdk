@@ -209,12 +209,19 @@ describe("AIFP-3 passport verification against pinned issuer keys", () => {
     expect(checkAgentPassport(signedWithPinId, { trustedIssuerKeys: [mislabelled], now: NOW })).toBe(
       "issuer_key_not_trusted"
     );
-    expect(
-      AGENT_PASSPORT_ISSUER_KEYS.every((k) => agentPassportIssuerKeyId(k.public_key_spki_der_b64) === k.key_id)
-    ).toBe(true);
     expect(checkAgentPassport(fixture(), { now: NOW })).toBe(
       AGENT_PASSPORT_ISSUER_KEYS.some((k) => k.key_id === PIN.key_id) ? "ok" : "issuer_key_not_trusted"
     );
+  });
+
+  it("ships only issuer pins whose key_id derives from their Ed25519 SPKI key", () => {
+    for (const k of AGENT_PASSPORT_ISSUER_KEYS) {
+      const der = Buffer.from(k.public_key_spki_der_b64, "base64");
+      expect(der.toString("base64")).toBe(k.public_key_spki_der_b64);
+      expect(der.toString("hex")).toMatch(/^302a300506032b6570032100[0-9a-f]{64}$/);
+      expect(k.key_id).toBe(agentPassportIssuerKeyId(k.public_key_spki_der_b64));
+    }
+    expect(new Set(AGENT_PASSPORT_ISSUER_KEYS.map((k) => k.key_id)).size).toBe(AGENT_PASSPORT_ISSUER_KEYS.length);
   });
 
   it("refuses an expired answer after five minutes of clock leeway, and one valid for more than a day", () => {

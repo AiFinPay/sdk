@@ -15,6 +15,7 @@ import {
   issuerKeyId,
   normalizeOwnWallet,
   openHolderFile,
+  PASSPORT_ISSUER_KEYS,
   walletBindingMessage,
   walletChallengeRequestMessage,
   type HolderKey,
@@ -71,6 +72,16 @@ function signAs(issuer: HolderKey, passport: any) {
 }
 
 describe("AIFP-3 vectors from the backend", () => {
+  it("ships only issuer pins whose key_id derives from their Ed25519 SPKI key", () => {
+    for (const k of PASSPORT_ISSUER_KEYS) {
+      const der = Buffer.from(k.public_key_spki_der_b64, "base64");
+      expect(der.toString("base64")).toBe(k.public_key_spki_der_b64);
+      expect(der.toString("hex")).toMatch(/^302a300506032b6570032100[0-9a-f]{64}$/);
+      expect(k.key_id).toBe(issuerKeyId(k.public_key_spki_der_b64));
+    }
+    expect(new Set(PASSPORT_ISSUER_KEYS.map((k) => k.key_id)).size).toBe(PASSPORT_ISSUER_KEYS.length);
+  });
+
   it("normalizes this server's EVM and Solana wallets as the issuer does", () => {
     const own = V.addresses.filter((c: any) =>
       ["polygon", "base", "robinhood", "arc", "solana"].includes(c.network.trim().toLowerCase())
