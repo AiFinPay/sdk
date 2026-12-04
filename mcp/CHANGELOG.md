@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.22.0 — Agent Passport issue and wallet binding
+
+- New `agent_passport_issue`: issues an AIFP-3 Agent Passport for this
+  server's wallet. The holder key is generated locally and stored beside the
+  wallet keystore as `agent-passport.json` (mode 600), encrypted with
+  `AIFINPAY_WALLET_PASSPHRASE` the way the keystore is, and bound to this
+  wallet; it is never returned, printed or sent. It refuses an ephemeral
+  wallet or a missing passphrase, and never replaces an existing holder key.
+- New `agent_passport_bind_wallet`: binds this server's EVM or Solana wallet
+  in one call. The holder key and the wallet sign only a binding message
+  rebuilt locally from the passport, holder key and normalized address; a
+  challenge that differs is refused before anything is signed.
+- `agent_passport_resolve` and `agent_history` with `passport` return a
+  passport only when its issuer signature verifies against a pinned AiFinPay
+  issuer key named by `issuer.key_id` and it is within its signed
+  `valid_until`. No production key is pinned yet, so both refuse until one is.
+- `server.json` and `smithery.yaml` carry 2.22.0.
+
 ## 2.21.1 — directory `quote_cost` follows the published fee profile
 
 - The read-only directory server's `quote_cost` no longer wraps the legacy

@@ -1,6 +1,8 @@
 import { AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "@aifinpay/agent";
 import type { ToolContext } from "../server.js";
 import { apiUrl } from "../api.js";
+import { checkPassport, passportMatches } from "../passport.js";
+import type { PassportToolOptions } from "./agent-passport.js";
 import {
   isSolanaPublicKey,
   solanaHistorySelection,
@@ -36,7 +38,11 @@ export function agentHistoryTool() {
   };
 }
 
-export async function runAgentHistory(ctx: ToolContext, args: Record<string, unknown>) {
+export async function runAgentHistory(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  options: PassportToolOptions = {}
+) {
   const base = ctx.config.baseUrl || "https://aifinpay.io";
   const source = args.source ?? "transactions",
     network = args.network ?? ctx.config.payChain ?? "polygon";
@@ -77,10 +83,16 @@ export async function runAgentHistory(ctx: ToolContext, args: Record<string, unk
         return failure("passport must be a public @username, AIFP number or aifp_agent_* id; never a secret");
       }
       const resolved = await get(`/api/agent/resolve/${encodeURIComponent(identifier)}`);
-      if (resolved?.agent?.status !== "active" || !Array.isArray(resolved.agent.wallets))
-        throw new Error("Passport is not active or has no verified wallets");
+      const verdict = checkPassport(resolved?.agent, options.trusted, options.now?.());
+      if (verdict !== "ok") throw new Error(`Agent Passport not verified: ${verdict}`);
+      if (!passportMatches(resolved.agent, identifier)) throw new Error("Agent Passport answer is for another agent");
+      if (resolved.agent.status !== "active") throw new Error("Passport is not active or has no verified wallets");
       const wallets = resolved.agent.wallets.filter(
-        (w: any) => w.network === network && w.chain_family === (solana ? "solana" : "evm") && Number(w.verified_at) > 0
+        (w: any) =>
+          w.network === network &&
+          w.chain_family === (solana ? "solana" : "evm") &&
+          w.status === "active" &&
+          Number(w.verified_at) > 0
       );
       const wallet = wallets.find((w: any) => w.is_primary) || wallets[0];
       if (!wallet || typeof wallet.address !== "string")

@@ -33,7 +33,6 @@ const invoice = { route_class: "AIFP-1", gross_amount: "1000000", order_id: "ord
 const CALLS: Record<string, Record<string, unknown>> = {
   agent_address: {},
   agent_quota: {},
-  agent_passport_resolve: { identifier: "@demo" },
   settlement_routes: {},
   settlement_invoice: { ...invoice, chain: "polygon", asset: "USDC", merchant_wallet: "0x" + "ab".repeat(20) },
   settlement_solana: { ...invoice, chain: "solana", asset: "USDC", merchant_wallet: "1".repeat(32) },
@@ -76,8 +75,14 @@ describe("tools with an outputSchema", () => {
     const { client, close } = await connect();
     try {
       const declared = (await client.listTools()).tools.filter((tool) => tool.outputSchema).map((tool) => tool.name);
-      // agent_claim_self needs a claim exchange: claim-self-family.test.ts covers it.
-      expect(declared.filter((name) => name !== "agent_claim_self").sort()).toEqual(Object.keys(CALLS).sort());
+      // agent_claim_self needs a claim exchange (claim-self-family.test.ts), passport tools a signed issuer (agent-passport.test.ts).
+      const elsewhere = [
+        "agent_claim_self",
+        "agent_passport_resolve",
+        "agent_passport_issue",
+        "agent_passport_bind_wallet",
+      ];
+      expect(declared.filter((name) => !elsewhere.includes(name)).sort()).toEqual(Object.keys(CALLS).sort());
       for (const [name, args] of Object.entries(CALLS)) {
         const result = await client.callTool({ name, arguments: args });
         expect(result.isError, name).toBeFalsy();
