@@ -196,9 +196,6 @@ importers:
       '@aifinpay/analytics':
         specifier: 0.2.1
         version: 0.2.1
-      '@aifinpay/skill':
-        specifier: ^2.16.0
-        version: 2.16.0
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -245,10 +242,6 @@ packages:
 
   '@aifinpay/analytics@0.2.1':
     resolution: {integrity: sha512-yPm3WQgwaHYjUHX5za0cTlYYuwx54XG0ksg001yC2LxdICyatiVAoCSogzSlbkAefW4br5SlNTKBP9aE2yKv+g==}
-    engines: {node: '>=22'}
-
-  '@aifinpay/skill@2.16.0':
-    resolution: {integrity: sha512-eOM22854U4BFW7/Ptn6CUrglVTSaWKQ916MNbKER3Uf9RqvE8jKSjxPMY19fvQaCARNX+oCKozMXPsqbmA5Z0Q==}
     engines: {node: '>=22'}
 
   '@aifinpay/wallet@2.1.2':
@@ -2008,8 +2001,6 @@ snapshots:
       - zod
 
   '@aifinpay/analytics@0.2.1': {}
-
-  '@aifinpay/skill@2.16.0': {}
 
   '@aifinpay/wallet@2.1.2':
     dependencies:

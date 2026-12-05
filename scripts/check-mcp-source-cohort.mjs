@@ -296,7 +296,6 @@ export async function checkSourceCohort(skillSource) {
         private: true,
         dependencies: {
           "@aifinpay/agent": `file:${agentPack.tarball}`,
-          "@aifinpay/skill": `file:${skillPack.tarball}`,
         },
         overrides: { jayson: { uuid: "^11.1.1" } },
         // Prevent runtime transitive Node12 typings replacing locked MCP Node22
@@ -308,12 +307,12 @@ export async function checkSourceCohort(skillSource) {
     ),
   );
   // Reuse the source agent's authoritative lock as npm's resolution seed.
-  // npm rewrites it for the genuine local pair, retaining reviewed transitive
+  // npm rewrites it for the genuine local install, retaining reviewed transitive
   // pins instead of floating to a different dependency graph on every run.
   writeFileSync(join(runtime, "package-lock.json"), runtimeLockSeed);
-  // npm 11 Arborist fails edgesOut when installing the pair over baseline dev
-  // peers. A genuine isolated runtime install retains peer checks and its own
-  // actual lock; no --legacy-peer-deps, registry-lock invention or waiver.
+  // npm 11 Arborist fails edgesOut when installing over baseline dev peers.
+  // A genuine isolated runtime install retains peer checks and its own actual
+  // lock; no --legacy-peer-deps, registry-lock invention or waiver.
   run(
     "npm",
     ["install", "--ignore-scripts", "--no-audit", "--no-fund"],
@@ -321,12 +320,7 @@ export async function checkSourceCohort(skillSource) {
   );
   run("npm", ["audit", "--omit=dev", "--audit-level=high"], runtime);
   overlayGraph(join(runtime, "node_modules"), join(mcp, "node_modules"));
-  for (const [name, expected] of [
-    ["agent", agentPack],
-    ["skill", skillPack],
-  ]) {
-    verifyInstalled(join(mcp, "node_modules/@aifinpay", name), expected);
-  }
+  verifyInstalled(join(mcp, "node_modules/@aifinpay/agent"), agentPack);
   const sdk = await import(
     pathToFileURL(join(mcp, "node_modules/@aifinpay/agent/dist/index.js")).href
   );
@@ -368,7 +362,6 @@ export async function checkSourceCohort(skillSource) {
   for (const [name, bytes] of Object.entries(repoBytes))
     writeFileSync(join(mcp, name), bytes);
   run("npm", ["run", "build"], mcp);
-  verifySkill(readFileSync(join(mcp, "skills/SKILL.md")));
   run(process.execPath, ["--check", "bin/aifinpay-mcp.js"], mcp);
   run("npm", MCP_TEST_ARGS, mcp);
   run("npm", ["pack", "--dry-run", "--ignore-scripts"], mcp);
@@ -380,7 +373,7 @@ export async function checkSourceCohort(skillSource) {
   const registryAligned = registryLockMatchesSourcePacks(
     json(join(mcp, "package.json")),
     json(join(mcp, "package-lock.json")),
-    { "@aifinpay/agent": agentPack, "@aifinpay/skill": skillPack },
+    { "@aifinpay/agent": agentPack },
   );
   if (registryAligned) {
     assert.equal(

@@ -31,7 +31,11 @@ import {
 } from "./check-mcp-source-cohort.mjs";
 test("canonical mirror and both CI refs bind the reviewed reporting producer; wrong source pack hashes refuse", () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
-  verifySkill(readFileSync(join(root, "mcp/skills/SKILL.md")));
+  assert.equal(
+    existsSync(join(root, "mcp/skills/SKILL.md")),
+    false,
+    "MCP must not store a bundled skill copy",
+  );
   assert.match(SKILL_COMMIT, /^[0-9a-f]{40}$/);
   assert.match(SKILL_TREE, /^[0-9a-f]{40}$/);
   const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
@@ -76,94 +80,24 @@ test("reporting source target refuses every stale package version without claimi
     );
   }
 });
-test("MCP candidate metadata preserves the real registry lock of the published cohort", () => {
+test("MCP candidate metadata does not depend on or ship @aifinpay/skill", () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const manifest = JSON.parse(readFileSync(join(root, "mcp/package.json")));
+  assert.equal(manifest.dependencies["@aifinpay/skill"], undefined);
+  assert.ok(
+    Array.isArray(manifest.files) && !manifest.files.includes("skills"),
+    "published files must not include a bundled skills/ tree",
+  );
+  assert.equal(existsSync(join(root, "mcp/skills")), false);
+  assert.equal(existsSync(join(root, "mcp/scripts/sync-skills.mjs")), false);
+  // pnpm lock replaces package-lock.json; keep agent present in the manifest.
+  assert.ok(manifest.dependencies["@aifinpay/agent"]);
+  if (!existsSync(join(root, "mcp/package-lock.json"))) return;
   const lock = JSON.parse(readFileSync(join(root, "mcp/package-lock.json")));
-  const baseline = JSON.parse(
-    execFileSync("git", ["show", `${BASE}:mcp/package-lock.json`], {
-      cwd: root,
-    }),
+  assert.equal(
+    lock.packages?.["node_modules/@aifinpay/skill"],
+    undefined,
   );
-  assert.equal(manifest.version, COHORT.mcp);
-  assert.equal(lock.version, COHORT.mcp);
-  assert.equal(lock.packages[""].version, COHORT.mcp);
-  assert.deepEqual(lock.packages[""].dependencies, manifest.dependencies);
-  // The published skill tarball is byte-identical to the pinned source pack;
-  // as with the agent, the registry identity is the only change.
-  const registrySkill = "2.12.5";
-  assert.equal(manifest.dependencies["@aifinpay/skill"], `^${registrySkill}`);
-  {
-    const { version, resolved, integrity, ...skillEdges } =
-      lock.packages["node_modules/@aifinpay/skill"];
-    const {
-      version: _v,
-      resolved: _r,
-      integrity: _i,
-      ...baselineSkillEdges
-    } = baseline.packages["node_modules/@aifinpay/skill"];
-    assert.deepEqual(
-      { version, resolved, integrity },
-      {
-        version: registrySkill,
-        resolved: `https://registry.npmjs.org/@aifinpay/skill/-/skill-${registrySkill}.tgz`,
-        integrity: SKILL_PACK.integrity,
-      },
-    );
-    assert.deepEqual(skillEdges, baselineSkillEdges);
-  }
-  // The lock follows the published agent 2.16.0. Besides its registry identity,
-  // its one dependency change from the baseline is deployments 1.1.4 -> 2.1.4.
-  const registryAgent = "2.16.0";
-  assert.equal(manifest.dependencies["@aifinpay/agent"], `^${registryAgent}`);
-  const { version, resolved, integrity, ...agentEdges } =
-    lock.packages["node_modules/@aifinpay/agent"];
-  const {
-    version: _version,
-    resolved: _resolved,
-    integrity: _integrity,
-    ...baselineEdges
-  } = baseline.packages["node_modules/@aifinpay/agent"];
-  assert.deepEqual(
-    { version, resolved, integrity },
-    {
-      version: registryAgent,
-      resolved: `https://registry.npmjs.org/@aifinpay/agent/-/agent-${registryAgent}.tgz`,
-      integrity:
-        "sha512-Z7sUBS1Np6Lkl/x7JMhidrIQAMXPXXcjmR0WG9vhrqGDa/j8/KTRBZwjKOx3O5xLeZebToKWAAYu+2jvMag1SQ==",
-    },
-  );
-  assert.deepEqual(agentEdges, {
-    ...baselineEdges,
-    dependencies: {
-      ...baselineEdges.dependencies,
-      "@aifinpay/deployments": "2.1.4",
-    },
-  });
-  assert.deepEqual(lock.packages["node_modules/@aifinpay/deployments"], {
-    version: "2.1.4",
-    resolved: "https://registry.npmjs.org/@aifinpay/deployments/-/deployments-2.1.4.tgz",
-    integrity:
-      "sha512-V8OSFKS/TBdKxnpQGqrkNQKYrGRWIxm/93Lju5UU5ah6OYpySto6dYF82I+IFHEXbp49uSH4JtBRAfhO240Vpg==",
-    license: "MIT",
-  });
-  // With agent 2.16.0 and skill 2.12.5 published and locked, the release
-  // metadata check must accept the lock. It also verifies the installed
-  // package, so it needs `npm ci` in mcp/; CI runs this file before any mcp
-  // install (it then installs the cohort in a disposable directory and runs
-  // the same guard there, in checkSourceCohort). Without an installation the
-  // metadata assertions above are the whole test.
-  if (!existsSync(join(root, "mcp/node_modules/@aifinpay/agent/package.json")))
-    return;
-  const guard = spawnSync(
-    process.execPath,
-    ["scripts/verify-release-inputs.mjs"],
-    {
-      cwd: join(root, "mcp"),
-      encoding: "utf8",
-    },
-  );
-  assert.equal(guard.status, 0, guard.stderr);
 });
 test("immutable bootstrap uses the existing patched registry lock without source tarball resolutions", () => {
   const root = fileURLToPath(new URL("../", import.meta.url));

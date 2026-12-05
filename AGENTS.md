@@ -54,7 +54,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `mcp-http/` — transport shim for `https://mcp.aifinpay.io/mcp`.
 - `deployments/` — `@aifinpay/deployments` (canonical registry grabber).
 - `python/` — `aifinpay-agent` (Python SDK).
-- `skill/` — moved-repo README only. Canonical `@aifinpay/skill` is the sibling `aifinpay-skill/agent/skills/`; the MCP build copies its installed payer guide into `mcp/skills/SKILL.md`.
+- `skill/` — moved-repo README only. Canonical `@aifinpay/skill` is the sibling `../skill` (github.com/AiFinPay/skill); MCP does not bundle or serve it ([ADR 0009](docs/adr/0009-mcp-does-not-bundle-skill.md)).
 - `python-gate/` — `aifinpay-gate` (Python port of `@aifinpay/gate`, ASGI/WSGI). Held to the Node gate by `tests/fixtures/parity.json`, regenerated from the built `gate/`.
 - `conformance/` — language-neutral gate vectors and an HTTP runner (`SPEC.md`); drives both the Node and Python gates in CI. Not published.
 - `contract-fixtures/` — backend-generated AIFP-1 402/quote/receipt fixtures (produced in aifinpay-web), replayed by `node/` and `python/` tests. Do not hand-edit; regenerate upstream.

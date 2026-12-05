@@ -102,7 +102,7 @@ leads to a 404. Keep discovery and parameter catalogs publicly readable.
 Gate 0.3.3 adds `instructions_url`, `merchant_instructions_url` and
 `documentation_url` to discovery and 402 responses. Older gates need an
 update and redeploy. The linked raw skills can change independently; installed
-skill copies and the MCP `aifinpay://skill` resource need package updates.
+skill package (`@aifinpay/skill`) needs its own updates; MCP does not bundle it.
 
 ---
 

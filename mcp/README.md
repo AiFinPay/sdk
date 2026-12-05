@@ -4,9 +4,10 @@ AiFinPay MCP server for persistent agent identity, Agent Passport resolution,
 route discovery and non-signing settlement invoices. Canonical domain:
 **aifinpay.io**.
 
-The `@aifinpay/agent` and `@aifinpay/skill` releases this package installs
-are named in `package.json` and resolved in `pnpm-lock.yaml`;
-`aifinpay://skill` serves the guide bundled from that skill release.
+The `@aifinpay/agent` release this package installs is named in `package.json`
+and resolved in `pnpm-lock.yaml`. Agent skills live in the separate
+`@aifinpay/skill` package (`npx skills add AiFinPay/skill`), not in this MCP
+server ([ADR 0009](../docs/adr/0009-mcp-does-not-bundle-skill.md)).
 Owner-enabled v1.4 purchases with `payable_fetch` are
 released: on Polygon since 2.2.0, on Base (ETH or USDC) since 2.5.0; site-wide
 batches with `scope: "merchant"` since 2.4.1. Since 2.12.1 payments are on by
@@ -587,7 +588,7 @@ origin other than `https://gateway.aifinpay.io`, which uses the merchant slug.
 broaden an owner's `AIFINPAY_GATEWAY_ORIGINS` allowlist and does not ungate signing tools.
 
 Dev quoting does not bypass wallet signatures, issuer verification or
-receipt metering. See the bundled skill for backend prerequisites. The low-level SDK has an Amoy
+receipt metering. See `@aifinpay/skill` for backend prerequisites. The low-level SDK has an Amoy
 executor; this MCP does not expose Amoy paid receipt purchases.
 
 ## License

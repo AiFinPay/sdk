@@ -21,13 +21,10 @@
     "bin",
     "README.md",
     "LICENSE",
-    "skills",
     "package.json",
     "smithery.yaml"
   ],
   "scripts": {
-    "sync:skills": "node scripts/sync-skills.mjs",
-    "prebuild": "npm run sync:skills",
     "build": "node scripts/build.mjs",
     "test": "vitest run && rm -rf .test-tmp",
     "prepublishOnly": "npm run build && npm test",
@@ -78,7 +75,6 @@
   "dependencies": {
     "@aifinpay/agent": "4.0.2",
     "@aifinpay/analytics": "0.2.1",
-    "@aifinpay/skill": "^2.16.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "bs58": "^6.0.0",
     "tweetnacl": "^1.0.3"

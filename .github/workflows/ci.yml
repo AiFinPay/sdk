@@ -254,7 +254,7 @@ jobs:
       - name: Install dependencies
         working-directory: mcp-http
         run: npm ci --no-audit --no-fund
-      # pretest rebuilds ../mcp (including its bundled skill) before vitest.
+      # pretest rebuilds ../mcp before vitest.
       - name: Test (vitest)
         working-directory: mcp-http
         run: npm test
