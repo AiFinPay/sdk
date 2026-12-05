@@ -65,7 +65,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 
 ## Commands
 
-- Node ≥22, Python 3.13. Install Node packages with `npm ci --no-audit --no-fund` in each package directory (`node/` uses pnpm: `pnpm install --frozen-lockfile`); never run `npm install` at root or in a package, except the lockfile sync after a version bump (see Version gate).
+- Node ≥22, Python 3.13. Install Node packages with `npm ci --no-audit --no-fund` in each package directory (`node/`, `wallet/` and `mcp/` use pnpm: `pnpm install --frozen-lockfile`); never run `npm install` at root or in a package, except the lockfile sync after a version bump (see Version gate).
 - Each package is built/tested independently from its own directory:
   - `npm run build` then `npm test` in `node/`, `wallet/`, `mcp/`, `gate/`, `analytics/`, `deployments/`.
   - `python -m pip install -e . pytest` then `python -m pytest tests -q` in `python/`.
@@ -74,7 +74,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `node/`: `npm run registry:sync` regenerates the v1.4 EVM/Solana/Aptos/NEAR/Tron deployment tables in `src/generated/` from `@aifinpay/deployments`. `npm run registry:check` verifies them in CI.
 - `deployments/`: run `npm run build` then `npm run registry:build` to refresh `registry/splitter/evm/v1.4/deployments.json` and `registry/splitter/solana/deployments.json` from upstream repos.
 - `mcp-against-source` flow: when changing `node/` in a way that affects `mcp/`, pack the agent (`cd node && npm pack --pack-destination /tmp`), install the tarball into `mcp/` (`npm install --no-save /tmp/aifinpay-agent-*.tgz`), then build and test `mcp/`. CI already runs this; verify locally when touching the Node/MCP boundary.
-- Version gate: changing published files without a version bump fails CI (`node scripts/check-version-bump.mjs`). Bump `package.json` (or `python/pyproject.toml`) and the package/root `CHANGELOG.md` together. After changing a Node package's `version`, run `npm i --package-lock-only --no-audit --no-fund` in that package directory and commit the updated `package-lock.json` in the same change, so its `version` fields match the manifest. In `node/`, after changing dependencies, run `pnpm install --lockfile-only` and commit `pnpm-lock.yaml`.
+- Version gate: changing published files without a version bump fails CI (`node scripts/check-version-bump.mjs`). Bump `package.json` (or `python/pyproject.toml`) and the package/root `CHANGELOG.md` together. After changing a Node package's `version`, run `npm i --package-lock-only --no-audit --no-fund` in that package directory and commit the updated `package-lock.json` in the same change, so its `version` fields match the manifest. In `node/`, `wallet/` and `mcp/`, after changing dependencies, run `pnpm install --lockfile-only` and commit `pnpm-lock.yaml`; pnpm does not read npm's `overrides`, so security pins go in `pnpm-workspace.yaml` (`overrides:`).
 
 ## Security rules
 
@@ -82,7 +82,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - Secrets: never log, print, or persist seeds/secret keys. Keystore `~/.aifinpay/agent.json` is mode 600 (directory 700); `wallet new` must refuse to overwrite an existing keystore.
 - Preserve MCP tool registration and owner-payment gates in `mcp/src/server.ts`
   and `mcp/src/config.ts`; package version text is not authorization to sign.
-- `npm audit --omit=dev --audit-level=high` must pass for `mcp/` (`pnpm audit --prod --audit-level high` for `node/`); keep `mcp-http` `private: true` with its `ws`/`fast-uri`/`ip-address` overrides and rate limiting.
+- `pnpm audit --prod --audit-level high` must pass for `node/` and `mcp/`; keep `mcp-http` `private: true` with its `ws`/`fast-uri`/`ip-address` overrides and rate limiting.
 - Tests must not use live network/RPC; mock at `settlementHttp.ts`, `safe-fetch.ts`, `client.py`, or facilitator boundaries. SSRF coverage in `mcp/tests/` must keep passing.
 - Economics are consensus-critical: the AIFP-1 protocol fee sits inside the gross, is set per merchant and is stated by each quote (`fee_bps` / `fee_policy.treasury_bps`); clients check it against the live route profile and the contract cap, creator/referral 0%. Do not touch fee splits, payout addresses, or settlement flags without a pinned deployment and paid end-to-end evidence.
 
@@ -109,7 +109,7 @@ In the PR description, add a section **Linked surfaces** with one line per surfa
 
 - No workspace build orchestrator (no Turbo/Nx/Just). CI runs each package independently.
 - No `CODEOWNERS` file. Do not add `.github/CODEOWNERS` (or `CODEOWNERS`/`docs/CODEOWNERS`) or propose review-ownership rules in it; review routing is not managed in this repo.
-- Per-package lockfiles are authoritative (`pnpm-lock.yaml` in `node/`; `package-lock.json` in `wallet/`, `mcp/`, `gate/`, `analytics/`, `deployments/`, `mcp-http/`). Root `pnpm-lock.yaml` only tracks `@daochild/agents-config`.
+- Per-package lockfiles are authoritative (`pnpm-lock.yaml` in `node/`, `wallet/` and `mcp/`; `package-lock.json` in `gate/`, `analytics/`, `deployments/`, `mcp-http/`). Root `pnpm-lock.yaml` only tracks `@daochild/agents-config`.
 - Root `opencode.json` loads this file plus shared agent config and skills; edit it only for agent/config changes, not for application code.
 - Default repo-local skills live in `.agents/skills/`; the canonical sibling `agent/skills/` is the published skill content, not the skills workshop.
 - Principal skill: **yagni-principle** (`.agents/skills/yagni-principle/SKILL.md`) — smallest change that satisfies the request; no speculative abstractions, no new deps/frameworks, no "while I'm here" refactors. A new helper needs 2+ call sites; a new dep needs a no-stdlib-feasible justification.

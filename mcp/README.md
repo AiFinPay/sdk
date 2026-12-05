@@ -5,7 +5,7 @@ route discovery and non-signing settlement invoices. Canonical domain:
 **aifinpay.io**.
 
 The `@aifinpay/agent` and `@aifinpay/skill` releases this package installs
-are named in `package.json` and resolved in `package-lock.json`;
+are named in `package.json` and resolved in `pnpm-lock.yaml`;
 `aifinpay://skill` serves the guide bundled from that skill release.
 Owner-enabled v1.4 purchases with `payable_fetch` are
 released: on Polygon since 2.2.0, on Base (ETH or USDC) since 2.5.0; site-wide
@@ -510,7 +510,7 @@ A client configuration can use the keystore without embedding its secret:
 
 The release above must be published before this npx command can install it.
 After the pinned dependencies are published, source checkouts can run
-`npm ci && npm run build` in mcp/ and configure
+`pnpm install --frozen-lockfile && pnpm run build` in mcp/ and configure
 `node /absolute/path/to/mcp/bin/aifinpay-mcp.js` instead.
 
 If using the legacy keystore, run `npx @aifinpay/mcp init` once and omit the

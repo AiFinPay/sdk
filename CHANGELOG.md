@@ -6,6 +6,13 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## MCP 2.22.0 — agent 4.0.2, skill 2.16.0 and pnpm
+
+- `@aifinpay/mcp` 2.22.0 installs `@aifinpay/agent` 4.0.2 and bundles skill
+  `^2.16.0`, and CI installs it with pnpm from `mcp/pnpm-lock.yaml`. The `ws`
+  and `cross-spawn` security pins live in `mcp/pnpm-workspace.yaml`, which pnpm
+  reads in place of npm's `overrides`. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
 ## Wallet 2.1.2 — noble 2.x and pnpm
 
 - `@aifinpay/wallet` moves to `@noble/curves` and `@noble/hashes` 2.x, as
