@@ -3,7 +3,7 @@
 `@aifinpay/mcp` is the AiFinPay MCP server for wallet discovery, payment history, quotas, Agent Passport resolution, deployment/route inspection and **non-signing** settlement preparation — and `payable_fetch` for AIFP-1 purchases on splitter v1.4, on by default since 2.12.1 within a built-in $5 per payment / $20 per 24 hours ceiling.
 
 Source version: [package manifest](mcp/package.json). Installed SDK and skill
-inputs: [lockfile](mcp/package-lock.json). Verify publication in npm separately.
+inputs: [lockfile](mcp/pnpm-lock.yaml). Verify publication in npm separately.
 
 Only a persistent, funded wallet signs: an ephemeral wallet signs nothing, and a quote or settlement invoice is not a completed payment. `payable_fetch` signs and broadcasts locally within the ceiling and the owner's dashboard limits — see [Payment defaults and overrides](#payment-defaults-and-overrides).
 
@@ -154,7 +154,8 @@ source rather than relying on a release-status snapshot.
 | `agent_address` | Read the current EVM, Solana and Casper public addresses. |
 | `agent_reload` | Reload configured local wallet files in the current MCP connection. |
 | `agent_claim_self` | Link the agent to its owner's dashboard with a one-time URL from dash.aifinpay.io. Signs only an AiFinPay claim challenge for the agent's own address; moves no funds. |
-| `payable_fetch` | Registered only when payments are enabled (below). Fetch a GET resource from an owner-approved AIFP-1 merchant, buying a prepaid batch on the configured route within the owner's limits. |
+| `payment_setup_status` | Setup checklist: wallet, funding, dashboard link and the owner's Controls, with the one `next_step`. Signs nothing. |
+| `payable_fetch` | Always listed. Fetch a GET resource from an owner-approved AIFP-1 merchant, buying a prepaid batch on the configured route within the owner's limits. Without a persistent wallet, or with payments off, it signs nothing and returns the `payment_setup_status` checklist. |
 | `agent_quota` | Read the agent's quota. |
 | `agent_history` | Read indexed AiFinPay settlement history or retained receipt history. |
 | `agent_passport_resolve` | Resolve a public Agent Passport identity and verified wallet bindings. |
@@ -218,7 +219,9 @@ The full payment guide, including stablecoin payments and network access, is in 
 | `AIFINPAY_SOLANA_NETWORK` | — | Explicit cluster, bound to the selected environment; does not override deployment availability. |
 | `AIFINPAY_MAX_FEE_LAMPORTS` | — | Solana transaction-fee plus account-rent cap in integer lamports. |
 | `AIFINPAY_RPC_URL` | Chain-specific | Owner RPC; Solana requires an explicit trusted RPC. |
-| `AIFINPAY_PAY_ASSET` | Chain native asset | Native currency or an independently pinned stablecoin on the selected chain. |
+| `AIFINPAY_PAY_ASSET` | Chain native asset | Native currency or an independently pinned stablecoin on the selected chain. Set it or `AIFINPAY_PAY_OPTIONS`, not both. |
+| `AIFINPAY_PAY_OPTIONS` | Pinned stablecoins, then native | Ordered, comma-separated `chain:ASSET` list the wallet may pay with (EVM only), e.g. `polygon:POL,polygon:USDC`. |
+| `AIFINPAY_WALLET_INDEX` | — | Decimal index of an indexed wallet derived from the configured seed or keystore. |
 | `AIFINPAY_TRUSTED_HOSTS` | — | Exact hosts allowed to skip the SSRF DNS pre-check, for environments that resolve only through a proxy. |
 | `AIFINPAY_CLAIM_ORIGINS` | aifinpay.io dashboard/API origins | Origins `agent_claim_self` may contact; override only for staging. |
 | `AIFINPAY_ALLOW_PRIVATE_FETCH` | — | `1` allows private-network fetches for local development. Never on a public host. |

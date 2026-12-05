@@ -148,9 +148,14 @@ minting a new wallet over the old one.
 > plaintext keystores need `--plaintext`. Encrypt on any shared or
 > internet-connected machine.
 
-**Derivation.** One seed already yields addresses on every supported chain —
-EVM, Solana, NEAR, Aptos, Casper — via domain-separated derivation
-(`deriveWallet(seed)`). You do **not** need a seed per chain, and the same seed
+**Derivation.** One seed already yields an address per chain family via
+domain-separated derivation: `deriveWallet(seed)` in `@aifinpay/wallet`
+([derive.ts](wallet/src/derive.ts)) returns EVM, Solana, NEAR, Aptos and Tron
+accounts. `@aifinpay/wallet` 2.0.0 removed Casper; the agent SDK still derives
+a Casper identity (`casperAddress`) from the same seed in
+[identity.ts](node/src/agent/identity.ts), and the wallet
+[README](wallet/README.md) says how to recover a key for an old Casper address.
+You do **not** need a seed per chain, and the same seed
 always reproduces the same addresses. If an agent needs more than one identity,
 that is more than one seed, deliberately: the derivation gives one wallet across
 chains, not many wallets from one seed.
