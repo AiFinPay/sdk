@@ -6,6 +6,35 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Node agent 4.1.0 — Agent Passport client for `/v1/passports`
+
+- `@aifinpay/agent` 4.1.0 replaces the Agent Passport helpers for the unserved
+  `/api/agent/resolve` and `/api/aifp3/*` routes with a client for
+  `/v1/passports`: issuer-JWKS token verification, signed agent requests,
+  rebuilt challenges, wallets bound per chain family and device records. The
+  removed and added exports are listed in
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
+## MCP 2.22.0 — Agent Passport tools
+
+- `@aifinpay/mcp` 2.22.0 adds `agent_passport_issue`, `agent_passport_status`,
+  `agent_passport_update`, `agent_passport_bind_wallet`,
+  `agent_passport_revoke_wallet`, `agent_passport_token` and
+  `agent_passport_rotate_key`. The holder key is kept in an encrypted file
+  beside the wallet keystore and needs `AIFINPAY_WALLET_PASSPHRASE`.
+  `agent_passport_resolve` moves to `/v1/passports` and returns the view only
+  when its passport token verifies (`verified` and the reason);
+  `agent_history` takes a passport and uses its verified wallets. No new
+  runtime dependency. Details in [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
+## Python agent 2.16.0 — Agent Passport client for `/v1/passports`
+
+- `aifinpay-agent` 2.16.0 adds `aifinpay.passport`, the Python client for
+  `/v1/passports` at parity with `@aifinpay/agent` 4.1.0, replaying the same
+  contract fixture. It needs only the base dependencies, so the `legacy`
+  install keeps it. Nothing is removed; the added exports are listed in
+  [python/CHANGELOG.md](python/CHANGELOG.md).
+
 ## Wallet 2.1.2 — noble 2.x and pnpm
 
 - `@aifinpay/wallet` moves to `@noble/curves` and `@noble/hashes` 2.x, as

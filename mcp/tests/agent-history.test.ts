@@ -1,30 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { runAgentHistory } from "../src/tools/agent-history.js";
 import { getAgentHistory } from "../../node/src/agent/history.js";
 import type { ToolContext } from "../src/server.js";
+import { NOW, V, fixtureClaims } from "./passport-fixture.js";
 
 const ADDRESS = "0x" + "ab".repeat(20);
-const PASSPORT = {
-  agent: {
-    agent_id: "aifp_agent_" + "a".repeat(32),
-    agent_number: 1,
-    agent_number_display: "AIFP-000000001",
-    username: "@test_agent",
-    status: "active",
-    integrity_state: "ok",
-    issuer: { key_id: "test", public_key: "test", signature: "test" },
-    wallets: [
-      {
-        network: "polygon",
-        chain_family: "evm",
-        address: ADDRESS,
-        verified_at: 1,
-        is_primary: true,
-        status: "active",
-      },
-    ],
-  },
+const PASSPORT_EVM = "0xabcdef0123456789abcdef0123456789abcdef01";
+const claims = fixtureClaims() as Record<string, any>;
+// A public view consistent with the backend fixture's passport token.
+const PASSPORT_VIEW = {
+  agent_id: V.agent_id,
+  agent_number: claims.agent_number,
+  username: claims.username,
+  display_name: claims.display_name,
+  status: claims.status,
+  verification_level: claims.verification_level,
+  wallets_public: true,
+  wallet_count: claims.wallet_count,
+  wallets: claims.wallets.map((w: Record<string, unknown>) => ({ ...w, bound_at: NOW - 10 })),
+  created_at: NOW - 3600,
+  passport_token: V.passport_token.token,
 };
+const passportBackend = (calls: string[], history: () => Response) =>
+  (async (url: any) => {
+    calls.push(String(url));
+    const path = new URL(String(url)).pathname;
+    if (path.startsWith("/v1/passports/")) return Response.json(PASSPORT_VIEW);
+    if (path === "/.well-known/jwks.json") return Response.json(V.passport_token.jwks);
+    return history();
+  }) as typeof fetch;
 
 for (const implementation of ["MCP", "SDK"])
   describe(`${implementation} payment history`, () => {
@@ -55,31 +59,40 @@ for (const implementation of ["MCP", "SDK"])
       expect(result.items[0].total_amount).toBe((2n ** 255n).toString());
       expect(result.next_offset).toBe(6);
     });
-    it("resolves a passport first without the API host double-prefix", async () => {
+    it("resolves a passport through its verified token first, without the API host double-prefix", async () => {
       const calls: string[] = [];
-      const fetchImpl = (async (url: any) => {
-        calls.push(String(url));
-        if (calls.length === 1) return Response.json(PASSPORT);
-        return Response.json({ transactions: [] });
-      }) as typeof fetch;
-      const result = await run({ passport: "AIFP-1" }, fetchImpl);
-      expect(calls[0]).toBe("https://api.aifinpay.io/agent/resolve/AIFP-1");
-      expect(calls[1]).toContain(`/v1/agents/${ADDRESS}/transactions`);
-      expect(result.address).toBe(ADDRESS);
+      vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
+      try {
+        const result = await run(
+          { passport: "AIFP-42" },
+          passportBackend(calls, () => Response.json({ transactions: [] }))
+        );
+        expect(calls[0]).toBe("https://api.aifinpay.io/v1/passports/AIFP-42");
+        expect(calls[1]).toBe("https://api.aifinpay.io/.well-known/jwks.json");
+        expect(calls[2]).toContain(`/v1/agents/${PASSPORT_EVM}/transactions`);
+        expect(result.address).toBe(PASSPORT_EVM);
+      } finally {
+        vi.useRealTimers();
+      }
     });
-    it("refuses address/passport mismatch before fetching history", async () => {
-      let calls = 0;
-      await expect(
-        run({ passport: "AIFP-1", address: "0x" + "cd".repeat(20) }, (async () => {
-          calls++;
-          return Response.json(PASSPORT);
-        }) as typeof fetch)
-      ).rejects.toThrow(/match/);
-      expect(calls).toBe(1);
+    it("refuses an address that is not the passport's wallet before fetching history", async () => {
+      const calls: string[] = [];
+      vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
+      try {
+        await expect(
+          run(
+            { passport: "AIFP-42", address: "0x" + "cd".repeat(20) },
+            passportBackend(calls, () => Response.json({ transactions: [] }))
+          )
+        ).rejects.toThrow(/not a public evm wallet/);
+        expect(calls.some((url) => url.includes("/v1/agents/"))).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
     it("does not disguise absent passport support as an empty history", async () => {
       await expect(
-        run({ passport: "AIFP-1" }, (async () =>
+        run({ passport: "AIFP-42" }, (async () =>
           Response.json({ error: "not_found" }, { status: 404 })) as typeof fetch)
       ).rejects.toThrow();
     });

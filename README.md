@@ -79,7 +79,14 @@ The current `@aifinpay/mcp` source registers these tools:
 | `payment_setup_status`   | Report what a payment still needs: wallet (persistent or ephemeral), ceiling and limit sources, balance, `funding`, dashboard Controls and `next_step`. Signs nothing. |
 | `agent_quota`            | Read the agent's quota.                                                                                                                                                                                                     |
 | `agent_history`          | Read indexed AiFinPay payment history or retained receipt history.                                                                                                                                                          |
-| `agent_passport_resolve` | Resolve a public Agent Passport identity and verified wallet bindings.                                                                                                                                                      |
+| `agent_passport_resolve` | Resolve an Agent Passport by `@username`, AIFP number or `agt_` id; returned only when its passport token verifies against the AiFinPay JWKS, with `verified` and the reason. |
+| `agent_passport_issue` | Issue this agent's Agent Passport. The holder key is generated locally and kept encrypted beside the wallet keystore; needs a persistent wallet and `AIFINPAY_WALLET_PASSPHRASE`. Moves no funds. |
+| `agent_passport_status` | Read this agent's own passport record and wallet bindings. |
+| `agent_passport_update` | Change the passport's display name, username or whether its wallets are public. |
+| `agent_passport_bind_wallet` | Bind this server's EVM or Solana wallet; signs only the binding message rebuilt locally. |
+| `agent_passport_revoke_wallet` | Revoke one wallet binding. |
+| `agent_passport_token` | Get a short-lived passport token to show a merchant; not a receipt and authorizes no payment. |
+| `agent_passport_rotate_key` | Replace the holder key; the old key file is kept. |
 | `settlement_routes`      | Read currently runtime-verified AIFP-1 / AIFP-2 settlement routes.                                                                                                                                                          |
 | `settlement_invoice`     | Build and validate a **non-signing** EVM settlement invoice.                                                                                                                                                                |
 | `settlement_solana`      | Build and validate a **non-signing** Solana settlement invoice.                                                                                                                                                             |

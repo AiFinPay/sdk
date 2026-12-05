@@ -197,4 +197,14 @@ describe("createDirectoryServer", () => {
     expect(res.isError).toBe(true);
     expect(calls).toEqual([]);
   });
+
+  it("refuses the connector's passport tools, which hold a key", async () => {
+    const calls = stubFetch({});
+    const client = await connect();
+    for (const name of ["agent_passport_issue", "agent_passport_token", "agent_passport_rotate_key"]) {
+      const res = await client.callTool({ name, arguments: {} });
+      expect(res.isError, name).toBe(true);
+    }
+    expect(calls).toEqual([]);
+  });
 });
