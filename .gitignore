@@ -42,3 +42,6 @@ logs/
 
 # conformance runtime
 conformance/.local/
+
+# Wrangler and Miniflare local state
+.wrangler/
