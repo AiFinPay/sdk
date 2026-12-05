@@ -43,10 +43,12 @@ export async function signEdgeSignal({ secret, verifiedBot, category = null, sco
 /** The facts Cloudflare attached to this request. */
 export function factsOf(request, env) {
   const cf = request.cf ?? {};
+  // `botManagement` exists only with Enterprise Bot Management; the verified-bot category is set on every plan.
   const bot = cf.botManagement ?? {};
+  const category = typeof cf.verifiedBotCategory === "string" && cf.verifiedBotCategory ? cf.verifiedBotCategory : null;
   return {
-    verifiedBot: bot.verifiedBot === true,
-    category: typeof cf.verifiedBotCategory === "string" && cf.verifiedBotCategory ? cf.verifiedBotCategory : null,
+    verifiedBot: bot.verifiedBot === true || category !== null,
+    category,
     score: env.AIFP_BOT_SCORE === "on" && Number.isInteger(bot.score) ? bot.score : null,
   };
 }
