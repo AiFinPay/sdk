@@ -1286,7 +1286,7 @@ export class AiFinPayAgent {
       merchantId?: string;
       includeExhausted?: boolean;
       baseUrl?: string;
-      network?: import("./passport.js").AgentPassportNetwork;
+      network?: import("./history.js").AgentHistoryNetwork;
       solanaNetwork?: import("../generated/solanaV14Deployments.generated.js").SolanaNetwork;
     } = {}
   ): Promise<QuotaSummary> {

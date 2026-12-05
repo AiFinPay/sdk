@@ -7,30 +7,50 @@
  * authority.
  */
 
-// ── AIFP-3 global Agent Passport ─────────────────────────────────────────
+// ── Agent Passport (/v1/passports) ───────────────────────────────────────
 export {
   AgentPassportError,
   normalizeAgentPassportIdentifier,
-  resolveAgentPassport,
+  normalizeAgentPassportWallet,
   generateAgentPassportHolderKeypair,
   signAgentPassportHolderMessage,
+  agentPassportRequestSignature,
+  agentPassportIssueMessage,
+  agentPassportBindWalletMessage,
+  agentPassportRotateKeyMessage,
+  verifyAgentPassportToken,
+  resolveAgentPassport,
+  findAgentPassportByWallet,
   issueAgentPassport,
-  createAgentPassport,
-  requestAgentPassportWalletBinding,
-  confirmAgentPassportWalletBinding,
-  verifyAgentPassportIssuerSignature,
-  agentPassportWallet,
+  getAgentPassport,
+  getAgentPassportAddresses,
+  updateAgentPassport,
+  getAgentPassportToken,
+  listAgentPassportEvents,
+  bindAgentPassportWallet,
+  revokeAgentPassportWallet,
+  rotateAgentPassportHolderKey,
+  agentPassportDeviceIdHash,
+  validateAgentPassportDeviceManifest,
+  minimalAgentPassportDeviceManifest,
+  reportAgentPassportDevice,
+  listAgentPassportDevices,
 } from "./agent/passport.js";
 export type {
-  AgentPassportNetwork,
   AgentPassportChainFamily,
   AgentPassportStatus,
-  AgentPassportWalletStatus,
-  AgentPassportWalletBinding,
-  AgentPassportIssuerProof,
-  AgentPassportIdentity,
+  AgentPassportVerificationLevel,
+  AgentPassportPublicView,
+  AgentPassportView,
+  AgentPassportWallet,
+  AgentPassportBinding,
+  AgentPassportTokenClaims,
+  AgentPassportAuth,
   AgentPassportHolderKeypair,
-  AgentPassportWalletChallenge,
+  AgentPassportEvent,
+  AgentPassportDeviceManifest,
+  AgentPassportDeviceRecord,
+  AgentPassportRequestOptions,
 } from "./agent/passport.js";
 
 // ── Settlement errors and transport ──────────────────────────────────────
@@ -227,7 +247,13 @@ export * from "./wallet.js";
 export { evmPrivateKeyWallet, eip1193Wallet, viemWalletClientWallet } from "./agent/wallet.js";
 export type { AgentWallet, Eip1193Provider, EvmWalletClient } from "./agent/wallet.js";
 export { getAgentHistory, getQuota, AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "./agent/history.js";
-export type { AgentHistoryOptions, QuotaOptions, QuotaBatch, QuotaSummary } from "./agent/history.js";
+export type {
+  AgentHistoryNetwork,
+  AgentHistoryOptions,
+  QuotaOptions,
+  QuotaBatch,
+  QuotaSummary,
+} from "./agent/history.js";
 // Verified native v1.4 execution and read-only quote inspection.
 export {
   executeV14Settlement,

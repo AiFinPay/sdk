@@ -32,6 +32,22 @@ import {
   runSettlementCasper,
 } from "./tools/production-control.js";
 import { deploymentInfoTool, runDeploymentInfo } from "./tools/supported-chains.js";
+import {
+  agentPassportBindWalletTool,
+  agentPassportIssueTool,
+  agentPassportRevokeWalletTool,
+  agentPassportRotateKeyTool,
+  agentPassportStatusTool,
+  agentPassportTokenTool,
+  agentPassportUpdateTool,
+  runAgentPassportBindWallet,
+  runAgentPassportIssue,
+  runAgentPassportRevokeWallet,
+  runAgentPassportRotateKey,
+  runAgentPassportStatus,
+  runAgentPassportToken,
+  runAgentPassportUpdate,
+} from "./tools/agent-passport.js";
 import { payChain } from "./pay-chains.js";
 import { clientFrameworkLine, frameworkForClient } from "./client-framework.js";
 import { errorClass, MCP_TOKEN, MCP_USER_AGENT, MCP_VERSION, track } from "./telemetry.js";
@@ -215,6 +231,14 @@ export async function createServer(config: McpConfig = {}) {
       agentHistoryTool(),
       ...(config.devMode ? [devPaymentQuoteTool()] : []),
       agentPassportResolveTool(),
+      // Sign only passport messages rebuilt locally with the holder key kept beside the wallet keystore; no funds.
+      agentPassportIssueTool(),
+      agentPassportStatusTool(),
+      agentPassportUpdateTool(),
+      agentPassportBindWalletTool(),
+      agentPassportRevokeWalletTool(),
+      agentPassportTokenTool(),
+      agentPassportRotateKeyTool(),
       settlementRoutesTool(),
       settlementInvoiceTool(),
       settlementSolanaTool(),
@@ -306,6 +330,20 @@ export async function createServer(config: McpConfig = {}) {
         return runDevPaymentQuote(ctx, args ?? {});
       case "agent_passport_resolve":
         return runAgentPassportResolve(ctx, args ?? {});
+      case "agent_passport_issue":
+        return runAgentPassportIssue(ctx, args ?? {});
+      case "agent_passport_status":
+        return runAgentPassportStatus(ctx, args ?? {});
+      case "agent_passport_update":
+        return runAgentPassportUpdate(ctx, args ?? {});
+      case "agent_passport_bind_wallet":
+        return runAgentPassportBindWallet(ctx, args ?? {});
+      case "agent_passport_revoke_wallet":
+        return runAgentPassportRevokeWallet(ctx, args ?? {});
+      case "agent_passport_token":
+        return runAgentPassportToken(ctx, args ?? {});
+      case "agent_passport_rotate_key":
+        return runAgentPassportRotateKey(ctx, args ?? {});
       case "settlement_routes":
         return runSettlementRoutes(ctx, args ?? {});
       case "settlement_invoice":

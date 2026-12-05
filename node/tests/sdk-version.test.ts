@@ -32,7 +32,9 @@ describe("SDK version", () => {
     const address = "0x" + "12".repeat(20);
     await expect(getAgentHistory({ address, fetchImpl })).rejects.toThrow();
     await expect(getQuota({ address, fetchImpl })).rejects.toThrow();
-    await expect(resolveAgentPassport("@someone", "https://aifinpay.io", fetchImpl)).rejects.toThrow();
+    await expect(
+      resolveAgentPassport("@someone", { baseUrl: "https://aifinpay.io", fetch: fetchImpl })
+    ).rejects.toThrow();
     expect(agents).toEqual([SDK_USER_AGENT, SDK_USER_AGENT, SDK_USER_AGENT]);
   });
 });

@@ -319,20 +319,27 @@ state file in chat. Unconfirmed payments consume the budget conservatively.
 
 ## Tools
 
-| Tool                     | Purpose                                                  |
-| ------------------------ | -------------------------------------------------------- |
-| `agent_address`          | Read the current Solana, EVM and Casper addresses.       |
-| `agent_claim_self`       | Link this agent to its owner's dashboard (one-time URL). |
-| `agent_reload`           | Reload local wallet files in the current MCP connection. |
-| `agent_quota`            | Read the agent's quota.                                  |
-| `agent_passport_resolve` | Resolve the global Agent Passport identity.              |
-| `payment_setup_status`   | Setup checklist, owner's dashboard Controls, `next_step`. |
-| `settlement_routes`      | Splitter v1.4 routes (live now).                         |
-| `settlement_invoice`     | Deprecated (v1.3): prepare a non-signing settlement invoice. |
-| `agent_history`          | Read indexed settlements or retained receipt batches.    |
-| `settlement_solana`      | Build a non-signing Solana settlement invoice.           |
-| `settlement_casper`      | Build a non-signing Casper settlement invoice.           |
-| `deployment_info`        | Read deployments: addresses, assets, settlement status.  |
+| Tool                           | Purpose                                                      |
+| ------------------------------ | ------------------------------------------------------------ |
+| `agent_address`                | Read the current Solana, EVM and Casper addresses.           |
+| `agent_claim_self`             | Link this agent to its owner's dashboard (one-time URL).     |
+| `agent_reload`                 | Reload local wallet files in the current MCP connection.     |
+| `agent_quota`                  | Read the agent's quota.                                      |
+| `agent_passport_resolve`       | Resolve a passport; its token is verified with the JWKS.     |
+| `agent_passport_issue`         | Issue this agent's passport with a local holder key.         |
+| `agent_passport_status`        | This agent's own passport record.                            |
+| `agent_passport_update`        | Display name, username, `wallets_public`.                    |
+| `agent_passport_bind_wallet`   | Bind this server's EVM or Solana wallet.                     |
+| `agent_passport_revoke_wallet` | Revoke one wallet binding.                                   |
+| `agent_passport_token`         | A public, short-lived passport token for a merchant.         |
+| `agent_passport_rotate_key`    | Replace the holder key.                                      |
+| `payment_setup_status`         | Setup checklist, owner's dashboard Controls, `next_step`.    |
+| `settlement_routes`            | Splitter v1.4 routes (live now).                             |
+| `settlement_invoice`           | Deprecated (v1.3): prepare a non-signing settlement invoice. |
+| `agent_history`                | Read indexed settlements or retained receipt batches.        |
+| `settlement_solana`            | Build a non-signing Solana settlement invoice.               |
+| `settlement_casper`            | Build a non-signing Casper settlement invoice.               |
+| `deployment_info`              | Read deployments: addresses, assets, settlement status.      |
 
 `payable_fetch` is always listed. It signs only with a persistent wallet, and
 not when the owner set `AIFINPAY_PAYMENTS_ENABLED=0`; otherwise it returns the
@@ -355,6 +362,38 @@ itself. Once the owner confirms the new merchant, a call with
 the tool says not to retry. `dev_payment_quote` is registered
 only with `AIFINPAY_MODE=dev`. Legacy `agent_call`, `agent_quote`,
 `pay_with_split` and `quote_split` remain unregistered.
+
+### Agent Passport
+
+The passport tools speak the `/v1/passports` routes of the AiFinPay API, which
+answer only where the backend serves the Agent Passport (it is behind a flag);
+elsewhere they return the backend's error. None of them moves funds.
+
+- `agent_passport_resolve` returns a public view only when its passport token
+  verifies against `<AIFINPAY_BASE_URL>/.well-known/jwks.json` (default
+  `https://api.aifinpay.io`, which must also be the token's `iss`) and every
+  field the view shares with the token agrees; the answer carries `verified`
+  and, on a refusal, the reason.
+- The other tools need a persistent wallet and `AIFINPAY_WALLET_PASSPHRASE`.
+  `agent_passport_issue` generates an Ed25519 holder key and stores it in
+  `agent-passport.json` beside the wallet keystore (`AIFINPAY_HOME`, default
+  `~/.aifinpay`): scrypt + AES-256-GCM under the passphrase, mode 0600 in a
+  0700 directory, bound to this wallet's EVM and Solana addresses, created
+  only if absent. `agent_id` stays `null` in it until issuance answers. If
+  that answer was lost, a retry answers `holder_key_already_registered`;
+  `replace_unfinished: true` then renames the file to
+  `agent-passport.unfinished-<unix>.json` and issues with a new key.
+- `agent_passport_rotate_key` writes the new key to `agent-passport.next.json`
+  before asking AiFinPay, and on success keeps the old file as
+  `agent-passport.previous-<unix>.json`. If a pending file is found later, the
+  next passport call asks `GET /v1/passports/me` with the new key: `200`
+  promotes it, `401` renames it to `agent-passport.abandoned-<unix>.json`,
+  anything else changes nothing and is reported. A key file is never deleted.
+- Before the holder key or a wallet signs, the challenge message is rebuilt
+  locally and must match byte for byte. Requests are signed with
+  `AIFP-Passport-Signature`. Tool output never contains the holder key, a
+  signature or the passphrase. `agent_passport_token` returns a public,
+  short-lived credential; it is not a receipt.
 
 ### Read-only directory profile
 
@@ -552,9 +591,12 @@ snapshot. Verify `agent_address` against the wallet you intend to use.
 indexed settlements for that network when the backend's durable indexer serves
 it. A client chain descriptor alone does not prove history coverage.
 `source:"receipts"` reads retained batches, including test-mode
-payments. Pass `passport` instead of, or alongside, `address` to resolve a
-public passport first. A backend without the passport resolver cannot satisfy
-passport-only queries. No secret API key is needed for public metadata.
+payments. Pass `passport` (`@username`, `AIFP-<digits>` or `agt_<32 hex>`)
+instead of, or alongside, `address` to read the passport's wallet of the
+requested chain family (`evm` for every EVM network). This agent's own
+passport is read through its holder key; another passport only when it made
+its wallets public and its token verifies. No secret API key is needed for
+public metadata.
 
 Responses do not include bearer receipts. Limits are 1..100; follow
 `next_offset`. History source/coverage is explicit: it is not a full wallet

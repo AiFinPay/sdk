@@ -1,7 +1,7 @@
 name: aifinpay
 displayName: AiFinPay
 description: Payment infrastructure for AI agents. A persistent non-custodial agent wallet, Agent Passport resolution, route discovery and non-signing settlement invoices; within a built-in $5 / $20 ceiling and the owner's dashboard Controls, payable_fetch buys prepaid access to AIFP-1 merchants on the owner's pay chain (Polygon by default), in its native currency or a pinned stablecoin.
-version: 2.21.1
+version: 2.22.0
 license: MIT
 homepage: https://aifinpay.io
 repository: https://github.com/AiFinPay/sdk
@@ -147,7 +147,21 @@ tools:
   - name: agent_history
     description: Read an agent's payment history by EVM address, public passport identifier, or both. Defaults to the configured payment chain; arbitrary wallet transfers are excluded.
   - name: agent_passport_resolve
-    description: Resolve an AiFinPay Agent Passport by @username, permanent AIFP number, or immutable agent id. Returns verified public wallet bindings only.
+    description: Resolve an AiFinPay Agent Passport by @username, AIFP number or agt_ id. Returns the public view only when its passport token verifies against the AiFinPay JWKS and agrees with it; says verified and why.
+  - name: agent_passport_issue
+    description: Issue this agent's Agent Passport. The holder key is generated locally and kept encrypted beside the wallet keystore; never returned. Needs a persistent wallet and AIFINPAY_WALLET_PASSPHRASE. No funds move.
+  - name: agent_passport_status
+    description: This agent's own Agent Passport record. Read-only.
+  - name: agent_passport_update
+    description: Change this agent's passport display name, username or whether its wallets are public. No funds move.
+  - name: agent_passport_bind_wallet
+    description: Bind this server's EVM or Solana wallet to its Agent Passport; signs only the binding message rebuilt locally. No funds move.
+  - name: agent_passport_revoke_wallet
+    description: Revoke one wallet binding of this agent's Agent Passport. No funds move.
+  - name: agent_passport_token
+    description: A public, short-lived passport token to hand to a merchant; not a receipt and authorizes no payment.
+  - name: agent_passport_rotate_key
+    description: Replace this agent's passport holder key; the new key file is written before AiFinPay is asked and the old one is kept. No funds move.
   - name: settlement_routes
     description: Read AiFinPay's runtime-verified settlement routes. AIFP-1 is merchant monetisation; its protocol fee is included in the quoted price and the quote shows the exact split. AIFP-2/x402 is 100% provider.
   - name: settlement_invoice

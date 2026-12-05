@@ -1,15 +1,33 @@
-import { resolveAgentPassport, agentPassportWallet, type AgentPassportNetwork } from "./passport.js";
+import { resolveAgentPassport } from "./passport.js";
+import { DEFAULT_API_BASE } from "../aifp1/options.js";
 import { aifinpayApiUrl } from "../config/apiUrl.js";
 import { SDK_USER_AGENT } from "../config/version.js";
 import { PublicKey } from "@solana/web3.js";
 import { solanaV14Inventory } from "../settlement/solana.js";
 import type { SolanaNetwork } from "../generated/solanaV14Deployments.generated.js";
 
+/** Networks whose AiFinPay payment history and quota can be read. */
+export type AgentHistoryNetwork =
+  | "polygon"
+  | "avalanche"
+  | "arbitrum"
+  | "bnb"
+  | "base"
+  | "unichain"
+  | "optimism"
+  | "botchain"
+  | "robinhood"
+  | "arc"
+  | "xrplevm"
+  | "solana"
+  | "near"
+  | "aptos";
+
 export interface AgentHistoryOptions {
   address?: string;
-  /** Public @username, AIFP number or aifp_agent_* identifier; never a secret. */
+  /** Public `@username`, `AIFP-<digits>` or `agt_<32 hex>`; never a secret. */
   passport?: string;
-  network?: AgentPassportNetwork;
+  network?: AgentHistoryNetwork;
   /** Required with network="solana"; never infer a cluster from an address. */
   solanaNetwork?: SolanaNetwork;
   source?: "transactions" | "receipts";
@@ -73,7 +91,7 @@ export const AGENT_TRANSACTION_FIELDS = [
   "route_id",
 ];
 
-function historyIdentity(address: string | undefined, network: AgentPassportNetwork, cluster?: SolanaNetwork) {
+function historyIdentity(address: string | undefined, network: AgentHistoryNetwork, cluster?: SolanaNetwork) {
   if (network === "solana") {
     if (!cluster) throw new Error("Solana history requires an explicit solanaNetwork");
     const d = solanaV14Inventory(cluster === "mainnet" ? "prod" : "dev", cluster);
@@ -119,7 +137,28 @@ function solanaCoverage(value: unknown): Record<string, unknown> {
   return { coverage_kind: v.coverage_kind, coverage_start: v.coverage_start, archive_complete: false };
 }
 
-/** Read public payment metadata. A passport is resolved to a verified wallet first. */
+/** The passport's public wallet of this chain family, from a verified token; private wallets are not readable. */
+async function passportWalletAddress(
+  identifier: string,
+  family: "evm" | "solana",
+  address: string | undefined,
+  options: { baseUrl: string; fetch: typeof fetch }
+): Promise<string> {
+  const { view } = await resolveAgentPassport(identifier, options);
+  if (view.status !== "active") throw new Error(`This passport is ${view.status}`);
+  if (!view.wallets) throw new Error("This passport keeps its wallets private");
+  const candidates = view.wallets.filter((w) => w.chain_family === family).map((w) => w.address);
+  if (address !== undefined) {
+    const wanted = family === "evm" ? address.toLowerCase() : address;
+    if (!candidates.includes(wanted)) throw new Error(`Address is not a public ${family} wallet of this passport`);
+    return wanted;
+  }
+  if (candidates.length === 0) throw new Error(`This passport has no public ${family} wallet`);
+  if (candidates.length > 1) throw new Error(`This passport has several ${family} wallets; pass address to choose one`);
+  return candidates[0]!;
+}
+
+/** Read public payment metadata. A passport is resolved to a public wallet first. */
 export async function getAgentHistory(options: AgentHistoryOptions): Promise<Record<string, unknown>> {
   const base = options.baseUrl || "https://aifinpay.io";
   const fetchImpl = options.fetchImpl || fetch;
@@ -140,18 +179,10 @@ export async function getAgentHistory(options: AgentHistoryOptions): Promise<Rec
   if (source !== "transactions" && source !== "receipts") throw new Error("Unknown history source");
   let address = options.address;
   if (options.passport) {
-    const identity = await resolveAgentPassport(options.passport, base, fetchImpl);
-    identity.wallets = identity.wallets.filter(
-      (wallet) => wallet.chain_family === (network === "solana" ? "solana" : "evm") && Number(wallet.verified_at) > 0
-    );
-    const wallet = agentPassportWallet(identity, network);
-    if (
-      address &&
-      (network === "solana" ? address !== wallet.address : address.toLowerCase() !== wallet.address.toLowerCase())
-    ) {
-      throw new Error("Address does not match this passport's verified wallet on the requested network");
-    }
-    address = wallet.address;
+    address = await passportWalletAddress(options.passport, network === "solana" ? "solana" : "evm", address, {
+      baseUrl: options.baseUrl || DEFAULT_API_BASE,
+      fetch: fetchImpl,
+    });
   }
   const selected = historyIdentity(address, network, options.solanaNetwork);
   const query = new URLSearchParams({ limit: String(limit), offset: String(offset) });
@@ -197,7 +228,7 @@ export async function getAgentHistory(options: AgentHistoryOptions): Promise<Rec
 
 export interface QuotaOptions {
   address: string;
-  network?: AgentPassportNetwork;
+  network?: AgentHistoryNetwork;
   solanaNetwork?: SolanaNetwork;
   /** Optional mrch_… filter — only batches bought from this service. */
   merchantId?: string;

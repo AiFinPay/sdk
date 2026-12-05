@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.22.0 — Agent Passport on `/v1/passports`
+
+- `agent_passport_resolve` reads `GET /v1/passports/:identifier` (was
+  `/api/agent/resolve/:id`, never served) and returns the view only when its
+  `aifp-passport+jwt` token verifies against the issuer's JWKS
+  (`<base>/.well-known/jwks.json`, base `AIFINPAY_BASE_URL` or
+  `https://api.aifinpay.io`) and agrees with the view; the answer carries
+  `verified` and the reason. Identifiers: `@username`, `AIFP-<digits>`,
+  `agt_<32 hex>`; `aifp_agent_…` is refused.
+- New tools: `agent_passport_issue`, `agent_passport_status`,
+  `agent_passport_update`, `agent_passport_bind_wallet` (`evm`, `solana`),
+  `agent_passport_revoke_wallet`, `agent_passport_token`,
+  `agent_passport_rotate_key`. They need a persistent wallet and
+  `AIFINPAY_WALLET_PASSPHRASE`, sign only challenge messages rebuilt locally,
+  sign agent requests with `AIFP-Passport-Signature`, and move no funds.
+  None is in the read-only directory profile.
+- The holder key lives in `agent-passport.json` beside the wallet keystore,
+  encrypted under the wallet passphrase and bound to the wallet's addresses;
+  an unfinished issuance and a pending rotation are set aside or settled,
+  never deleted.
+- `agent_history` with `passport` picks the wallet by chain family; the
+  agent's own passport is read through `/v1/passports/me/addresses`, another
+  only when its wallets are public.
+- `src/passport.ts` mirrors the checks of the `@aifinpay/agent` passport
+  module (this package still depends on the published 3.0.1) and replays
+  `contract-fixtures/passport/`.
+- `server.json` and `smithery.yaml` carry 2.22.0.
+
 ## 2.21.1 — directory `quote_cost` follows the published fee profile
 
 - The read-only directory server's `quote_cost` no longer wraps the legacy
