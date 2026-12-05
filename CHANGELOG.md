@@ -6,6 +6,13 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## MCP 2.23.0 — skills stay in `@aifinpay/skill`
+
+- `@aifinpay/mcp` 2.23.0 no longer depends on, bundles, or serves
+  `@aifinpay/skill` (`aifinpay://skill` removed). See
+  [ADR 0009](docs/adr/0009-mcp-does-not-bundle-skill.md) and
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
 ## MCP 2.22.0 — agent 4.0.2, skill 2.16.0 and pnpm
 
 - `@aifinpay/mcp` 2.22.0 installs `@aifinpay/agent` 4.0.2 and bundles skill

@@ -1,11 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.23.0 — skills stay in `@aifinpay/skill`
 
 - Stops bundling and serving `@aifinpay/skill`. Agent skills live only in the
   separate `@aifinpay/skill` package; MCP no longer depends on it, no longer
   copies `skills/SKILL.md`, and no longer exposes `aifinpay://skill`. Decision:
   [ADR 0009](../docs/adr/0009-mcp-does-not-bundle-skill.md).
+- `server.json` and `smithery.yaml` carry 2.23.0.
 
 ## 2.22.0 — agent 4.0.2, skill 2.16.0; pnpm for development
 
