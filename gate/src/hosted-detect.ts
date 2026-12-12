@@ -110,11 +110,62 @@ function apiOrigin(apiBase: string | undefined): string {
   return base.origin;
 }
 
+const SIGNATURE_HEADERS = new Set(["signature", "signature-agent", "signature-input"]);
+// The service reads a signature header up to this length; one cut a character over still reads as too long.
+const SIGNATURE_MAX = 8192;
+// Request-signing tags of Web Bot Auth, Visa's Trusted Agent Protocol and Mastercard Agent Pay.
+const DECLARING_TAGS = ["web-bot-auth", "agent-browser-auth", "agent-payer-auth", "agent-pay-auth"];
+const PARAMETER = /[ \t]*([A-Za-z*][A-Za-z0-9_.*-]*)(?:=(?:"((?:[^"\\]|\\.)*)"|([^\s;,()"]*)))?/y;
+
+function endOfString(text: string, open: number): number {
+  for (let i = open + 1; i < text.length; i++) {
+    if (text[i] === "\\") i++;
+    else if (text[i] === '"') return i;
+  }
+  return text.length;
+}
+
+/** The `tag` parameters of each Signature-Input member, lower-cased; null when the field cannot be read whole. */
+export function signatureTags(text: string): string[] | null {
+  if (text.length > SIGNATURE_MAX) return null;
+  const tags: string[] = [];
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '"') {
+      i = endOfString(text, i);
+      if (i === text.length) return null;
+    } else if (c === "(") depth++;
+    else if (c === ")") depth = Math.max(0, depth - 1);
+    else if (c === ",") depth = 0;
+    else if (c === ";" && depth === 0) {
+      PARAMETER.lastIndex = i + 1;
+      const param = PARAMETER.exec(text);
+      if (!param) continue;
+      if (param[1].toLowerCase() === "tag")
+        tags.push((param[2] !== undefined ? param[2].replace(/\\(.)/g, "$1") : (param[3] ?? "")).toLowerCase());
+      i = PARAMETER.lastIndex - 1;
+    }
+  }
+  return tags;
+}
+
+/** What of a Signature-Input can change the answer; a value naming a declaring tag not read as one counts whole. */
+function declaration(field: string): string {
+  const tags = signatureTags(field);
+  if (tags === null) return "unreadable";
+  if (tags.some((tag) => DECLARING_TAGS.includes(tag))) return "declares";
+  const text = field.toLowerCase();
+  return DECLARING_TAGS.some((tag) => text.includes(tag)) ? `value:${field}` : "none";
+}
+
 function bodyOf(req: GateRequest, ip: string, ua: string | undefined): string {
   const headers: Record<string, string> = {};
   for (const name of DETECT_HEADERS) {
     const value = req.header(name);
-    if (typeof value === "string" && value.length <= HEADER_MAX) headers[name] = value;
+    if (typeof value !== "string") continue;
+    if (SIGNATURE_HEADERS.has(name)) headers[name] = value.slice(0, SIGNATURE_MAX + 1);
+    else if (value.length <= HEADER_MAX) headers[name] = value;
   }
   const path = req.path.split(/[?#]/)[0];
   return JSON.stringify({
@@ -128,16 +179,16 @@ function bodyOf(req: GateRequest, ip: string, ua: string | undefined): string {
   });
 }
 
-// Their values change per request; only presence changes the answer.
-const SIGNATURE_HEADERS = new Set(["signature", "signature-agent", "signature-input"]);
-
 /** The forwarded headers as far as they can change the answer, hashed for the cache key. */
 async function headersDigest(req: GateRequest): Promise<string> {
   let text = "";
   for (const name of DETECT_HEADERS) {
     let value = req.header(name);
-    if (typeof value !== "string" || value.length > HEADER_MAX) continue;
-    if (SIGNATURE_HEADERS.has(name)) value = "";
+    if (typeof value !== "string") continue;
+    if (name === "signature-input") value = declaration(value);
+    // Their values change per request; only presence changes the answer.
+    else if (SIGNATURE_HEADERS.has(name)) value = "";
+    else if (value.length > HEADER_MAX) continue;
     else if (name === "aifp-edge-signal")
       value = value
         .split(";")
