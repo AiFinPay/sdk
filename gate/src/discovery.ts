@@ -26,12 +26,14 @@
  */
 import type { Request, Response, NextFunction, RequestHandler } from "express";
 import type { Tier } from "./types.js";
-import { unitPriceUsd } from "./pricing.js";
+import { unitPriceUsd, weightedPrice } from "./pricing.js";
 import { discoveryLinkHeader, isHtmlContentType, type DiscoveryLinkSetting } from "./discovery-link.js";
 
 export interface DiscoveryResource {
   resource: string;
   tier?: Tier;
+  /** Billing units consumed by one call, when overridden at the gate. */
+  weight?: number;
   /** How a receipt for this resource is scoped. Mirrors the 402's `scope`. */
   scope?: "exact" | "prefix" | "merchant";
   /** Optional human label for the catalog. */
@@ -75,7 +77,8 @@ export function buildDiscoveryDocument(opts: DiscoveryOptions): object {
       ...(r.name ? { name: r.name } : {}),
       tier: r.tier ?? "standard",
       scope: r.scope ?? "exact",
-      unit_price_usd: unitPriceUsd(r.tier ?? "standard"),
+      ...(r.weight === undefined ? {} : { unit_weight: r.weight }),
+      unit_price_usd: r.weight === undefined ? unitPriceUsd(r.tier ?? "standard") : weightedPrice(r.weight),
     })),
     // Terms are per-quote, not fixed here: price is stated, but chain and asset
     // come from /v1/quote because they depend on the merchant's payout config,

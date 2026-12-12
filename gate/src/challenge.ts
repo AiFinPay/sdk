@@ -1,5 +1,5 @@
 import type { GateErrorBody, Tier } from "./types.js";
-import { minRequestsForTier, unitPriceUsd } from "./pricing.js";
+import { minRequestsForTier, unitPriceUsd, weightForTier, weightedPrice, weightedMinimum } from "./pricing.js";
 import { pageAbout } from "./about.js";
 
 /**
@@ -40,7 +40,18 @@ export function buildChallenge(args: {
 }): GateErrorBody {
   const { merchantId, resource, tier, weight } = args;
   const api = (args.apiBase ?? "https://api.aifinpay.io").replace(/\/+$/, "");
-  const minRequests = args.minRequests ?? minRequestsForTier(tier, args.minBatchUnits);
+  const weighted = weight !== weightForTier(tier);
+  const price = weighted ? weightedPrice(weight) : (args.unitPriceUsd ?? unitPriceUsd(tier));
+  if (weighted && args.unitPriceUsd !== undefined && args.unitPriceUsd !== price)
+    throw new RangeError("custom weight conflicts with unitPriceUsd");
+  const minRequests = args.minRequests ?? (weighted
+    ? weightedMinimum(weight, args.minBatchUnits)
+    : minRequestsForTier(tier, args.minBatchUnits));
+  if (weighted && (!Number.isSafeInteger(minRequests * weight) || minRequests < 1 || minRequests * weight > 100_000_000))
+    throw new RangeError("weighted batch outside supported billing units");
+  const scope = args.scope ?? "exact";
+  const batch = weighted ? { resource, scope, units: minRequests * weight } : { resource, tier, scope, requests: minRequests };
+  const size = weighted ? "units" : "requests";
   const about = args.about === undefined ? null : pageAbout(args.about);
   return {
     error: "AIFP-402",
@@ -55,7 +66,7 @@ export function buildChallenge(args: {
     ...(about ? { about } : {}),
     tier,
     unit_weight: weight,
-    unit_price_usd: args.unitPriceUsd ?? unitPriceUsd(tier),
+    unit_price_usd: price,
     min_requests: minRequests,
     // Which paths a receipt bought for THIS resource will open.
     //
@@ -89,7 +100,7 @@ export function buildChallenge(args: {
     // requires it — and could not tell that `requests` buys more than the
     // minimum, so the cheap mistake is six minimum batches instead of one.
     how_to_pay: [
-      `POST ${api}/v1/quote ${JSON.stringify({ merchant_id: merchantId, resource, tier, scope: args.scope ?? "exact", requests: minRequests, payer: "<your wallet address>", quote_authorization: "<signed by the payer wallet>" })} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in ${api}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying`,
+      `POST ${api}/v1/quote ${JSON.stringify({ merchant_id: merchantId, ...batch, payer: "<your wallet address>", quote_authorization: "<signed by the payer wallet>" })} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in ${api}/openapi.json; raise ${size} to buy more than the minimum batch; check amount, scope, expiry and payer before paying`,
       "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
       `POST ${api}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again`,
       "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>",

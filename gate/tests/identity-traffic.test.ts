@@ -184,8 +184,8 @@ describe("gate identity", () => {
       const hits = calls.filter((c) => c.url.includes(kind));
       expect(hits.length, kind).toBeGreaterThan(0);
       for (const hit of hits) {
-        expect(hit.headers["AIFP-Gate"], kind).toMatch(
-          /^pkg=node; ver=[0-9.]+; platform=node; mode=enforce; charge=everyone$/
+        expect(hit.headers["AIFP-Gate"], kind).toBe(
+          `pkg=node; ver=${GATE_VERSION}; platform=node; mode=enforce; charge=everyone`
         );
         expect(hit.headers["User-Agent"], kind).toBe(`aifinpay-gate-node/${GATE_VERSION}`);
       }

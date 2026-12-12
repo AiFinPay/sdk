@@ -1,5 +1,9 @@
 # Changelog
 
+## Gate 0.17.2-rc.2 and Python Gate 0.11.3rc2
+
+Quote custom-weight routes in whole billing units. Preserve tier pricing for preset routes.
+
 ## Merchant Gate RC
 
 Align @aifinpay/gate 0.17.1 and Python gate 0.11.2 quote authorization and settlement instructions with hosted AIFP-1.

@@ -3,7 +3,7 @@
 import re
 
 # This package's version; a test keeps it equal to pyproject.toml.
-VERSION = "0.11.2"
+VERSION = "0.11.3rc2"
 
 _VALUE = re.compile(r"[a-z0-9._-]{1,32}")
 

@@ -1,5 +1,5 @@
 {
- "generated_from": "@aifinpay/gate 0.17.1",
+ "generated_from": "@aifinpay/gate 0.17.2-rc.2",
  "jwks": {
   "keys": [
    {
@@ -278,13 +278,13 @@
     "resource": "/api/*",
     "tier": "standard",
     "unit_weight": 7,
-    "unit_price_usd": "0.0005",
-    "min_requests": 40,
+    "unit_price_usd": "0.0035",
+    "min_requests": 6,
     "scope": "prefix",
     "no_minimum_fee": true,
     "settlement_terms_from": "POST https://staging.example/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
     "how_to_pay": [
-     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"tier\":\"standard\",\"scope\":\"prefix\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"scope\":\"prefix\",\"units\":42,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise units to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
      "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
      "POST https://staging.example/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
      "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
@@ -345,13 +345,13 @@
     "resource": "/api/*",
     "tier": "complex",
     "unit_weight": 7,
-    "unit_price_usd": "0.002",
-    "min_requests": 10,
+    "unit_price_usd": "0.0035",
+    "min_requests": 6,
     "scope": "prefix",
     "no_minimum_fee": true,
     "settlement_terms_from": "POST https://staging.example/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
     "how_to_pay": [
-     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"tier\":\"complex\",\"scope\":\"prefix\",\"requests\":10,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"scope\":\"prefix\",\"units\":42,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise units to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
      "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
      "POST https://staging.example/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
      "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
@@ -412,13 +412,13 @@
     "resource": "/api/*",
     "tier": "premium",
     "unit_weight": 7,
-    "unit_price_usd": "0.005",
-    "min_requests": 4,
+    "unit_price_usd": "0.0035",
+    "min_requests": 6,
     "scope": "prefix",
     "no_minimum_fee": true,
     "settlement_terms_from": "POST https://staging.example/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
     "how_to_pay": [
-     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"tier\":\"premium\",\"scope\":\"prefix\",\"requests\":4,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+     "POST https://staging.example/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/api/*\",\"scope\":\"prefix\",\"units\":42,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://staging.example/openapi.json; raise units to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
      "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
      "POST https://staging.example/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
      "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
@@ -2590,13 +2590,13 @@
        "resource": "/paid",
        "tier": "standard",
        "unit_weight": 2,
-       "unit_price_usd": "0.0005",
-       "min_requests": 40,
+       "unit_price_usd": "0.001",
+       "min_requests": 20,
        "scope": "exact",
        "no_minimum_fee": true,
        "settlement_terms_from": "POST https://api.aifinpay.io/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
        "how_to_pay": [
-        "POST https://api.aifinpay.io/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/paid\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://api.aifinpay.io/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+        "POST https://api.aifinpay.io/v1/quote {\"merchant_id\":\"mrch_parity\",\"resource\":\"/paid\",\"scope\":\"exact\",\"units\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://api.aifinpay.io/openapi.json; raise units to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
         "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
         "POST https://api.aifinpay.io/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
         "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
