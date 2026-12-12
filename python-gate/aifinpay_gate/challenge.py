@@ -4,6 +4,7 @@ It is the only documentation an agent gets before any relationship exists, so
 it carries the whole purchase path. tests/test_parity.py compares it with the
 Node package's output, byte for byte."""
 
+import json
 from typing import Any, Dict, Optional
 
 from .about import page_about
@@ -37,6 +38,11 @@ def build_challenge(
     else:
         requests_ = min_requests_for_tier(tier)
     described = page_about(about) if about is not None else None
+    example = json.dumps({
+        "merchant_id": merchant_id, "resource": resource, "tier": tier,
+        "scope": scope, "requests": requests_, "payer": "<your wallet address>",
+        "quote_authorization": "<signed by the payer wallet>",
+    }, ensure_ascii=False, separators=(",", ":"))
     body = {
         "error": "AIFP-402",
         "detail": detail or DEFAULT_DETAIL,
@@ -57,10 +63,8 @@ def build_challenge(
         "settlement_terms_from":
             f"POST {api}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
         "how_to_pay": [
-            f'POST {api}/v1/quote {{"merchant_id":"{merchant_id}","resource":"{resource}","tier":"{tier}",'
-            f'"scope":"{scope}","requests":{requests_},"payer":"<your wallet address>"}} — payer is required; '
-            "raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-            "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+            f"POST {api}/v1/quote {example} — payer and quote_authorization are required: quote_authorization is {{payer, nonce, expires_at, signature}}, the payer wallet's signature of the statement documented for POST /v1/quote in {api}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+            "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
             f"POST {api}/v1/pay {{quote_id, chain, asset, tx_ref, payment_authorization}} + Idempotency-Key header "
             "-> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry "
             "with the same key and tx_ref — never pay again",

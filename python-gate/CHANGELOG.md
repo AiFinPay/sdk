@@ -1,5 +1,10 @@
 ## 0.11.1 — a request the edge counted is not counted again
 
+## 0.11.2
+
+Align @aifinpay/gate 0.17.1 and Python gate 0.11.2 quote authorization and settlement instructions with hosted AIFP-1.
+
+
 - Port of `@aifinpay/gate` 0.14.1: a request carrying `AIFP-Edge-Counted: 1` is
   left out of the traffic summary, and only out of it; pricing, admission,
   metering, events and the answer are unchanged. Only one value of exactly `1`

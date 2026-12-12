@@ -1,5 +1,10 @@
 # Changelog
 
+## Merchant Gate RC
+
+Align @aifinpay/gate 0.17.1 and Python gate 0.11.2 quote authorization and settlement instructions with hosted AIFP-1.
+
+
 Entries record changes and release context at the time they were written.
 They are not current publication, deployment or acceptance evidence. Resolve
 versions from manifests/registries, deployment metadata from
