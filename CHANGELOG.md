@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Node agent 4.0.3 — the User-Agent names the right version
+
+- `@aifinpay/agent` 4.0.3 sets `SDK_VERSION` and the User-Agent to the package
+  version; 4.0.2 sent `aifinpay-agent-node/4.0.1`. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
 ## @aifinpay/gate 0.17.2 — hostedDetect and long signature headers
 
 - `hostedDetect` forwards signature headers up to 8192 characters and keys its
