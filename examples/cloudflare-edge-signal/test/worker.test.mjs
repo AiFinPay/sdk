@@ -19,6 +19,10 @@ const VECTORS = [
     { verifiedBot: false, category: null, score: null },
     "v=1;ts=1760000000;vb=0;cat=;score=;sig=lRSfuU5k51UtZKTdFK5P7TXzgnwvY9jDjdSvI4gkcks",
   ],
+  [
+    { verifiedBot: true, category: "Search Engine Crawler", score: null },
+    "v=1;ts=1760000000;vb=1;cat=Search%20Engine%20Crawler;score=;sig=Ktar_WNzjEXTUknRl1N8iwkS43XMdIGlLIsG2KK1k7M",
+  ],
 ];
 
 function harness(env) {
@@ -57,4 +61,25 @@ test("no secret: the header is removed, not forwarded", async () => {
   const { call, seen } = harness({});
   await call({}, { [EDGE_SIGNAL_HEADER]: "anything" });
   assert.equal(seen[0].headers.get(EDGE_SIGNAL_HEADER), null);
+});
+
+// Without Bot Management `request.cf` has no `botManagement`; the category alone says Cloudflare verified the bot.
+const VB_CASES = [
+  ["no Bot Management, category Search Engine Crawler", { verifiedBotCategory: "Search Engine Crawler" }, "1"],
+  ["no Bot Management, no category", {}, "0"],
+  ["Bot Management verifiedBot", { botManagement: { verifiedBot: true } }, "1"],
+  ["empty category", { verifiedBotCategory: "" }, "0"],
+];
+
+for (const [name, cf, vb] of VB_CASES)
+  test(`vb=${vb}: ${name}`, async () => {
+    const { call, seen } = harness({ AIFP_EDGE_SECRET: SECRET, AIFP_BOT_SCORE: "on" });
+    await call(cf);
+    assert.match(seen[0].headers.get(EDGE_SIGNAL_HEADER), new RegExp(`;vb=${vb};`));
+  });
+
+test("a category without Bot Management signs what AiFinPay verifies as a verified bot", async () => {
+  const { call, seen } = harness({ AIFP_EDGE_SECRET: SECRET, AIFP_BOT_SCORE: "on" });
+  await call({ verifiedBotCategory: "Search Engine Crawler" });
+  assert.equal(seen[0].headers.get(EDGE_SIGNAL_HEADER), VECTORS[2][1]);
 });
