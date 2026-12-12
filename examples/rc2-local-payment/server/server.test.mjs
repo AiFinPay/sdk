@@ -99,7 +99,7 @@ test('official x402 v2 client, receipt, exact idempotent replay, one execution a
   assert.equal(BigInt(post.merchant)-BigInt(pre.merchant),500n);
   assert.equal(post.treasury,pre.treasury);
   assert.equal(runs,1);
-  for (const stage of ['quote_created','receipt_issued','delivery']) assert.equal(events.filter(e=>e.stage===stage).length,1);
+  for (const stage of ['quote_created','payment_attempt','payment_retry','receipt_issued','delivery']) assert.equal(events.filter(e=>e.stage===stage).length,1);
   assert.equal(events.filter(e=>e.stage==='request' && e.status===402).length,1);
   assert.equal(JSON.stringify(events).includes(payload.accepted.extra.aifp2.nonce),false);
 });

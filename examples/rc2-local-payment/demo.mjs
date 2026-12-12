@@ -80,6 +80,8 @@ export async function demo({register}={}) {
     assert.equal(calls,1);
     assert.deepEqual(await chain.balances(),after);
     const counts = stage => events.filter(e=>e.stage===stage).length;
+    assert.equal(counts('payment_attempt'),1);
+    assert.equal(counts('payment_retry'),1);
     assert.equal(counts('delivery'),1);
     assert.equal(counts('receipt_issued'),1);
     const settlement = {...scope,status:'settled', chain:network,asset,tx_ref:transaction,

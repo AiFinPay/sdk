@@ -155,10 +155,9 @@ export function createServer({
         return challenge('PAYMENT-SIGNATURE required');
       }
       const payment = parse(header);
-      if (!payment) { event('payment_attempt'); return fail(400,'invalid_payload'); }
+      if (!payment) return fail(400,'invalid_payload');
       const {nonce,expires_at} = payment.accepted.extra.aifp2;
       quote_id = sha(nonce);
-      event('payment_attempt');
       const offer = terms({nonce,expires_at});
       const row = db.prepare('SELECT * FROM rc2_orders WHERE quote=?').get(quote_id);
       if (!row || row.terms !== sha(JSON.stringify(offer)) || !isDeepStrictEqual(payment.accepted,offer)
@@ -172,6 +171,9 @@ export function createServer({
       busy.add(quote_id); busy.add(paymentId);
       try {
         const allowed = async () => !strict || (await authorize({...context,req})) === true;
+        // A cached retrieval or pending lookup is not a new payment attempt.
+        if (row.payment) event('payment_retry',{kind:row.result?'cached':'reconcile'});
+        else event('payment_attempt');
         let result = row.result && JSON.parse(row.result);
         let body = row.body;
         if (!result) {
