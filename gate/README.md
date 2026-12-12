@@ -258,8 +258,9 @@ app.use("/articles", aifpGate({ merchantId, registry, shouldCharge }));
   an outage does not cost every visitor the timeout. The first call after the
   pause decides whether it resumes.
 - **It caches.** An answer is reused for the same address, User-Agent and
-  forwarded headers (`Signature`, `Signature-Agent` and `Signature-Input` only
-  as present or absent; `AIFP-Edge-Signal` only by its `vb`, `cat` and `score`)
+  forwarded headers (`Signature` and `Signature-Agent` only as present or
+  absent, `Signature-Input` only by whether it declares an agent;
+  `AIFP-Edge-Signal` only by its `vb`, `cat` and `score`)
   for the time the service allows, in memory, at most `cacheMax` (10000) entries.
 - **What leaves your server:** the visitor's address, User-Agent, the request
   method, the path without its query and the headers in `DETECT_HEADERS`.

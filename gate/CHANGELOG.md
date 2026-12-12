@@ -1,5 +1,18 @@
 # Changelog
 
+## @aifinpay/gate 0.17.2 — hostedDetect forwards long signature headers and keys the cache on declaration
+
+- `hostedDetect` sends `Signature`, `Signature-Agent` and `Signature-Input`
+  whole up to 8192 characters, and a longer one cut to 8193, so the service
+  still reads it as too long. They were dropped above 512, so an agent with a
+  longer signature header was not declared. Every other header keeps 512.
+- The answer cache keys `Signature-Input` on whether it declares an agent (a
+  `web-bot-auth`, `agent-browser-auth`, `agent-payer-auth` or `agent-pay-auth`
+  tag, or a field that cannot be read whole) instead of on its presence, so a
+  declaring request no longer inherits the free answer of a non-declaring one
+  from the same address and User-Agent. A signature header of any length now
+  counts in the key.
+
 ## @aifinpay/gate 0.17.1 — the 402 asks for `quote_authorization`
 
 - `how_to_pay` step 1 includes `quote_authorization` and says what it is;
