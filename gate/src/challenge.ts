@@ -89,8 +89,8 @@ export function buildChallenge(args: {
     // requires it — and could not tell that `requests` buys more than the
     // minimum, so the cheap mistake is six minimum batches instead of one.
     how_to_pay: [
-      `POST ${api}/v1/quote {"merchant_id":"${merchantId}","resource":"${resource}","tier":"${tier}","scope":"${args.scope ?? "exact"}","requests":${minRequests},"payer":"<your wallet address>"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying`,
-      "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+      `POST ${api}/v1/quote ${JSON.stringify({ merchant_id: merchantId, resource, tier, scope: args.scope ?? "exact", requests: minRequests, payer: "<your wallet address>", quote_authorization: "<signed by the payer wallet>" })} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in ${api}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying`,
+      "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
       `POST ${api}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again`,
       "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>",
     ],
