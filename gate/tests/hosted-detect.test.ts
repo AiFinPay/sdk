@@ -9,6 +9,7 @@
 import { describe, expect, it } from "vitest";
 import { createGate, hostedDetect, MemoryStore } from "../src/index.js";
 import type { GateRequest } from "../src/index.js";
+import { signatureTags } from "../src/hosted-detect.js";
 import { ISSUER, MERCHANT, issuer } from "./helpers.js";
 
 const MERCHANT_ID = "mrch_0123456789abcdef";
@@ -238,6 +239,141 @@ describe("hostedDetect — the cache key covers what the service reads", () => {
     expect(calls).toHaveLength(1);
     await detect(visitor({ "AIFP-Edge-Signal": signal(1760000120, 3, "c") }));
     expect(calls).toHaveLength(2);
+  });
+});
+
+describe("hostedDetect — signature headers", () => {
+  const input = (params: string, pad = 0) => `sig1=("@authority");created=1;keyid="${"k".repeat(pad + 1)}"${params}`;
+  const NOT_DECLARING = input(';tag="http-message-signatures-directory"');
+
+  it("are sent whole up to 8192 characters; any other header still only up to 512", async () => {
+    const { calls, fetch } = service(() => json({ charge: true, cache_ttl_s: 0 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    for (const length of [600, 8192]) {
+      const signed = {
+        "signature-input": input(';tag="web-bot-auth"').padEnd(length, " "),
+        "signature-agent": `"https://chatgpt.com"`.padEnd(length, " "),
+        signature: `sig1=:${"A".repeat(length - 7)}:`,
+        accept: "a".repeat(513),
+      };
+      await detect(visitor(signed));
+      const sent = calls.at(-1)!.body.headers;
+      expect(sent.signature.length).toBe(length);
+      expect([sent["signature-input"], sent["signature-agent"], sent.signature, sent.accept]).toEqual([
+        signed["signature-input"],
+        signed["signature-agent"],
+        signed.signature,
+        undefined,
+      ]);
+    }
+  });
+
+  it("one longer than 8192 is sent cut to 8193, so the service still reads it as too long", async () => {
+    const { calls, fetch } = service(() => json({ charge: true, cache_ttl_s: 0 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    const long = input("", 9000);
+    await detect(visitor({ "signature-input": long, "signature-agent": long, signature: long }));
+    const sent = calls[0].body.headers;
+    for (const name of ["signature-input", "signature-agent", "signature"])
+      expect(sent[name]).toBe(long.slice(0, 8193));
+  });
+
+  it("one over 512 characters counts in the cache key, after a free answer without it", async () => {
+    const { calls, fetch } = service((body) => json({ charge: Object.keys(body.headers).length > 0, cache_ttl_s: 60 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    expect(await detect(visitor())).toBe(false);
+    expect(await detect(visitor({ "signature-agent": `"https://chatgpt.com"`.padEnd(600, " ") }))).toBe(true);
+    expect(await detect(visitor({ "signature-input": input("", 600) }))).toBe(true);
+    expect(await detect(visitor({ "signature-input": input("", 9000) }))).toBe(true);
+    expect(calls).toHaveLength(4);
+  });
+
+  const declaring: Array<[string, string]> = [
+    ...["web-bot-auth", "agent-browser-auth", "agent-payer-auth", "agent-pay-auth"].map((tag): [string, string] => [
+      tag,
+      input(`;tag="${tag}"`),
+    ]),
+    ["a declaring tag with an escape in it", input(';TAG="Agent\\-Pay-Auth"')],
+    ["a string left open", 'sig1=("@authority");keyid="k'],
+    ["a declaring tag written loosely", input(';tag ="Agent-Browser-Auth"')],
+  ];
+  for (const [name, value] of declaring)
+    it(`${name} is asked about, after a free answer for a Signature-Input that does not declare`, async () => {
+      const { calls, fetch } = service((body) =>
+        json({ charge: body.headers["signature-input"] !== NOT_DECLARING, cache_ttl_s: 60 })
+      );
+      const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+      expect(await detect(visitor({ "Signature-Input": NOT_DECLARING }))).toBe(false);
+      expect(await detect(visitor({ "Signature-Input": value }))).toBe(true);
+      expect(calls).toHaveLength(2);
+    });
+
+  it("reads Signature-Input as the Cloudflare Worker does", () => {
+    const DECLARING = ["web-bot-auth", "agent-browser-auth", "agent-payer-auth", "agent-pay-auth"];
+    const declares = (field: string) => signatureTags(field)?.some((tag) => DECLARING.includes(tag));
+    const WBA = 'sig1=("@authority" "signature-agent");created=1;keyid="k";tag="web-bot-auth"';
+    const TAP =
+      'sig2=("@authority" "@path");created=1735689600;keyid="k";alg="Ed25519";nonce="n";tag="agent-browser-auth"';
+    const response = (n: number) => `sig1=("@status");keyid="k";tag="x402-response";nonce="${"a".repeat(n)}"`;
+    for (const field of [
+      `sig0=("@method");created=1;tag="x402-response", ${WBA}`,
+      'sig1=("@authority");tag="WEB-BOT-AUTH"',
+      'sig2=("@authority" "@path");created=1735689600;keyid="k";alg="Ed25519";nonce="n";tag="agent-payer-auth"',
+      'sig1=("@authority");tag="Agent-pay-auth"',
+      'sig1=("@authority");created=1; tag="web-bot-auth"',
+      'sig1=("@authority");tag=web-bot-auth',
+      'sig1=("@authority";req);nonce="x\\"y";tag="agent-pay-auth"',
+      'sig0=("@a", sig1=("@authority");tag="web-bot-auth"',
+      'sig1=("@authority");TAG="Agent\\-Pay-Auth"',
+      'sig1="a\\"b";tag="web-bot-auth"',
+      'sig1=("@a"));tag="web-bot-auth"',
+      TAP,
+    ])
+      expect(declares(field), field).toBe(true);
+    for (const field of [
+      'sig1=("@status" "payment-required");created=1735689600;keyid="k";tag="x402-response"',
+      'sig1=("@authority");tag="http-message-signatures-directory"',
+      'sig1=("@authority");tag="web-bot-auth-v2"',
+      'sig1=("@authority");nonce="a,b;tag=\\"web-bot-auth\\";c=d";tag="x402-response"',
+      'sig1=("@authority");keyid="x, sig2=();tag=web-bot-auth"',
+      'sig1=("@authority";tag="web-bot-auth" "@path");created=1',
+      'sig1=("tag=web-bot-auth" ";tag=\\"web-bot-auth\\"")',
+      'tag=("@authority");created=1',
+      'sig1="web-bot-auth"',
+      'sig1="x;tag=web-bot-auth";created=1',
+      'sig1=("@authority");xtag="web-bot-auth"',
+      "sig0=();a=1;".repeat(600),
+      "",
+      response(8192 - response(0).length),
+    ])
+      expect(declares(field), field.slice(0, 80)).toBe(false);
+    expect(response(8192 - response(0).length)).toHaveLength(8192);
+    for (const field of [
+      response(8193 - response(0).length),
+      `pad=("@method");nonce="${"A".repeat(8200)}", ${TAP}`,
+      `${", ".repeat(4100)}${TAP}`,
+      `sig0="abc, ${WBA}`,
+      'sig1=("@authority");tag="x402-response";nonce="abc',
+      'sig0=("unterminated;tag="web-bot-auth"',
+      'sig1=("@authority");nonce="abc\\',
+    ])
+      expect(signatureTags(field), field.slice(0, 80)).toBeNull();
+  });
+
+  it("a header over 512 characters other than these is neither sent nor keyed", async () => {
+    const { calls, fetch } = service(() => json({ charge: false, cache_ttl_s: 60 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    await detect(visitor({ accept: "a".repeat(513) }));
+    await detect(visitor({ accept: "b".repeat(513) }));
+    expect(calls).toHaveLength(1);
+  });
+
+  it("Signature-Inputs that do not declare and differ only in their values hit the cache", async () => {
+    const { calls, fetch } = service(() => json({ charge: false, cache_ttl_s: 60 }));
+    const detect = hostedDetect({ merchantId: MERCHANT_ID, merchantSecret: SECRET, fetch });
+    await detect(visitor({ "Signature-Input": NOT_DECLARING }));
+    await detect(visitor({ "Signature-Input": NOT_DECLARING.replace("created=1", "created=2") }));
+    expect(calls).toHaveLength(1);
   });
 });
 

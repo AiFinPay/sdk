@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## @aifinpay/gate 0.17.2 — hostedDetect and long signature headers
+
+- `hostedDetect` forwards signature headers up to 8192 characters and keys its
+  cache on whether `Signature-Input` declares an agent. See
+  [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
 ## Gate 0.17.1 / Python gate 0.11.2 — the 402 asks for `quote_authorization`
 
 - `how_to_pay` now shows `quote_authorization` in the `/v1/quote` example and
