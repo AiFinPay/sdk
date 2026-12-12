@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "note": "Built by aifinpay-web backend/test/aifp3-contract-fixtures.test.js from test keys derived from the labels below; never trust these keys outside tests.",
+  "issuer": {
+    "label": "aifp3-contract-fixture-issuer",
+    "key_id": "aifp3-ed25519-71afb9b627ead976",
+    "public_key_spki_der_b64": "MCowBQYDK2VwAyEAcDdDnJDGJ2mNfziCfGanDCj9etDCyCkSaGvrmi5ZCm0="
+  },
+  "holder": {
+    "label": "aifp3-contract-fixture-holder",
+    "public_key": "MCowBQYDK2VwAyEA+uLx7Fgy6JBDpdQs9KBuugTjeoriD/jbEZeLhpUqg8U=",
+    "fingerprint": "d1ec84c55e3e9919"
+  },
+  "next_holder": {
+    "label": "aifp3-contract-fixture-next-holder",
+    "public_key": "MCowBQYDK2VwAyEA7usm/9UjK1XPHrZi11tPbFydLrMTl3QBUPtxA+asM9w="
+  },
+  "now": 1764806400,
+  "window_s": 300,
+  "addresses": [
+    {
+      "network": "polygon",
+      "address": "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01",
+      "normalized": {
+        "network": "polygon",
+        "address": "0xabcdef0123456789abcdef0123456789abcdef01"
+      }
+    },
+    {
+      "network": " Base ",
+      "address": " 0x00000000000000000000000000000000000000Aa ",
+      "normalized": {
+        "network": "base",
+        "address": "0x00000000000000000000000000000000000000aa"
+      }
+    },
+    {
+      "network": "solana",
+      "address": "BRgJaQgahEfmj5tnqEnHYKViCjweP5BYagayW5fR7kfa",
+      "normalized": {
+        "network": "solana",
+        "address": "BRgJaQgahEfmj5tnqEnHYKViCjweP5BYagayW5fR7kfa"
+      }
+    },
+    {
+      "network": "solana",
+      "address": "amSP2CUEJeCv2RcFH6T6vacqUyoestbayBUxiiMEjgE",
+      "normalized": {
+        "network": "solana",
+        "address": "amSP2CUEJeCv2RcFH6T6vacqUyoestbayBUxiiMEjgE"
+      }
+    },
+    {
+      "network": "near",
+      "address": "agent-007.aifinpay.near",
+      "normalized": {
+        "network": "near",
+        "address": "agent-007.aifinpay.near"
+      }
+    },
+    {
+      "network": "near",
+      "address": "Agent.near",
+      "error": "invalid_address"
+    },
+    {
+      "network": "aptos",
+      "address": "0x1",
+      "normalized": {
+        "network": "aptos",
+        "address": "0x0000000000000000000000000000000000000000000000000000000000000001"
+      }
+    },
+    {
+      "network": "aptos",
+      "address": "0xABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789",
+      "normalized": {
+        "network": "aptos",
+        "address": "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+      }
+    },
+    {
+      "network": "aptos",
+      "address": "0x12",
+      "error": "invalid_address"
+    },
+    {
+      "network": "casper",
+      "address": "01ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+      "normalized": {
+        "network": "casper",
+        "address": "01abababababababababababababababababababababababababababababababab"
+      }
+    },
+    {
+      "network": "casper",
+      "address": "02cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "normalized": {
+        "network": "casper",
+        "address": "02cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      }
+    },
+    {
+      "network": "robinhood",
+      "address": "0x2222222222222222222222222222222222222222",
+      "normalized": {
+        "network": "robinhood",
+        "address": "0x2222222222222222222222222222222222222222"
+      }
+    },
+    {
+      "network": "arc",
+      "address": "0x3333333333333333333333333333333333333333",
+      "normalized": {
+        "network": "arc",
+        "address": "0x3333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "network": "ethereum",
+      "address": "0x4444444444444444444444444444444444444444",
+      "error": "unsupported_network"
+    },
+    {
+      "network": "polygon",
+      "address": "0x123",
+      "error": "invalid_address"
+    },
+    {
+      "network": "solana",
+      "address": "0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl",
+      "error": "invalid_address"
+    }
+  ],
+  "issue": [
+    {
+      "display_name": null,
+      "issued_at": 1764806400,
+      "message": "AiFinPay AIFP-3 Passport Issue\nholder_public_key=MCowBQYDK2VwAyEA+uLx7Fgy6JBDpdQs9KBuugTjeoriD/jbEZeLhpUqg8U=\ndisplay_name=null\nissued_at=1764806400",
+      "holder_signature": "RRLcVPN+feEIg0ROmYJBNdIZP4xqShtF1vQ7WvQfQmZRq9XU6bElFwV0eEId5JkUoTOOdVcsS5l2wrbLXPccCQ=="
+    },
+    {
+      "display_name": "Research Bot «Ω» \"q\" \\ é",
+      "issued_at": 1764806400,
+      "message": "AiFinPay AIFP-3 Passport Issue\nholder_public_key=MCowBQYDK2VwAyEA+uLx7Fgy6JBDpdQs9KBuugTjeoriD/jbEZeLhpUqg8U=\ndisplay_name=\"Research Bot «Ω» \\\"q\\\" \\\\ é\"\nissued_at=1764806400",
+      "holder_signature": "0LkY1kfp3BrFG9epPev2nHi+FI7kZAMgYxfhe4ZECo6GsK1NaLIQ+LSAvKemv+Fz6+PLbdxVW2i8vjgqfJYzCg=="
+    }
+  ],
+  "wallet_challenge_request": {
+    "agent_id": "aifp_agent_81fb5b11dde44c940d21a39fb968b30a",
+    "network": " Polygon ",
+    "address": "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01",
+    "normalized": {
+      "network": "polygon",
+      "address": "0xabcdef0123456789abcdef0123456789abcdef01"
+    },
+    "requested_at": 1764806400,
+    "message": "AiFinPay AIFP-3 Wallet Challenge Request\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\nnetwork=polygon\naddress=0xabcdef0123456789abcdef0123456789abcdef01\nrequested_at=1764806400",
+    "holder_signature": "1aCK5suCH3ijmT1pbNmvj3blamjbLBiXfCRGZ6f39SO+Ofhwt2Kk5ufTyWFnBjCcuXFTxQrB/tKat1QNhnfgCQ=="
+  },
+  "wallet_binding": {
+    "agent_id": "aifp_agent_81fb5b11dde44c940d21a39fb968b30a",
+    "network": "polygon",
+    "chain_ref": "eip155:137",
+    "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+    "nonce": "abababababababababababababababababababababababab",
+    "expires_at": 1764807060,
+    "message": "AiFinPay AIFP-3 Wallet Binding\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\nholder_key=d1ec84c55e3e9919\nnetwork=polygon\nchain_ref=eip155:137\naddress=0xabcdef0123456789abcdef0123456789abcdef01\nnonce=abababababababababababababababababababababababab\nexpires_at=1764807060"
+  },
+  "actions": [
+    {
+      "action": "revoke_wallet",
+      "payload": {
+        "network": "polygon",
+        "chain_ref": "eip155:137",
+        "address": "0xabcdef0123456789abcdef0123456789abcdef01"
+      },
+      "requested_at": 1764806400,
+      "request_message": "AiFinPay AIFP-3 Passport Action Request\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\naction=revoke_wallet\nnetwork=polygon\nchain_ref=eip155:137\naddress=0xabcdef0123456789abcdef0123456789abcdef01\nrequested_at=1764806400",
+      "request_holder_signature": "NOyiy6jKgUn0EVSyGDtkgCOfVC13WxeJ/fjMOLv3zEaCgHipdLk2fQQX1AQzV5X8Ya6vlaTe3WXjDMqLDr4QCQ==",
+      "message": "AiFinPay AIFP-3 Passport Action\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\nholder_key=d1ec84c55e3e9919\naction=revoke_wallet\nnetwork=polygon\nchain_ref=eip155:137\naddress=0xabcdef0123456789abcdef0123456789abcdef01\nnonce=cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nexpires_at=1764807060"
+    },
+    {
+      "action": "rotate_holder",
+      "payload": {
+        "new_holder_public_key": "MCowBQYDK2VwAyEA7usm/9UjK1XPHrZi11tPbFydLrMTl3QBUPtxA+asM9w="
+      },
+      "requested_at": 1764806400,
+      "request_message": "AiFinPay AIFP-3 Passport Action Request\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\naction=rotate_holder\nnew_holder_public_key=MCowBQYDK2VwAyEA7usm/9UjK1XPHrZi11tPbFydLrMTl3QBUPtxA+asM9w=\nrequested_at=1764806400",
+      "request_holder_signature": "0x+/qqzpK/g8Y8r89Grq3Y/qWgDdduOvFHBM70ImkqthE2ril5s99uq8HhZl+2gEv8pstcQii22Zt3QJR+HeDQ==",
+      "message": "AiFinPay AIFP-3 Passport Action\nagent_id=aifp_agent_81fb5b11dde44c940d21a39fb968b30a\nholder_key=d1ec84c55e3e9919\naction=rotate_holder\nnew_holder_public_key=MCowBQYDK2VwAyEA7usm/9UjK1XPHrZi11tPbFydLrMTl3QBUPtxA+asM9w=\nnonce=cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\nexpires_at=1764807060"
+    }
+  ],
+  "passport": {
+    "schema": "aifp3.passport.vnext.2",
+    "agent_id": "aifp_agent_81fb5b11dde44c940d21a39fb968b30a",
+    "agent_number": 42,
+    "agent_number_display": "AIFP-000000042",
+    "username": "@research_bot",
+    "display_name": "Research Bot «Ω» \"q\" \\ é",
+    "status": "active",
+    "verification_level": "self_verified",
+    "holder_public_key": "MCowBQYDK2VwAyEA+uLx7Fgy6JBDpdQs9KBuugTjeoriD/jbEZeLhpUqg8U=",
+    "issuer": {
+      "key_id": "aifp3-ed25519-71afb9b627ead976",
+      "public_key": "MCowBQYDK2VwAyEAcDdDnJDGJ2mNfziCfGanDCj9etDCyCkSaGvrmi5ZCm0=",
+      "signature": "ssxNLm8tHN6FWZ9qEB7rE9Na1DNIDbP2fM0yZaHhhZ291xGpL0aaFCTs5DPUhi3fBSLWuLoCubshLUmDIbwUAQ=="
+    },
+    "protected_payload_hash": "c98f48fac431f291f026c49ac6e180b675204d1190ba440c154bc6cf70e6eba6",
+    "integrity_state": "ok",
+    "version": 7,
+    "created_at": 1764802800,
+    "updated_at": 1764806340,
+    "valid_until": 1764810000,
+    "wallets": [
+      {
+        "network": "aptos",
+        "chain_family": "aptos",
+        "chain_ref": "aptos:1",
+        "address": "0x0000000000000000000000000000000000000000000000000000000000000012",
+        "public_key": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+        "is_primary": true,
+        "status": "active",
+        "verified_at": 1764806340
+      },
+      {
+        "network": "near",
+        "chain_family": "near",
+        "chain_ref": "near:mainnet",
+        "address": "agent-007.aifinpay.near",
+        "public_key": null,
+        "is_primary": false,
+        "status": "blocked",
+        "verified_at": 1764806280
+      },
+      {
+        "network": "polygon",
+        "chain_family": "evm",
+        "chain_ref": "eip155:137",
+        "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+        "public_key": null,
+        "is_primary": true,
+        "status": "active",
+        "verified_at": 1764806340
+      },
+      {
+        "network": "solana",
+        "chain_family": "solana",
+        "chain_ref": "solana:mainnet",
+        "address": "BRgJaQgahEfmj5tnqEnHYKViCjweP5BYagayW5fR7kfa",
+        "public_key": "BRgJaQgahEfmj5tnqEnHYKViCjweP5BYagayW5fR7kfa",
+        "is_primary": true,
+        "status": "active",
+        "verified_at": 1764806340
+      },
+      {
+        "network": "solana",
+        "chain_family": "solana",
+        "chain_ref": "solana:mainnet",
+        "address": "amSP2CUEJeCv2RcFH6T6vacqUyoestbayBUxiiMEjgE",
+        "public_key": "amSP2CUEJeCv2RcFH6T6vacqUyoestbayBUxiiMEjgE",
+        "is_primary": false,
+        "status": "active",
+        "verified_at": 1764806340
+      }
+    ]
+  }
+}

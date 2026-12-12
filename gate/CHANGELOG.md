@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.2-rc.2
+
+Quote whole calls in billing units when a merchant sets a custom weight. Discovery accepts the same optional weight. Preset routes keep their tier and request count.
+
+## 0.17.1
+
+Align @aifinpay/gate 0.17.1 and Python gate 0.11.2 quote authorization and settlement instructions with hosted AIFP-1.
+
+
 ## @aifinpay/gate 0.18.0 — dependency security overrides
 
 - `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only

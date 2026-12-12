@@ -1,7 +1,6 @@
 """Gate identity on every merchant-secret request and the traffic summary sender, against the shared vectors."""
 import json
 import pathlib
-import re
 import tomllib
 from urllib.error import HTTPError
 
@@ -160,8 +159,9 @@ def test_identity_rides_events_receipt_use_traffic_and_reporting_v2():
         hits = [r for r in calls if kind in r.full_url]
         assert hits, kind
         for hit in hits:
-            assert re.fullmatch(r"pkg=py; ver=[0-9.]+; platform=python; mode=enforce; charge=everyone",
-                                hit.get_header("Aifp-gate")), kind
+            assert hit.get_header("Aifp-gate") == (
+                f"pkg=py; ver={VERSION}; platform=python; mode=enforce; charge=everyone"
+            ), kind
             assert hit.get_header("User-agent") == f"aifinpay-gate-py/{VERSION}", kind
 
 

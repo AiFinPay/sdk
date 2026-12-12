@@ -24,6 +24,30 @@ block signing. These are preflight estimates, not inclusion-time guarantees.
 Current admin profiles remain mutable; receipt and recovery policy is unchanged.
 See [payment configuration and recovery](./PAYMENT_RECEIPTS.md).
 
+### Agent Passport and paid access
+
+`createAgentPassport({ display_name }, baseUrl)` generates a holder key locally
+and signs the issuance request. A username is assigned by the issuer. Keep
+the returned holder key in protected storage and never log the returned
+object. For an externally managed holder use `issueAgentPassport` with its
+signed `issued_at` and `holder_signature` fields.
+
+Pass the immutable agent ID, the normalized wallet details, the API base
+and a local holder signing callback to `requestAgentPassportWalletBinding`.
+Check the returned challenge against the expected holder fingerprint,
+network, chain reference, address, nonce and expiry before signing. Confirm
+with `confirmAgentPassportWalletBinding` using both the holder and wallet
+proofs. The [backend-generated vectors](../contract-fixtures/aifp3/vectors.json)
+show the signed messages. The fixture keys are exclusively for tests.
+
+For strict access, resolve a fresh record by ID on every decision.
+Require `aifp3.passport.vnext.2`, verify the issuer with
+`verifyAgentPassportIssuerSignature` and a separately pinned public key,
+and require active status and an active verified binding matching the exact
+wallet and chain. Legacy signature verification alone gives no freshness
+guarantee. Enforce current holder authorization and spending policy
+separately. A passport alone cannot authorize a transfer.
+
 ### Aptos and NEAR deployment support
 
 The Node SDK generates typed Aptos and NEAR deployment pins from the installed

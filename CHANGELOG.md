@@ -1,5 +1,18 @@
 # Changelog
 
+## Node agent 4.0.3
+
+Align AIFP-3 issuer verification and wallet binding with the versioned backend attestation. See [node changes](node/CHANGELOG.md).
+
+## Gate 0.17.2-rc.2 and Python Gate 0.11.3rc2
+
+Quote custom-weight routes in whole billing units. Preserve tier pricing for preset routes.
+
+## Merchant Gate RC
+
+Align @aifinpay/gate 0.17.1 and Python gate 0.11.2 quote authorization and settlement instructions with hosted AIFP-1.
+
+
 Entries record changes and release context at the time they were written.
 They are not current publication, deployment or acceptance evidence. Resolve
 versions from manifests/registries, deployment metadata from

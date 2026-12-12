@@ -99,3 +99,7 @@ AGENT_PRIVATE_KEY=0x...  node test-client.js "autonomous AI commerce"
 ```
 
 See each example's README for detailed setup and environment variables.
+
+## Local interoperability
+
+[Local x402 and AIFP-2 round trip](rc2-local-payment/README.md) uses a throwaway EVM and an independent buyer. It does not activate a network.

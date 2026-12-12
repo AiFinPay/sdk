@@ -69,3 +69,17 @@ export function minRequestsForTier(tier?: string, minBatchUnits: number = MIN_BA
 export function unitPriceUsd(tier?: string): string {
   return (UNIT_PRICE_USD as Record<string, string>)[tier ?? ""] ?? BASE_UNIT_PRICE_USD;
 }
+
+/** Mirrors the hosted challengeSizing calculation for non-preset weights. */
+export function weightedPrice(weight: number): string {
+  if (!Number.isSafeInteger(weight) || weight < 1 || weight > 2_000_000)
+    throw new RangeError("weight must be 1..2000000");
+  const micros = weight * UNIT_PRICE_UNITS.standard;
+  const fraction = String(micros % 1_000_000).padStart(6, "0").replace(/0+$/, "");
+  const whole = Math.floor(micros / 1_000_000);
+  return fraction ? `${whole}.${fraction}` : String(whole);
+}
+
+export function weightedMinimum(weight: number, minimum: number = MIN_BATCH_UNITS): number {
+  return Math.ceil(minimum / (weight * UNIT_PRICE_UNITS.standard));
+}

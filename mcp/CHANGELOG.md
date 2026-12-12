@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.23.1-rc.2
+
+- Declare the test dependency used by the transport fixtures and isolate the allowlist test. No change to payment permissions.
+
 ## 2.23.0 — skills stay in `@aifinpay/skill`
 
 - Stops bundling and serving `@aifinpay/skill`. Agent skills live only in the
