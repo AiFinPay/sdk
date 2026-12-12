@@ -1,3 +1,8 @@
+## 0.11.2 — the 402 asks for `quote_authorization`
+
+- Port of `@aifinpay/gate` 0.17.1: `how_to_pay` includes `quote_authorization`
+  and settles by the quote's `settlement_call`, byte for byte as the Node gate.
+
 ## 0.11.1 — a request the edge counted is not counted again
 
 - Port of `@aifinpay/gate` 0.14.1: a request carrying `AIFP-Edge-Counted: 1` is
