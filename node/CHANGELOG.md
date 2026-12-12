@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.0.3 — Agent Passport compatibility
+
+- Verify the backend's expiring AIFP-3 attestations with deterministic wallet ordering. Keep legacy verification separate.
+- Sign issuance requests locally. Accept holder proofs for wallet challenge requests. Use the configured API ingress for all Passport routes.
+- Align the SDK User-Agent with the package version.
+
 ## 4.0.1 — @aifinpay/deployments is a build-time dependency
 
 - `@aifinpay/deployments` moves from `dependencies` to `devDependencies`. The

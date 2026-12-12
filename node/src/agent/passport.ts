@@ -19,6 +19,7 @@ export type AgentPassportNetwork =
   | "xrplevm"
   | "solana"
   | "near"
+  | "casper"
   | "aptos";
 
 export type AgentPassportChainFamily = "evm" | "solana" | "near" | "aptos" | "casper";
@@ -58,6 +59,8 @@ export interface AgentPassportIdentity {
   version: number;
   created_at: number;
   updated_at: number;
+  /** Signed expiry, in Unix seconds, on vnext.2 attestations. */
+  valid_until?: number;
   wallets: AgentPassportWalletBinding[];
 }
 
@@ -117,7 +120,13 @@ function canonicalize(value: unknown): string {
     .join(",")}}`;
 }
 
+const SERVED_SCHEMA = "aifp3.passport.vnext.2";
+function compareCodeUnits(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 function protectedPayload(passport: AgentPassportIdentity): Record<string, unknown> {
+  const served = passport.schema === SERVED_SCHEMA;
   const wallets = passport.wallets
     .map((w) => ({
       network: w.network,
@@ -129,9 +138,14 @@ function protectedPayload(passport: AgentPassportIdentity): Record<string, unkno
       status: w.status,
       verified_at: w.verified_at == null ? null : Number(w.verified_at),
     }))
-    .sort((a, b) => `${a.network}:${a.address}`.localeCompare(`${b.network}:${b.address}`));
+    .sort((a, b) =>
+      served
+        ? compareCodeUnits(a.network, b.network) || compareCodeUnits(a.address, b.address)
+        : `${a.network}:${a.address}`.localeCompare(`${b.network}:${b.address}`)
+    );
   return {
-    schema: "aifp3.passport.vnext",
+    schema: passport.schema,
+    ...(served ? { valid_until: passport.valid_until } : {}),
     agent_id: passport.agent_id,
     agent_number: Number(passport.agent_number),
     agent_number_display: passport.agent_number_display,
@@ -175,6 +189,8 @@ function validateResolvedIdentity(value: unknown): AgentPassportIdentity {
 async function jsonRequest(url: string, init?: RequestInit, fetchImpl: typeof fetch = fetch): Promise<unknown> {
   const response = await fetchImpl(url, {
     ...init,
+    redirect: "error",
+    cache: "no-store",
     headers: {
       accept: "application/json",
       ...(init?.body ? { "content-type": "application/json" } : {}),
@@ -235,12 +251,19 @@ export function signAgentPassportHolderMessage(privateKeyB64: string, message: s
 }
 
 export async function issueAgentPassport(
-  input: { holder_public_key: string; username?: string; display_name?: string },
+  input: {
+    holder_public_key: string;
+    username?: string;
+    display_name?: string;
+    issued_at?: number;
+    holder_signature?: string;
+  },
   baseUrl = "https://aifinpay.io"
 ): Promise<AgentPassportIdentity> {
-  const body = (await jsonRequest(`${baseUrl.replace(/\/$/, "")}/api/aifp3/passports`, {
+  const { holder_public_key, username, display_name, issued_at, holder_signature } = input;
+  const body = (await jsonRequest(aifinpayApiUrl(baseUrl, "/api/aifp3/passports"), {
     method: "POST",
-    body: JSON.stringify(input),
+    body: JSON.stringify({ holder_public_key, username, display_name, issued_at, holder_signature }),
   })) as Record<string, unknown>;
   return validateResolvedIdentity(body.passport);
 }
@@ -249,22 +272,73 @@ export async function createAgentPassport(
   input: { username?: string; display_name?: string } = {},
   baseUrl = "https://aifinpay.io"
 ): Promise<{ passport: AgentPassportIdentity; holder: AgentPassportHolderKeypair }> {
+  if (input.username !== undefined)
+    throw new AgentPassportError("A username is issuer-assigned", "username_not_self_assignable");
   const holder = generateAgentPassportHolderKeypair();
-  const passport = await issueAgentPassport({ ...input, holder_public_key: holder.public_key_b64 }, baseUrl);
+  const issued_at = Math.floor(Date.now() / 1000);
+  const display_name = input.display_name?.normalize("NFC");
+  const message = [
+    "AiFinPay AIFP-3 Passport Issue",
+    `holder_public_key=${holder.public_key_b64}`,
+    `display_name=${JSON.stringify(display_name ?? null)}`,
+    `issued_at=${issued_at}`,
+  ].join("\n");
+  const passport = await issueAgentPassport(
+    {
+      holder_public_key: holder.public_key_b64,
+      display_name,
+      issued_at,
+      holder_signature: signAgentPassportHolderMessage(holder.private_key_b64, message),
+    },
+    baseUrl
+  );
+  if (passport.holder_public_key !== holder.public_key_b64)
+    throw new AgentPassportError("Unexpected holder in issued passport", "holder_mismatch");
   return { passport, holder };
 }
 
+/** Sign using the immutable id and a normalized address. The wallet proof is a separate step. */
 export async function requestAgentPassportWalletBinding(
   identifier: string,
-  input: { network: AgentPassportNetwork; address: string; wallet_public_key?: string },
-  baseUrl = "https://aifinpay.io"
+  input: {
+    network: AgentPassportNetwork;
+    address: string;
+    wallet_public_key?: string;
+    requested_at?: number;
+    holder_signature?: string;
+  },
+  baseUrl = "https://aifinpay.io",
+  signHolder?: (message: string) => string | Promise<string>
 ): Promise<AgentPassportWalletChallenge> {
   const normalized = normalizeAgentPassportIdentifier(identifier);
+  const { network, wallet_public_key } = input;
+  const address = /^0x[0-9a-f]{40}$/i.test(input.address) ? input.address.toLowerCase() : input.address;
+  let { requested_at, holder_signature } = input;
+  if (signHolder) {
+    if (!AGENT_ID_RE.test(normalized) || /[\r\n]/u.test(network + address))
+      throw new AgentPassportError("Signing a wallet challenge requires an immutable agent id and single-line fields");
+    requested_at = Math.floor(Date.now() / 1000);
+    holder_signature = await signHolder(
+      [
+        "AiFinPay AIFP-3 Wallet Challenge Request",
+        `agent_id=${normalized}`,
+        `network=${network}`,
+        `address=${address}`,
+        `requested_at=${requested_at}`,
+      ].join("\n")
+    );
+  }
   const body = (await jsonRequest(
-    `${baseUrl.replace(/\/$/, "")}/api/aifp3/passports/${encodeURIComponent(normalized)}/wallets/challenge`,
-    { method: "POST", body: JSON.stringify(input) }
+    aifinpayApiUrl(baseUrl, `/api/aifp3/passports/${encodeURIComponent(normalized)}/wallets/challenge`),
+    { method: "POST", body: JSON.stringify({ network, address, wallet_public_key, requested_at, holder_signature }) }
   )) as Record<string, unknown>;
-  return body.challenge as AgentPassportWalletChallenge;
+  const challenge = body.challenge as AgentPassportWalletChallenge;
+  if (
+    signHolder &&
+    (challenge?.agent_id !== normalized || challenge.network !== network || challenge.address !== address)
+  )
+    throw new AgentPassportError("Wallet challenge does not match the signed request", "challenge_mismatch");
+  return challenge;
 }
 
 export async function confirmAgentPassportWalletBinding(
@@ -279,9 +353,19 @@ export async function confirmAgentPassportWalletBinding(
   baseUrl = "https://aifinpay.io"
 ): Promise<AgentPassportIdentity> {
   const normalized = normalizeAgentPassportIdentifier(identifier);
+  const { challenge_id, holder_signature, wallet_signature, wallet_signature_encoding, wallet_public_key } = input;
   const body = (await jsonRequest(
-    `${baseUrl.replace(/\/$/, "")}/api/aifp3/passports/${encodeURIComponent(normalized)}/wallets/confirm`,
-    { method: "POST", body: JSON.stringify(input) }
+    aifinpayApiUrl(baseUrl, `/api/aifp3/passports/${encodeURIComponent(normalized)}/wallets/confirm`),
+    {
+      method: "POST",
+      body: JSON.stringify({
+        challenge_id,
+        holder_signature,
+        wallet_signature,
+        wallet_signature_encoding,
+        wallet_public_key,
+      }),
+    }
   )) as Record<string, unknown>;
   return validateResolvedIdentity(body.passport);
 }
@@ -295,9 +379,29 @@ export function verifyAgentPassportIssuerSignature(
   passport: AgentPassportIdentity,
   trustedIssuerPublicKeyB64: string
 ): boolean {
-  if (passport.integrity_state !== "ok") return false;
-  if (passport.issuer.public_key !== trustedIssuerPublicKeyB64) return false;
   try {
+    if (passport.integrity_state !== "ok" || passport.issuer.public_key !== trustedIssuerPublicKeyB64) return false;
+    if (passport.schema === SERVED_SCHEMA) {
+      const now = Math.floor(Date.now() / 1000);
+      const expiry = passport.valid_until;
+      if (typeof expiry !== "number" || !Number.isSafeInteger(expiry) || expiry <= now || expiry > now + 3600)
+        return false;
+      validateResolvedIdentity(passport);
+      if (![passport.version, passport.created_at, passport.updated_at].every((n) => Number.isSafeInteger(n) && n > 0))
+        return false;
+      if (
+        passport.wallets.some(
+          (w) =>
+            (w.status !== "active" && w.status !== "blocked") ||
+            typeof w.is_primary !== "boolean" ||
+            !Number.isSafeInteger(w.verified_at) ||
+            w.verified_at <= 0
+        )
+      )
+        return false;
+    } else if (passport.schema !== "aifp3.passport.vnext" || passport.valid_until !== undefined) {
+      return false;
+    }
     const canonical = canonicalize(protectedPayload(passport));
     const hashOk =
       createHash("sha256").update(Buffer.from(canonical, "utf8")).digest("hex") === passport.protected_payload_hash;
@@ -307,7 +411,15 @@ export function verifyAgentPassportIssuerSignature(
       format: "der",
       type: "spki",
     });
-    return verify(null, Buffer.from(canonical, "utf8"), key, Buffer.from(passport.issuer.signature, "base64"));
+    const signature = Buffer.from(passport.issuer.signature, "base64");
+    if (
+      key.asymmetricKeyType !== "ed25519" ||
+      signature.length !== 64 ||
+      signature.toString("base64") !== passport.issuer.signature ||
+      key.export({ type: "spki", format: "der" }).toString("base64") !== trustedIssuerPublicKeyB64
+    )
+      return false;
+    return verify(null, Buffer.from(canonical, "utf8"), key, signature);
   } catch {
     return false;
   }
