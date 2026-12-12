@@ -94,6 +94,10 @@ describe("the 402 body", () => {
     expect(quote).toContain('"scope":"prefix"');
     expect(quote).toContain('"requests":4');
     expect(quote).toContain('"payer":');
+    // /v1/quote refuses a body without it (AIFP-401-QUOTE-PAYER).
+    expect(quote).toContain('"quote_authorization":"<signed by the payer wallet>"}');
+    expect(quote).toContain("quote_authorization is {payer, nonce, expires_at, signature}");
+    expect(body.how_to_pay![1]).toContain("settlement_call exactly as returned");
     expect(body.how_to_pay![2]).toContain("Idempotency-Key");
     expect(body.how_to_pay![2]).toMatch(/never pay again/);
   });

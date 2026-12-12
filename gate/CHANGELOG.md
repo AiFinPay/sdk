@@ -1,5 +1,13 @@
 # Changelog
 
+## @aifinpay/gate 0.17.1 — the 402 asks for `quote_authorization`
+
+- `how_to_pay` step 1 includes `quote_authorization` and says what it is;
+  step 2 settles by the quote's `settlement_call`. The text is the hosted
+  402's, word for word. `/v1/quote` refuses a body without
+  `quote_authorization` (`AIFP-401-QUOTE-PAYER`), so a client that followed
+  the old text could not get a price. No API change.
+
 ## @aifinpay/gate 0.18.0 — dependency security overrides
 
 - `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only

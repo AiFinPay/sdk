@@ -6,6 +6,14 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.17.1 / Python gate 0.11.2 — the 402 asks for `quote_authorization`
+
+- `how_to_pay` now shows `quote_authorization` in the `/v1/quote` example and
+  names settlement by the quote's `settlement_call`, word for word as the
+  hosted 402. `/v1/quote` refuses a body without it (`AIFP-401-QUOTE-PAYER`),
+  so a client that followed the old text could not get a price. See
+  [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
 ## Python agent 2.15.0 — Python 3.11 or later
 
 - `aifinpay-agent` 2.15.0 requires Python 3.11 or later; 3.9 and 3.10 are
