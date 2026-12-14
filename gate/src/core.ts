@@ -36,7 +36,7 @@ import { buildChallenge } from "./challenge.js";
 import { licenseHeaders, receiptLicense } from "./license.js";
 import { beforeMark, inspectPath, spelledAsPath } from "./path.js";
 import { patternCovers, scopeCovers } from "./scope.js";
-import { TIER_WEIGHTS, weightForTier } from "./pricing.js";
+import { TIER_WEIGHTS, weightForTier, validWeight, validBatch, weightedMinimum } from "./pricing.js";
 import { classifyAgent, type AgentIdentity } from "./agents.js";
 import { decideOperator, type OperatorDecision } from "./operator-policy.js";
 import type { ResourceRegistry } from "./registry.js";
@@ -267,10 +267,10 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
   if (!Object.hasOwn(TIER_WEIGHTS, tier)) {
     throw new Error(`createGate: tier must be one of ${Object.keys(TIER_WEIGHTS).join(", ")}: ${JSON.stringify(tier)}`);
   }
-  const mountWeight =
-    Number.isInteger(options.weight) && (options.weight as number) > 0
-      ? (options.weight as number)
-      : weightForTier(tier);
+  const mountWeight = options.weight ?? weightForTier(tier);
+  if (!validWeight(mountWeight)) throw new RangeError("weight must be 1..2000000");
+  if (!validBatch(tier, mountWeight, weightedMinimum(mountWeight, options.minBatchUnits)))
+    throw new RangeError("weighted batch outside supported billing units");
   const staticNetwork = typeof options.networkMode === "function" ? null : options.networkMode;
   if (staticNetwork != null && staticNetwork !== "live" && staticNetwork !== "test") {
     throw new Error(`createGate: networkMode must be "live" or "test": ${JSON.stringify(staticNetwork)}`);
@@ -551,6 +551,21 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
     // is derived from is the tier the 402 advertises.
     const effectiveTier: Tier = matched ? ((matched.tier as Tier) ?? tier) : tier;
     const weight = matched ? (matched.unit_weight ?? weightForTier(effectiveTier)) : mountWeight;
+
+    // Invalid live prices are pricing decisions, never store errors.
+    if (
+      matched &&
+      matched.paywall_enabled !== false &&
+      (!validWeight(weight) || !validBatch(effectiveTier, weight, weightedMinimum(weight, options.minBatchUnits)))
+    ) {
+      note({ kind: "pricing_unavailable", resource, weight: 0, detail: "invalid registry pricing" });
+      return refuse(resource, 0, {
+        ok: false,
+        status: 503,
+        headers: { "Content-Type": "application/json", "Cache-Control": NO_STORE, "Retry-After": "30" },
+        body: { error: "AIFP-503-PRICING", detail: "pricing unavailable" },
+      });
+    }
 
     // The scope test runs against the request PATH, not the route pattern —
     // an agent's receipt names a real path, and "/api/lookup/*" is not one.

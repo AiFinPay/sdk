@@ -1,5 +1,9 @@
 # Changelog
 
+## @aifinpay/gate 0.17.3 — custom billing weights
+
+- Discovery and the 402 use the configured billing weight. Custom batches request units at the quote endpoint. See [Custom billing weights](README.md#custom-billing-weights).
+
 ## @aifinpay/gate 0.17.2 — hostedDetect forwards long signature headers and keys the cache on declaration
 
 - `hostedDetect` sends `Signature`, `Signature-Agent` and `Signature-Input`
