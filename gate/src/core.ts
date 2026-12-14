@@ -558,6 +558,7 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
       matched.paywall_enabled !== false &&
       (!validWeight(weight) || !validBatch(effectiveTier, weight, weightedMinimum(weight, options.minBatchUnits)))
     ) {
+      if (await exempted()) return serveExempt(resource, 0);
       note({ kind: "pricing_unavailable", resource, weight: 0, detail: "invalid registry pricing" });
       return refuse(resource, 0, {
         ok: false,

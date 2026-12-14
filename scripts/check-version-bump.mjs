@@ -137,8 +137,7 @@ for (const pkg of PACKAGES) {
     continue;
   }
 
-  // A release candidate of the *same* release is older than that release.
-  // Check the numeric core for these packages with stable x.y.z baselines.
+  // A prerelease of x.y.z sorts below x.y.z, so compare the numeric core against a stable base.
   if (["gate", "python-gate", "mcp"].includes(pkg.dir) && /^\d+\.\d+\.\d+$/.test(before) && now !== before) {
     const next = now.match(/^(\d+)\.(\d+)\.(\d+)(?=$|[-+]|a|b|rc|\.)/)?.slice(1).map(BigInt);
     const previous = before.split(".").map(BigInt);

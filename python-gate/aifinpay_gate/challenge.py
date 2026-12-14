@@ -10,7 +10,9 @@ from decimal import Decimal
 from typing import Any, Dict, Optional
 
 from .about import page_about
-from .pricing import min_requests_for_tier, valid_batch, unit_price_usd, weight_for_tier, weighted_minimum, weighted_price
+from .pricing import (
+    min_requests_for_tier, valid_batch, unit_price_usd, weight_for_tier, weighted_minimum, weighted_price,
+)
 
 DEFAULT_API_BASE = "https://api.aifinpay.io"
 DEFAULT_DETAIL = "Payment Required — prepay a batch of requests and retry with the AIFP-Receipt header"

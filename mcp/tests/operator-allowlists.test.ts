@@ -89,8 +89,7 @@ describe("gateway path mode", () => {
 
 describe("trusted hosts skip the DNS pre-check, and nothing else", () => {
   it("a trusted host skips the resolution branch", async () => {
-    // A system proxy can answer a .invalid URL with a 503. Observe the actual
-    // dispatch without depending on DNS, a proxy or outbound HTTP access.
+    // Mock the transport: a system proxy can answer a .invalid URL with a 503.
     const url = "https://this-host-does-not-exist.invalid/";
     const f = makeSafeFetch({ trustedHosts: ["this-host-does-not-exist.invalid"] });
     const offline = new TypeError("test transport unavailable");
