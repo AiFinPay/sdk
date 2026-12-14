@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.23.1 — isolated tests
+
+- Declare the viem test dependency, mock the transport in the allowlist test and exercise payment history through the public agent package.
+
 ## 2.23.0 — skills stay in `@aifinpay/skill`
 
 - Stops bundling and serving `@aifinpay/skill`. Agent skills live only in the

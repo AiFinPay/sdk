@@ -60,6 +60,7 @@ jobs:
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || 'origin/main' }}
         run: node scripts/check-version-bump.mjs "$BASE_REF"
+      - run: node --test scripts/check-version-bump.test.mjs
 
   node-sdk:
     name: node — @aifinpay/agent (build + test)

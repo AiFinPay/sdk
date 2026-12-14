@@ -38,5 +38,5 @@ From `python-gate/`:
   modules must not import a web framework.
 - Tests use no live network; the reporter's transport is stubbed.
 - Changing shipped files needs a `pyproject.toml` version bump and a
-  `CHANGELOG.md` entry naming the `@aifinpay/gate` version it ports. The root
-  version gate does not cover this package yet, so check it yourself.
+  `CHANGELOG.md` entry naming the `@aifinpay/gate` version it ports. Run
+  `node scripts/check-version-bump.mjs` from the repository root.
