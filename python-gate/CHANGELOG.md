@@ -1,3 +1,18 @@
+## 0.11.3 — custom billing weights
+
+- Port of `@aifinpay/gate` 0.17.3. Custom weights determine the discovery price and the billing units in the 402 quote instructions.
+- `Gate` raises `ValueError` when `weight` is not an integer from 1 to
+  2,000,000, or when the minimum batch of the mount or of a paid `Route`, with
+  `min_batch_units`, is outside the billing units the quote endpoint accepts. A
+  zero, negative or non-integer `weight` used to fall back silently to the
+  tier's weight. `Route` also refuses a weight above 2,000,000.
+- The exported `build_challenge` raises `ValueError` on a `min_requests` that is
+  not an integer, below 1 or over the cap (10,000,000 requests at a tier
+  weight, 100,000,000 billing units at a custom one), on a non-integer or
+  non-positive `min_batch_units`, on a non-integer `weight`, and on a
+  `unit_price` that disagrees with a custom weight. It used to return a 402
+  body with those values.
+
 ## 0.11.2 — the 402 asks for `quote_authorization`
 
 - Port of `@aifinpay/gate` 0.17.1: `how_to_pay` includes `quote_authorization`

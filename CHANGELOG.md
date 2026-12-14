@@ -6,6 +6,10 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.17.3 and Python Gate 0.11.3
+
+- Both gates use billing units for custom weights. See the [Node](gate/README.md#custom-billing-weights) and [Python](python-gate/README.md) guides.
+
 ## @aifinpay/gate 0.17.2 — hostedDetect and long signature headers
 
 - `hostedDetect` forwards signature headers up to 8192 characters and keys its

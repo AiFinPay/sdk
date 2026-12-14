@@ -261,9 +261,14 @@ def test_an_invalid_gate_is_refused_at_construction(kw, message):
         g.Gate(args.pop("merchant_id"), **args)
 
 
-@pytest.mark.parametrize("weight", [0, -1, 2.5, "4"])
-def test_an_unusable_mount_weight_falls_back_to_the_tier_price_not_to_free(weight):
-    r = gate(tier="complex", weight=weight).decide(req())
+@pytest.mark.parametrize("weight", [0, -1, 2.5, "4", True, 2_000_001])
+def test_explicit_invalid_mount_weight_is_rejected_before_serving(weight):
+    with pytest.raises(ValueError, match="weight"):
+        gate(tier="complex", weight=weight, on_store_error="open")
+
+
+def test_absent_mount_weight_still_falls_back_to_the_tier_price_not_to_free():
+    r = gate(tier="complex", weight=None).decide(req())
     assert r.status == 402 and r.body["unit_weight"] == 4
 
 
