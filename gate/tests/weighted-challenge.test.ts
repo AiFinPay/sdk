@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildChallenge, buildDiscoveryDocument } from "../src/index.js";
+import {
+  buildChallenge,
+  buildDiscoveryDocument,
+  createGate,
+  knownAiAgent,
+  MemoryStore,
+  ResourceRegistry,
+} from "../src/index.js";
+import { req } from "./helpers.js";
 
 const route = { merchantId: "mrch_test", resource: "/movies/*", tier: "standard", scope: "prefix" } as const;
 
@@ -36,9 +44,6 @@ describe("non-preset AIFP-1 billing weights", () => {
     expect(() => buildChallenge({ ...route, weight: 2_000_000, minRequests: 51 })).toThrow(/billing units/);
   });
 });
-
-import { createGate, MemoryStore, ResourceRegistry } from "../src/index.js";
-import { req } from "./helpers.js";
 
 describe("weighted configuration parity", () => {
   it("accepts equal decimal strings and rejects inexact, fractional or unpayable batches", () => {
@@ -91,5 +96,30 @@ describe("weighted configuration parity", () => {
     await registry.refresh();
     expect(await gate(req("/movies/a"))).toMatchObject({ ok: false, status: 503, body: { error: "AIFP-503-PRICING" } });
     expect(() => buildDiscoveryDocument(opts)).toThrow(/weight/);
+  });
+
+  it("serves a reader on an invalid registry price and refuses an agent", async () => {
+    const registry = new ResourceRegistry({
+      merchant: {
+        listResources: async () => [
+          { route_pattern: route.resource, tier: "standard", unit_weight: 3_000_000, paywall_enabled: true },
+        ],
+        merchant: async () => ({}),
+      } as never,
+    });
+    await registry.refresh();
+    const gate = createGate({
+      merchantId: route.merchantId,
+      registry,
+      store: new MemoryStore(),
+      shouldCharge: knownAiAgent,
+    });
+    const reader = await gate(req("/movies/a", { "User-Agent": "Mozilla/5.0 (Macintosh) Safari/605.1.15" }));
+    expect(reader).toMatchObject({ ok: true, status: 200, aifp: { mode: "exempt" } });
+    expect(await gate(req("/movies/a", { "User-Agent": "Mozilla/5.0 (compatible; GPTBot/1.2)" }))).toMatchObject({
+      ok: false,
+      status: 503,
+      body: { error: "AIFP-503-PRICING" },
+    });
   });
 });

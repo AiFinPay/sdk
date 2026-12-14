@@ -12,7 +12,8 @@ for (const dir of ["gate", "python-gate", "mcp"]) {
   test(`${dir}: reject unchanged and regressive versions, accept next patch`, (t) => {
     const cwd = mkdtempSync(join(tmpdir(), "version-gate-"));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
-    const git = (...args) => execFileSync("git", ["-c", "user.name=QA", "-c", "user.email=test@example.invalid", ...args], { cwd });
+    const git = (...args) =>
+      execFileSync("git", ["-c", "user.name=QA", "-c", "user.email=test@example.invalid", ...args], { cwd });
     git("init", "-q");
     const python = dir === "python-gate";
     const source = join(cwd, dir, python ? "aifinpay_gate" : "src");
