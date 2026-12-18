@@ -58,7 +58,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `python-gate/` — `aifinpay-gate` (Python port of `@aifinpay/gate`, ASGI/WSGI). Held to the Node gate by `tests/fixtures/parity.json`, regenerated from the built `gate/`.
 - `conformance/` — language-neutral gate vectors and an HTTP runner (`SPEC.md`); drives both the Node and Python gates in CI. Not published.
 - `contract-fixtures/` — backend-generated AIFP-1 402/quote/receipt fixtures (produced in aifinpay-web), replayed by `node/` and `python/` tests. Do not hand-edit; regenerate upstream.
-- `scripts/` — repo-level CI checks (version gate, MCP source cohort, compat checks).
+- `scripts/` — repo-level CI checks (version gate, compat checks).
 - `docs/` — ADRs, architecture, security and review notes.
 - `examples/` — working reference bridges and framework integrations; syntax-checked in CI, not installed.
 - There is no authored root `skills/` mirror; `.agents/skills/` contains local development skills.
@@ -73,7 +73,7 @@ Monorepo of independent packages. Each package owns its own `AGENTS.md`; respect
 - `node/`: run `npm run registry:check` **before** `npm run build`. It verifies `src/generated/*.generated.ts` against the installed `@aifinpay/deployments` package. Never hand-edit generated files; change the `@aifinpay/deployments` inputs or `scripts/generate-*.mjs`, then run `registry:sync`.
 - `node/`: `npm run registry:sync` regenerates the v1.4 EVM/Solana/Aptos/NEAR/Tron deployment tables in `src/generated/` from `@aifinpay/deployments`. `npm run registry:check` verifies them in CI.
 - `deployments/`: run `npm run build` then `npm run registry:build` to refresh `registry/splitter/evm/v1.4/deployments.json` and `registry/splitter/solana/deployments.json` from upstream repos.
-- `mcp-against-source` flow: when changing `node/` in a way that affects `mcp/`, pack the agent (`cd node && npm pack --pack-destination /tmp`), install the tarball into `mcp/` (`npm install --no-save /tmp/aifinpay-agent-*.tgz`), then build and test `mcp/`. CI already runs this; verify locally when touching the Node/MCP boundary.
+- `mcp-against-source` flow: when changing `node/` in a way that affects `mcp/`, pack the agent (`cd node && npm pack --pack-destination /tmp`), install the tarball into `mcp/` (`pnpm add --ignore-scripts /tmp/aifinpay-agent-*.tgz`, then `git checkout -- .` to restore the registry pin), then build and test `mcp/`. CI already runs this; verify locally when touching the Node/MCP boundary.
 - Version gate: changing published files without a version bump fails CI (`node scripts/check-version-bump.mjs`). Bump `package.json` (or `python/pyproject.toml`) and the package/root `CHANGELOG.md` together. After changing a Node package's `version`, run `npm i --package-lock-only --no-audit --no-fund` in that package directory and commit the updated `package-lock.json` in the same change, so its `version` fields match the manifest. In `node/`, `wallet/` and `mcp/`, after changing dependencies, run `pnpm install --lockfile-only` and commit `pnpm-lock.yaml`; pnpm does not read npm's `overrides`, so security pins go in `pnpm-workspace.yaml` (`overrides:`).
 
 ## Security rules

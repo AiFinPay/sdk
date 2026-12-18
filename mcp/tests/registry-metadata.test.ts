@@ -26,7 +26,11 @@ const serverJson = JSON.parse(read("../server.json")) as {
   description: string;
   packages: { version: string; environmentVariables?: { name: string; description: string }[] }[];
 };
-const manifest = JSON.parse(read("../package.json")) as { version: string; mcpName: string };
+const manifest = JSON.parse(read("../package.json")) as {
+  version: string;
+  mcpName: string;
+  dependencies: Record<string, string>;
+};
 const smithery = read("../smithery.yaml");
 
 // Just enough YAML for this file's two lists, without adding a dependency.
@@ -97,6 +101,13 @@ async function registeredTools(): Promise<string[]> {
 }
 
 describe("smithery.yaml and server.json describe this server", () => {
+  it("pins each @aifinpay dependency to one published version and does not ship the skill package", () => {
+    const own = Object.entries(manifest.dependencies).filter(([name]) => name.startsWith("@aifinpay/"));
+    expect(own.map(([name]) => name)).toContain("@aifinpay/agent");
+    expect(own.map(([name]) => name)).not.toContain("@aifinpay/skill");
+    for (const [name, version] of own) expect(version, name).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it("server.json names this package version, so the registry entry cannot fall behind a release", () => {
     expect(serverJson.version).toBe(manifest.version);
     for (const pkg of serverJson.packages) expect(pkg.version).toBe(manifest.version);
