@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "aifinpay-gate"
-version = "0.11.3"
+version = "0.11.4"
 description = "Accept AIFP-1 payments from AI agents in a Python API — ASGI (FastAPI, Starlette) and WSGI (Flask, Django) middleware. Port of @aifinpay/gate."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
-authors = [{ name = "CoinSecurities (SECCO)", email = "contact@aifinpay.io" }]
+authors = [{ name = "AiFinPay", email = "contact@aifinpay.io" }]
 keywords = ["ai-agents", "agent-payments", "http-402", "paywall", "fastapi", "flask", "asgi", "wsgi", "middleware", "aifinpay"]
 classifiers = [
   "Development Status :: 4 - Beta",

@@ -58,15 +58,19 @@ describe("a prepaid batch cannot be overspent under concurrency", () => {
   });
 
   it("a check-then-increment store fails this same harness — which is why the contract is post-increment", async () => {
-    // Deliberately wrong adapter: it reads, yields to the event loop, then
-    // writes. This is what "just use get and set" looks like, and it is the
-    // most natural thing for someone to write against a store whose SDK has no
-    // atomic add.
+    // Deliberately wrong adapter: it reads, waits, then writes. This is what
+    // "just use get and set" looks like, and it is the most natural thing for
+    // someone to write against a store whose SDK has no atomic add.
+    const burst = 20;
     const counters = new Map<string, number>();
+    let reads = 0;
+    let openWindow = () => {};
+    const everyoneHasRead = new Promise<void>((resolve) => (openWindow = resolve));
     const racyStore: GateStore = {
       async incrBy(key, by) {
         const cur = counters.get(key) ?? 0;
-        await new Promise((r) => setImmediate(r)); // the window every request walks through
+        if (++reads === burst) openWindow();
+        await everyoneHasRead; // no write lands before the last read, however slow the machine
         counters.set(key, cur + by);
         return cur + by;
       },
@@ -83,10 +87,10 @@ describe("a prepaid batch cannot be overspent under concurrency", () => {
     const token = await iss.sign({ unit_quota: 5 });
 
     const results = await Promise.all(
-      Array.from({ length: 20 }, () => gate(req("/api/search", { "AIFP-Receipt": token })))
+      Array.from({ length: burst }, () => gate(req("/api/search", { "AIFP-Receipt": token })))
     );
     // 20 calls served against a 5-unit batch: a 300% giveaway, silent, with a
     // 200 on every one of them.
-    expect(results.filter((r) => r.ok).length).toBeGreaterThan(5);
+    expect(results.filter((r) => r.ok).length).toBe(burst);
   });
 });
