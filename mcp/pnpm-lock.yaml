@@ -191,8 +191,8 @@ importers:
   .:
     dependencies:
       '@aifinpay/agent':
-        specifier: 4.0.2
-        version: 4.0.2(typescript@7.0.2)(zod@4.6.7)
+        specifier: 4.0.3
+        version: 4.0.3(typescript@7.0.2)(zod@4.6.7)
       '@aifinpay/analytics':
         specifier: 0.2.1
         version: 0.2.1
@@ -239,8 +239,8 @@ packages:
   '@adraffy/ens-normalize@1.11.1':
     resolution: {integrity: sha512-nhCBV3quEgesuf7c7KYfperqSS14T8bYuvJ8PcLJp6znkZpFc0AuW4qBtr8eKVyPPe/8RSr7sglCWPU5eaxwKQ==}
 
-  '@aifinpay/agent@4.0.2':
-    resolution: {integrity: sha512-00r96NVUYsNNIc+oH+UhNjXpUgBQPBftnRIKaxj+QrXBFtjVor0JXgXRYzJT5CXrWW9QYSYPJNs1NhilaXdCmg==}
+  '@aifinpay/agent@4.0.3':
+    resolution: {integrity: sha512-Rxy+UfM+fb1+Fz8GHiHJ7stKropwlJ6sT/JFBOfCVTHCxmzIcGvkxTLRGJE6PJOGeSATBVnWjAre2SnhmuYBkw==}
     engines: {node: '>=22'}
 
   '@aifinpay/analytics@0.2.1':
@@ -1986,7 +1986,7 @@ snapshots:
 
   '@adraffy/ens-normalize@1.11.1': {}
 
-  '@aifinpay/agent@4.0.2(typescript@7.0.2)(zod@4.6.7)':
+  '@aifinpay/agent@4.0.3(typescript@7.0.2)(zod@4.6.7)':
     dependencies:
       '@aifinpay/wallet': 2.1.2
       '@noble/curves': 2.4.0

@@ -1,3 +1,7 @@
+## 0.11.4 — the package names AiFinPay
+
+- The author is AiFinPay instead of CoinSecurities (SECCO). No code change since 0.11.3, which was not published.
+
 ## 0.11.3 — custom billing weights
 
 - Port of `@aifinpay/gate` 0.17.3. Custom weights determine the discovery price and the billing units in the 402 quote instructions.

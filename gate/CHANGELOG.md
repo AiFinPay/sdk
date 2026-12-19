@@ -1,5 +1,9 @@
 # Changelog
 
+## @aifinpay/gate 0.17.4 — the package names AiFinPay
+
+- `author`, `LICENSE` and the README name AiFinPay instead of CoinSecurities (SECCO). No code change since 0.17.3, which was not published.
+
 ## @aifinpay/gate 0.17.3 — custom billing weights
 
 - Discovery and the 402 use the configured billing weight. Custom batches request units at the quote endpoint. See [Custom billing weights](README.md#custom-billing-weights).

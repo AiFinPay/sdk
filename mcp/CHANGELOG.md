@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.23.2 — agent 4.0.3; the package names AiFinPay
+
+- Installs `@aifinpay/agent` 4.0.3, whose User-Agent names the right version.
+- The author is AiFinPay instead of CoinSecurities (SECCO).
+- `server.json` and `smithery.yaml` carry 2.23.2. 2.23.1 was not published.
+
 ## 2.23.1 — isolated tests
 
 - Declare the viem test dependency, mock the transport in the allowlist test and exercise payment history through the public agent package.
