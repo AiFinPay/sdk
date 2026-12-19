@@ -6,6 +6,11 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.17.4, Python Gate 0.11.4 and MCP 2.23.2 — the packages name AiFinPay
+
+- The author and licence lines name AiFinPay instead of CoinSecurities (SECCO).
+- MCP installs `@aifinpay/agent` 4.0.3. See [MCP changes](mcp/CHANGELOG.md).
+
 ## Gate 0.17.3, Python Gate 0.11.3 and MCP 2.23.1
 
 - Both gates use billing units for custom weights. See the [Node](gate/README.md#custom-billing-weights) and [Python](python-gate/README.md) guides.

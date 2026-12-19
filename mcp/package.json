@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/mcp",
-  "version": "2.23.1",
+  "version": "2.23.2",
   "mcpName": "io.github.daochild/aifinpay",
   "description": "AiFinPay MCP: persistent local agent wallets, owner-configured EVM and Solana payment adapters, durable budgets and receipt recovery.",
   "type": "module",
@@ -63,7 +63,7 @@
     "http-402",
     "non-custodial"
   ],
-  "author": "CoinSecurities (SECCO) <contact@aifinpay.io>",
+  "author": "AiFinPay <contact@aifinpay.io>",
   "license": "MIT",
   "homepage": "https://github.com/AiFinPay/sdk#readme",
   "repository": {
@@ -73,7 +73,7 @@
   },
   "bugs": "https://github.com/AiFinPay/sdk/issues",
   "dependencies": {
-    "@aifinpay/agent": "4.0.2",
+    "@aifinpay/agent": "4.0.3",
     "@aifinpay/analytics": "0.2.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "bs58": "^6.0.0",
