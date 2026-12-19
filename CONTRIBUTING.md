@@ -18,11 +18,10 @@ For Python, install its declared dependencies in a local virtual environment,
 then run `python -m pytest tests -q` from `python/`. Keep the legacy import surface
 working without EVM/Solana extras. Tests never use live RPC or real funds.
 
-Node/MCP boundary changes require an actual packed SDK source cohort. Install
-the packed agent and canonical sibling skill together with `--no-save`, retaining
-the genuine registry lock. Test/build the installed package, not a source alias.
-Source-cohort checks do not prove standalone registry release. Publication needs
-actual dependency publication, lock refresh against that registry and required CI.
+Node/MCP boundary changes must pass against the agent packed from the same commit
+(`AGENTS.md`, `mcp-against-source` flow). Test/build the installed package, not a
+source alias. That run does not prove a registry release: publication needs the
+published dependency, a refreshed `mcp/pnpm-lock.yaml` and required CI.
 
 Generated deployment tables come from installed `@aifinpay/deployments`; change
 the generator/input and regenerate, never hand-edit pins or enablement flags.
