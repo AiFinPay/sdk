@@ -740,7 +740,7 @@ of that cache, or run the decision in front of it.
 - [`@aifinpay/mcp`](https://www.npmjs.com/package/@aifinpay/mcp) — MCP server
   for agents that pay through an MCP host.
 
-MIT © CoinSecurities (SECCO)
+MIT © AiFinPay
 
 ## Agent instructions and route discovery
 
