@@ -6,6 +6,11 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.17.3, Python Gate 0.11.3 and MCP 2.23.1
+
+- Both gates use billing units for custom weights. See the [Node](gate/README.md#custom-billing-weights) and [Python](python-gate/README.md) guides.
+- MCP isolates its transport test and uses the public agent package for history tests. See [MCP changes](mcp/CHANGELOG.md).
+
 ## Node agent 4.0.3 — the User-Agent names the right version
 
 - `@aifinpay/agent` 4.0.3 sets `SDK_VERSION` and the User-Agent to the package

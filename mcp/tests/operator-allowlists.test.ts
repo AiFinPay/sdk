@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { loadConfigFromEnv } from "../src/config.js";
 import { makeSafeFetch } from "../src/safe-fetch.js";
 
@@ -89,11 +89,18 @@ describe("gateway path mode", () => {
 
 describe("trusted hosts skip the DNS pre-check, and nothing else", () => {
   it("a trusted host skips the resolution branch", async () => {
-    // A name that cannot resolve is normally refused with "cannot resolve".
-    // Naming it proves the allowlist is consulted BEFORE that branch: the
-    // request proceeds and fails on the network instead.
+    // Mock the transport: a system proxy can answer a .invalid URL with a 503.
+    const url = "https://this-host-does-not-exist.invalid/";
     const f = makeSafeFetch({ trustedHosts: ["this-host-does-not-exist.invalid"] });
-    await expect(f("https://this-host-does-not-exist.invalid/")).rejects.not.toThrow(/cannot resolve/);
+    const offline = new TypeError("test transport unavailable");
+    const transport = vi.spyOn(globalThis, "fetch").mockRejectedValue(offline);
+    try {
+      await expect(f(url)).rejects.toBe(offline);
+      expect(transport).toHaveBeenCalledTimes(1);
+      expect((transport.mock.calls[0][0] as Request).url).toBe(url);
+    } finally {
+      transport.mockRestore();
+    }
   });
 
   it("an untrusted private host is still refused", async () => {

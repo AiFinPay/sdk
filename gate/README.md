@@ -572,7 +572,7 @@ of a redeploy when we rotate keys).
     "POST https://api.aifinpay.io/v1/quote {\"merchant_id\":\"mrch_acme\",\"resource\":\"/api/search\",\"tier\":\"complex\",\"scope\":\"exact\",\"requests\":10,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://api.aifinpay.io/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
     "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST https://api.aifinpay.io/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
-    "retry this request with header: AIFP-Receipt: <receipt JWT>"
+    "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
   ],
   "no_wallet": "npx @aifinpay/mcp init — creates or selects a local wallet; read instructions_url for supported clients and payment availability. Wallet setup alone does not enable settlement."
 }
@@ -623,6 +623,20 @@ Weight is always price ÷ base price. That equality is what lets one prepaid
 batch be spent across endpoints of different tiers and still drain at each
 endpoint's real rate. Override per route with `unit_weight` when a call is
 genuinely more expensive than its tier.
+
+### Custom billing weights
+
+Set `weight` to a whole number from 1 through 2,000,000. For static
+mounts, repeat that value in `DiscoveryResource.weight`. For dashboard
+routes, pass the same `registry` to `aifpDiscovery` and `aifpGate` so a
+change to `unit_weight` also changes the advertised price.
+
+When the weight differs from the tier preset, send `units` in the
+`POST /v1/quote` body in place of `tier` and `requests`. Keep the merchant,
+resource, scope, payer and signed `quote_authorization`. For example, at
+weight 7 the default minimum requires 6 calls, so request 42 billing units.
+Use whole calls and at most 100,000,000 units per quote. Check the returned
+amount before authorizing settlement.
 
 ### Options worth knowing
 

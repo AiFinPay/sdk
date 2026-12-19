@@ -45,6 +45,7 @@ const profiles = {
   "content-enforce": { ...base, mode: "enforce", charge: "agents", resources: STANDARD },
   "content-shadow": { ...base, mode: "shadow", charge: "agents", resources: STANDARD },
   "api-enforce": { ...base, mode: "enforce", charge: "everyone", resources: STANDARD },
+  "weighted-enforce": { ...base, mode: "enforce", charge: "agents", resources: [{ pattern: PATTERN, tier: "standard", weight: 7 }] },
   "premium-enforce": { ...base, mode: "enforce", charge: "agents", resources: [{ pattern: PATTERN, tier: "premium" }] },
   "complex-enforce": { ...base, mode: "enforce", charge: "agents", resources: [{ pattern: PATTERN, tier: "complex" }] },
   "mixed-enforce": {
@@ -84,6 +85,8 @@ const challengeArgs = (tier, resource = PATTERN, detail) => ({ merchantId: MERCH
 const golden = {
   "challenge.standard": G.buildChallenge(challengeArgs("standard")),
   "challenge.complex": G.buildChallenge(challengeArgs("complex")),
+  "challenge.weighted": G.buildChallenge({ ...challengeArgs("standard"), weight: 7 }),
+  "discovery.weighted": G.buildDiscoveryDocument({ merchantId: MERCHANT, apiBase: API, resources: [{ resource: PATTERN, tier: "standard", weight: 7 }] }),
   "challenge.premium": G.buildChallenge(challengeArgs("premium")),
   "challenge.expired": G.buildChallenge(challengeArgs("standard", PATTERN, G.DETAIL_RECEIPT_EXPIRED)),
   "challenge.exhausted": G.buildChallenge(challengeArgs("standard", PATTERN, G.DETAIL_QUOTA_EXHAUSTED)),
@@ -126,6 +129,9 @@ add("challenge.complex", "must", "complex-enforce", "A complex tier advertises i
 }));
 add("challenge.premium", "must", "premium-enforce", "A premium tier advertises its own price and weight", step(get("gptbot"), {
   ...noOrigin(402), body: { subset: { tier: "premium", unit_weight: 10, unit_price_usd: "0.005", min_requests: 4 } },
+}));
+add("challenge.weighted", "must", "weighted-enforce", "Seven units per call require six calls and a 42-unit quote", step(get("gptbot"), {
+  ...noOrigin(402), body: { subset: { unit_weight: 7, unit_price_usd: "0.0035", min_requests: 6 }, golden: "challenge.weighted" },
 }));
 add("challenge.premium_exact", "parity", "premium-enforce", "The premium 402 equals the reference", step(get("gptbot"), { ...noOrigin(402), body: { golden: "challenge.premium", order: true } }));
 add("challenge.query", "must", "content-enforce", "A query string changes nothing about the 402", step(get("gptbot", `${PAID}?utm_source=x`), { ...noOrigin(402), headers: noStore, body: { subset: { error: "AIFP-402", resource: PATTERN } } }));
@@ -323,6 +329,7 @@ add("discovery.x402", "should", "content-enforce", "The discovery document names
   body: { subset: { protocol: "AIFP-1", merchant_id: MERCHANT, quote_endpoint: `${API}/v1/quote`, pay_endpoint: `${API}/v1/pay` } },
 }));
 add("discovery.x402_query", "should", "content-enforce", "A query string does not lose the discovery document", step(get("gptbot", "/.well-known/x402.json?x=1"), { status: 200, origin: false, body: { subset: { protocol: "AIFP-1" } } }));
+add("discovery.weighted", "must", "weighted-enforce", "Discovery uses the registered weight and gross price", step(get("gptbot", "/.well-known/x402.json"), { status: 200, origin: false, body: { golden: "discovery.weighted" } }));
 add("discovery.x402_tier", "parity", "premium-enforce", "The document prices each resource at its tier", step(get("gptbot", "/.well-known/x402.json"), { status: 200, origin: false, body: { resource_tier: { "/paid/*": "premium" } } }));
 add("discovery.link", "should", "content-enforce", "An HTML page points at the agent documents", step(get("chrome", "/free/a"), served({ link: { contains: "/llms.txt" } })));
 add("discovery.llms", "should", "content-enforce", "/llms.txt is served as markdown", step(get("chrome", "/llms.txt"), { status: 200, headers: { "content-type": { contains: "text/markdown" } } }), { needs: ["llms_txt"] });
