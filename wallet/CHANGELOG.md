@@ -1,21 +1,31 @@
 # @aifinpay/wallet — changelog
 
-## 2.1.2 — encrypted `mcp init` keystore refused by name
+## 2.1.2 — `@noble/*` 2.x; pnpm for development
 
-- `show` and `export` refuse the encrypted keystore `npx @aifinpay/mcp init`
-  writes with the legacy-solana message that points to `@aifinpay/wallet@1`,
-  as they already did for the plaintext one. Before, they stopped with
-  `seedHex required in encrypted keystore`, or with a passphrase-strength
-  error when the passphrase `init` generated had no `-` or `_`.
-  `@aifinpay/wallet@1` opens these keystores from 1.8.1.
+- Depends on `@noble/curves` and `@noble/hashes` `^2.4.0` (was `^1.x`), the
+  same majors `@aifinpay/agent` uses. Derivation is unchanged: addresses,
+  public keys and the keystore format match 2.1.1, held by the vectors pinned
+  in `tests/cli-and-derivation.test.ts`. No API change.
+- Development and CI install from `pnpm-lock.yaml` (`packageManager` pins
+  pnpm); `package-lock.json` is removed. The npm-style
+  `overrides` key is not read by pnpm: the `cross-spawn` fix from 2.1.0 stays
+  in force through the lockfile.
+- Dev toolchain: `eslint` 10.16, `@eslint/js` 10, `prettier` 3.10, `vitest` 5,
+  `globals` 17, `@types/node` 22.
 
-## 2.1.1 — guidance creates MCP-compatible wallets
+## 2.1.1 — guidance creates MCP-compatible wallets; encrypted `mcp init` keystore refused by name
 
 - `.aifinpay/instructions.md`, README, `--help` and the CLI's "no wallet" /
   "command required" hints now say `new --index 0`. A bare `new` creates an
   unindexed keystore that `@aifinpay/mcp` runs at different addresses.
 - `AGENTS.md` no longer claims a bare `npx @aifinpay/wallet` creates or shows a
   wallet: it exits with "command required". No API or keystore change.
+- `show` and `export` refuse the encrypted keystore `npx @aifinpay/mcp init`
+  writes with the legacy-solana message that points to `@aifinpay/wallet@1`,
+  as they already did for the plaintext one. Before, they stopped with
+  `seedHex required in encrypted keystore`, or with a passphrase-strength
+  error when the passphrase `init` generated had no `-` or `_`.
+  `@aifinpay/wallet@1` opens these keystores from 1.8.1.
 
 ## 2.1.0 — dependency security overrides
 

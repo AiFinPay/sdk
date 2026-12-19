@@ -1,8 +1,8 @@
 # AiFinPay × Claude Desktop (MCP)
 
-Zero-code local MCP integration for AiFinPay identity, history, route/deployment inspection and non-signing settlement preparation.
+Zero-code local MCP integration for AiFinPay identity, history, route/deployment inspection, non-signing settlement preparation and `payable_fetch` for AIFP-1 purchases.
 
-The current production MCP server does **not** sign or broadcast payments.
+Only a persistent, funded wallet signs: `payable_fetch` signs and broadcasts locally within the built-in ceiling and the owner's dashboard limits. An ephemeral wallet signs nothing. See [Payment defaults and overrides](../../MCP_CONFIG.md#payment-defaults-and-overrides).
 
 ## Setup
 
@@ -29,38 +29,33 @@ The current production MCP server does **not** sign or broadcast payments.
 
 Do not generate a wallet by printing a private key or paste a secret into the MCP config.
 
-Initialize the local keystore once:
+Initialize an encrypted local keystore once:
 
 ```bash
-npx @aifinpay/mcp init
+AIFINPAY_WALLET_PASSPHRASE='<a long passphrase>' npx @aifinpay/mcp init
+# disposable test wallet only:
+npx @aifinpay/mcp init --plaintext
 ```
 
-Then, in Claude, ask it to call `agent_reload` and `agent_address`.
+Without a passphrase or `--plaintext`, `init` creates nothing. The server needs the same `AIFINPAY_WALLET_PASSPHRASE` in its `env` to open an encrypted keystore.
+
+Then, in Claude, ask it to call `agent_reload`, `agent_address` and `payment_setup_status`.
 
 If no persistent wallet is configured, the MCP server uses an ephemeral process identity. **Do not fund an ephemeral identity.**
 
 ## Verify it loaded
 
-The current production source exposes:
+The tool list is defined by [server.ts](../../mcp/src/server.ts) and described in [MCP_CONFIG.md](../../MCP_CONFIG.md#current-tools). Ask Claude to list the `aifinpay` tools and compare.
 
-- `agent_address`
-- `agent_reload`
-- `agent_quota`
-- `agent_history`
-- `agent_passport_resolve`
-- `settlement_routes`
-- `settlement_invoice`
-- `settlement_solana`
-- `settlement_casper`
-- `deployment_info`
-
-With `AIFINPAY_MODE=dev`, `dev_payment_quote` is also available.
-
-Legacy `payable_fetch`, `agent_call`, `agent_quote`, `pay_with_split`, `quote_split` and `agent_claim_self` are not registered by the current production MCP server.
+Legacy `agent_call`, `agent_quote`, `pay_with_split` and `quote_split` are not registered.
 
 ## First conversation
 
-> **You:** Use `agent_address` to show only the public EVM, Solana and Casper addresses.
+> **You:** Use `agent_address` to show only the public wallet addresses.
+
+Then:
+
+> **You:** Use `payment_setup_status` and tell me the next setup step.
 
 Then:
 
@@ -70,7 +65,7 @@ Then:
 
 > **You:** Use `settlement_routes` to list currently runtime-verified AIFP-1 and AIFP-2 routes.
 
-A result from `settlement_invoice`, `settlement_solana` or `settlement_casper` is a **non-signing invoice**, not evidence that funds moved.
+A result from `settlement_invoice`, `settlement_solana` or `settlement_casper` is a **non-signing invoice**, not evidence that funds moved. Only a `payable_fetch` result with a receipt reports a payment.
 
 ## Other clients
 

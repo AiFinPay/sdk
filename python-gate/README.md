@@ -149,6 +149,11 @@ does not call it, nor does a reader who reads free.
   gateway's matcher; wildcards in the middle (`/backtest/*/bid`) are refused.
 - `tier`: `standard` $0.0005, `complex` $0.002, `premium` $0.005 per call
   (weights 1, 4, 10 billing units). `weight` overrides the units per call.
+  Use an integer from 1 through 2,000,000 or `None` for the preset. Supply
+  the same weight in discovery. For a non-preset weight, the signed
+  `POST /v1/quote` request uses `units` in place of `tier` and `requests`.
+  Multiply the number of whole calls by the weight, up to 100,000,000
+  units. At weight 7 the default minimum is 6 calls, or 42 units.
 - `paywall=False` serves the route free and meters nothing.
 - Paths no route matches pass through untouched.
 

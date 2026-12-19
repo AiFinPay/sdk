@@ -35,7 +35,7 @@ jobs:
     needs: [mcp-server, mcp-against-source]
     runs-on: ubuntu-latest
     steps:
-      - name: Require both source-cohort SDK matrices
+      - name: Require both MCP matrices
         env:
           COHORT_RESULT: ${{ needs.mcp-server.result }}
           SOURCE_RESULT: ${{ needs.mcp-against-source.result }}
@@ -60,6 +60,7 @@ jobs:
         env:
           BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || 'origin/main' }}
         run: node scripts/check-version-bump.mjs "$BASE_REF"
+      - run: node --test scripts/check-version-bump.test.mjs
 
   node-sdk:
     name: node — @aifinpay/agent (build + test)
@@ -74,22 +75,25 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # pnpm version comes from node/package.json `packageManager`.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: node/package.json
+
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: node/package-lock.json
+          cache: pnpm
+          cache-dependency-path: node/pnpm-lock.yaml
 
-      # `npm ci` (not `npm install`) so the lockfile is authoritative and a bad
-      # upstream release cannot silently redden CI with no change on our side.
-      # The lockfile was stale — missing @solana/web3.js and its whole subtree —
-      # and has been regenerated; keep it in sync or this step fails loudly,
-      # which is the point.
+      # --frozen-lockfile so the lockfile is authoritative and a bad upstream
+      # release cannot silently redden CI with no change on our side; a lockfile
+      # out of sync with package.json fails this step loudly, which is the point.
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
 
       - name: Reject high and critical runtime dependency advisories
-        run: npm audit --omit=dev --audit-level=high
+        run: pnpm audit --prod --audit-level high
 
       # Installed canonical npm inputs must reproduce all SDK tables (offline).
       - name: Registry — generated tables match installed canonical registries
@@ -127,17 +131,20 @@ jobs:
         working-directory: wallet
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm version comes from wallet/package.json `packageManager`.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: wallet/package.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: wallet/package-lock.json
+          cache: pnpm
+          cache-dependency-path: wallet/pnpm-lock.yaml
       - name: Install dependencies
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
       - name: Build (tsc)
         run: npm run build
-      # @aifinpay/agent is not installed here, so the live byte-identity test in
-      # tests/wallet.test.ts reports as skipped. Derivation is held to the full
+      # @aifinpay/agent is not installed here. Derivation is held to the full
       # SDK by vectors pinned in tests/cli-and-derivation.test.ts — an agent
       # funded from a drifted address would be unspendable.
       - name: Test (vitest)
@@ -195,6 +202,13 @@ jobs:
           cache-dependency-path: gate/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      # reporting-funnels-independent.test.ts drives the agent's source.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: node/package.json
+      - name: Install the agent package
+        working-directory: node
+        run: pnpm install --frozen-lockfile
       - name: Build (tsc)
         run: npm run build
       - name: Test (vitest)
@@ -234,17 +248,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # pnpm version comes from mcp/package.json `packageManager`.
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+        with:
+          package_json_file: mcp/package.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
       # server.js imports the linked ../mcp build; install that package first.
       - name: Install linked mcp package
         working-directory: mcp
-        run: npm ci --no-audit --no-fund
+        run: pnpm install --frozen-lockfile
       - name: Install dependencies
         working-directory: mcp-http
         run: npm ci --no-audit --no-fund
-      # pretest rebuilds ../mcp (including its bundled skill) before vitest.
+      # pretest rebuilds ../mcp before vitest.
       - name: Test (vitest)
         working-directory: mcp-http
         run: npm test
@@ -261,43 +279,30 @@ jobs:
         working-directory: mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          fetch-depth: 0
-
+          package_json_file: mcp/package.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
-          cache-dependency-path: mcp/package-lock.json
-
-      - name: Checkout reviewed canonical skill source (not a moving branch)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AiFinPay/skill
-          ref: bb5b06fa785a684bebbb1313deef2506bf6c006b
-          path: .ci/skill-source
-
-      - name: Build same-commit agent producer
+          cache: pnpm
+          cache-dependency-path: mcp/pnpm-lock.yaml
+      # agent-history.test.ts reads the agent's source.
+      - name: Install the agent package
         working-directory: node
-        run: |
-          npm ci --no-audit --no-fund
-          npm run build
+        run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Reject high and critical runtime dependency advisories
+        run: pnpm audit --prod --audit-level high
+      - name: Build
+        run: npm run build
+      # One worker: the CLI subprocess tests have a five-second limit.
+      - name: Test (vitest)
+        run: npx vitest run --maxWorkers=1
+      - name: Verify publishable tarball
+        run: npm pack --dry-run
 
-      # Byte-preserving fixed registry bootstrap plus genuine paired source
-      # All installs stay disposable; this cannot authorize publication.
-      - name: Source-cohort integrity guard tests
-        working-directory: .
-        run: node --test scripts/check-mcp-source-cohort.test.mjs
-
-      - name: Build and test genuine packed Node 2.8 + skill 2.10 cohort
-        working-directory: .
-        env:
-          AIFP_COHORT_EVIDENCE: ${{ runner.temp }}/mcp-source-cohort.json
-        run: node scripts/check-mcp-source-cohort.mjs .ci/skill-source
-
-  # Independent packed-package integration matrix also tests the same source
-  # cohort. Neither matrix is standalone registry release evidence until
-  # agent2.8.0 and skill2.10.1 are published and the MCP dependency/lock is refreshed.
   mcp-against-source:
     name: mcp — built against the agent in this commit
     runs-on: ubuntu-latest
@@ -305,38 +310,35 @@ jobs:
       fail-fast: false
       matrix:
         node: [22, 24, 26]
+    defaults:
+      run:
+        working-directory: mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
         with:
-          fetch-depth: 0
+          package_json_file: mcp/package.json
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-
-      - name: Checkout reviewed canonical skill source (not a moving branch)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: AiFinPay/skill
-          ref: bb5b06fa785a684bebbb1313deef2506bf6c006b
-          path: .ci/skill-source
-
-      - name: Build same-commit agent producer
+      - name: Build and pack the agent
         working-directory: node
         run: |
-          npm ci --no-audit --no-fund
+          pnpm install --frozen-lockfile
           npm run build
-
-      # Independent packed-package matrix uses the same strict source guard.
-      # All installs stay disposable; this cannot authorize publication.
-      - name: Source-cohort integrity guard tests
-        working-directory: .
-        run: node --test scripts/check-mcp-source-cohort.test.mjs
-
-      - name: Build and test genuine packed Node 2.8 + skill 2.10 cohort
-        working-directory: .
-        env:
-          AIFP_COHORT_EVIDENCE: ${{ runner.temp }}/mcp-source-cohort.json
-        run: node scripts/check-mcp-source-cohort.mjs .ci/skill-source
+          npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"
+      # The manifest and lock are restored: their registry pin is what ships.
+      - name: Install the packed agent
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm add --ignore-scripts "$RUNNER_TEMP"/aifinpay-agent-*.tgz
+          git checkout -- .
+          diff -r ../node/dist node_modules/@aifinpay/agent/dist
+      - name: Build
+        run: npm run build
+      # One worker: the CLI subprocess tests have a five-second limit.
+      - name: Test (vitest)
+        run: npx vitest run --maxWorkers=1
 
   python-sdk:
     name: python — aifinpay-agent (install + pytest)

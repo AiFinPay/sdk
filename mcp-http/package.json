@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/mcp-http",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "private": true,
   "description": "HTTP/Streamable transport wrapper for @aifinpay/mcp — exposes the AiFinPay MCP server at https://mcp.aifinpay.io/mcp so catalogs (Smithery, mcp.so) that require a public URL can list it.",
   "type": "module",
@@ -34,7 +34,7 @@
   },
   "homepage": "https://aifinpay.io",
   "dependencies": {
-    "@aifinpay/agent": "^3.0.1",
+    "@aifinpay/agent": "^4.0.2",
     "@aifinpay/mcp": "file:../mcp",
     "@modelcontextprotocol/sdk": "^1.32.1",
     "express": "^5.0.0",

@@ -16,12 +16,13 @@ const requireAgent = createRequire(import.meta.resolve("@aifinpay/agent"));
 const { PublicKey, Keypair, Transaction, TransactionInstruction, ComputeBudgetProgram } =
   requireAgent("@solana/web3.js");
 const { keccak256, stringToHex } = requireAgent("viem");
-function fixture(mutation?: string) {
-  const payer = Keypair.fromSeed(new Uint8Array(32).fill(31));
-  const other = Keypair.fromSeed(new Uint8Array(32).fill(32));
+// @solana/web3.js 3.x (the agent's dependency) builds keypairs and signs through WebCrypto, so these are async.
+async function fixture(mutation?: string) {
+  const payer = await Keypair.fromSeed(new Uint8Array(32).fill(31));
+  const other = await Keypair.fromSeed(new Uint8Array(32).fill(32));
   const d = solanaV14Inventory("prod", "mainnet"); // Immutable inventory, not payment authorization.
-  const merchant = Keypair.fromSeed(new Uint8Array(32).fill(33)).publicKey.toBase58();
-  const treasury = Keypair.fromSeed(new Uint8Array(32).fill(34)).publicKey.toBase58();
+  const merchant = (await Keypair.fromSeed(new Uint8Array(32).fill(33))).publicKey.toBase58();
+  const treasury = (await Keypair.fromSeed(new Uint8Array(32).fill(34))).publicKey.toBase58();
   const orderId = "expired-solana-recovery-fixture";
   const quote = {
     payer: payer.publicKey.toBase58(),
@@ -98,12 +99,12 @@ function fixture(mutation?: string) {
     );
   if (mutation === "wrong-signer") {
     tx.feePayer = other.publicKey;
-    tx.sign(payer, other);
-  } else tx.sign(payer);
+    await tx.sign(payer, other);
+  } else await tx.sign(payer);
   const prepared = {
     family: "solana",
-    hash: bs58.encode(tx.signature),
-    serializedTransactionBase64: tx.serialize().toString("base64"),
+    hash: bs58.encode(tx.signature!),
+    serializedTransactionBase64: Buffer.from(await tx.serialize()).toString("base64"),
     network: "mainnet",
     programId: d.programId,
     idlSha256: d.idl.sha256,
@@ -116,14 +117,14 @@ function fixture(mutation?: string) {
   return { call, prepared, d, payer: quote.payer, orderId };
 }
 describe("actual Solana signed-byte recovery guards", () => {
-  it("accepts the original payer-signed expired quote without sending a replacement", () => {
-    const f = fixture();
+  it("accepts the original payer-signed expired quote without sending a replacement", async () => {
+    const f = await fixture();
     expect(() => assertPreparedSolanaV14Recovery(f.call, f.prepared, f.d, f.payer, f.orderId)).not.toThrow();
   });
   it.each(["account", "data", "extra-transfer", "wrong-signer", "network", "hash"])(
     "rejects altered %s evidence",
-    (mutation) => {
-      const f = fixture(mutation);
+    async (mutation) => {
+      const f = await fixture(mutation);
       expect(() => assertPreparedSolanaV14Recovery(f.call, f.prepared, f.d, f.payer, f.orderId)).toThrow();
     }
   );

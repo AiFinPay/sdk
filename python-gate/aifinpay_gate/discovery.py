@@ -4,7 +4,7 @@ it spends a request on a 402. Same document as @aifinpay/gate's."""
 from typing import Any, Dict, Iterable, Mapping, Optional, Union
 
 from .challenge import DEFAULT_API_BASE
-from .pricing import unit_price_usd
+from .pricing import unit_price_usd, weighted_price
 
 DISCOVERY_PATH = "/.well-known/x402.json"
 LLMS_TXT_PATH = "/llms.txt"
@@ -57,7 +57,8 @@ def build_discovery_document(
                 **({"name": r["name"]} if r.get("name") else {}),
                 "tier": r.get("tier") or "standard",
                 "scope": r.get("scope") or "exact",
-                "unit_price_usd": unit_price_usd(r.get("tier") or "standard"),
+                **({"unit_weight": r["weight"]} if r.get("weight") is not None else {}),
+                "unit_price_usd": weighted_price(r["weight"]) if r.get("weight") is not None else unit_price_usd(r.get("tier")),
             }
             for r in resources
         ],

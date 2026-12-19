@@ -180,7 +180,7 @@ Or build this source checkout:
 ```bash
 # From the SDK repository root
 cd node
-npm ci --no-audit --no-fund
+pnpm install --frozen-lockfile
 npm run build
 npm pack
 ```

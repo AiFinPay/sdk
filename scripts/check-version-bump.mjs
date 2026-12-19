@@ -54,11 +54,25 @@ const PACKAGES = [
     published: [/^node\/src\//, /^node\/package\.json$/, /^node\/README\.md$/],
   },
   {
+    name: "@aifinpay/gate",
+    dir: "gate",
+    version: () => JSON.parse(readFileSync("gate/package.json", "utf8")).version,
+    versionAt: (ref) => JSON.parse(gitShow(ref, "gate/package.json")).version,
+    published: [/^gate\/src\//, /^gate\/(package\.json|README\.md)$/],
+  },
+  {
+    name: "aifinpay-gate (PyPI)",
+    dir: "python-gate",
+    version: () => tomlVersion(readFileSync("python-gate/pyproject.toml", "utf8")),
+    versionAt: (ref) => tomlVersion(gitShow(ref, "python-gate/pyproject.toml")),
+    published: [/^python-gate\/aifinpay_gate\//, /^python-gate\/(pyproject\.toml|README\.md)$/],
+  },
+  {
     name: "@aifinpay/mcp",
     dir: "mcp",
     version: () => JSON.parse(readFileSync("mcp/package.json", "utf8")).version,
     versionAt: (ref) => JSON.parse(gitShow(ref, "mcp/package.json")).version,
-    published: [/^mcp\/src\//, /^mcp\/bin\//, /^mcp\/package\.json$/, /^mcp\/README\.md$/],
+    published: [/^mcp\/src\//, /^mcp\/bin\//, /^mcp\/package\.json$/, /^mcp\/(README\.md|smithery\.yaml|server\.json)$/],
   },
   {
     name: "aifinpay-agent (PyPI)",
@@ -123,6 +137,17 @@ for (const pkg of PACKAGES) {
     continue;
   }
 
+  // A prerelease of x.y.z sorts below x.y.z, so compare the numeric core against a stable base.
+  if (["gate", "python-gate", "mcp"].includes(pkg.dir) && /^\d+\.\d+\.\d+$/.test(before) && now !== before) {
+    const next = now.match(/^(\d+)\.(\d+)\.(\d+)(?=$|[-+]|a|b|rc|\.)/)?.slice(1).map(BigInt);
+    const previous = before.split(".").map(BigInt);
+    const diff = next?.findIndex((n, i) => n !== previous[i]);
+    if (!next || diff === -1 || next[diff] < previous[diff]) {
+      failed = true;
+      console.error(`::error::${pkg.name} — expected a release above ${before}, got ${now}`);
+      continue;
+    }
+  }
   if (now === before) {
     failed = true;
     console.error(
