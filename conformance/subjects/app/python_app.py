@@ -38,7 +38,7 @@ except Exception:
 
 gate = Gate(
     merchant,
-    routes=[Route(r["pattern"], r["tier"], paywall=r.get("paywall", True)) for r in profile["resources"]],
+    routes=[Route(r["pattern"], r["tier"], weight=r.get("weight"), paywall=r.get("paywall", True)) for r in profile["resources"]],
     mode=profile["mode"],
     store=RedisStore(redis.Redis(host="127.0.0.1", port=int(env["REDIS_PORT"]))),
     jwks_uri=f"{env['AIFP_API']}/.well-known/jwks.json",

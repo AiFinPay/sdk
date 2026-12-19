@@ -1,5 +1,21 @@
 # Changelog
 
+## @aifinpay/gate 0.17.3 — custom billing weights
+
+- Discovery and the 402 use the configured billing weight. Custom batches request units at the quote endpoint. See [Custom billing weights](README.md#custom-billing-weights).
+- `createGate` throws a `RangeError` when `weight` is not an integer from 1 to
+  2,000,000, or when the minimum batch it gives with `minBatchUnits` is outside
+  the billing units the quote endpoint accepts. A zero, negative or fractional
+  `weight` used to fall back silently to the tier's weight.
+- The exported `buildChallenge` throws a `RangeError` on a `minRequests` that is
+  fractional, below 1 or over the cap (10,000,000 requests at a tier weight,
+  100,000,000 billing units at a custom one), on a fractional or non-positive
+  `minBatchUnits`, and on a `unitPriceUsd` that disagrees with a custom weight.
+  It used to return a 402 body with those values.
+- In registry mode a resource whose weight or batch the gate cannot quote
+  answers an agent 503 `AIFP-503-PRICING`; a reader that `shouldCharge`
+  exempts is still served.
+
 ## @aifinpay/gate 0.17.2 — hostedDetect forwards long signature headers and keys the cache on declaration
 
 - `hostedDetect` sends `Signature`, `Signature-Agent` and `Signature-Input`
