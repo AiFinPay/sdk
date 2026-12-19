@@ -1,0 +1,9 @@
+allowBuilds:
+  '@aifinpay/analytics': true
+minimumReleaseAgeExclude:
+  - '@aifinpay/agent@4.0.2'
+  - '@aifinpay/wallet@2.1.2'
+overrides:
+  ws@>=7.0.0 <7.5.14: ^7.5.14
+  ws@>=8.0.0 <8.23.0: ^8.23.0
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0

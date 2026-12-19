@@ -25,3 +25,21 @@ def min_requests_for_tier(tier: Optional[str], min_batch_units: int = MIN_BATCH_
 
 def unit_price_usd(tier: Optional[str]) -> str:
     return UNIT_PRICE_USD.get(tier or "", BASE_UNIT_PRICE_USD)
+
+
+def weighted_price(weight: int) -> str:
+    """Match the integer micro-USD calculation in the hosted gate."""
+    if type(weight) is not int or not 1 <= weight <= 2_000_000:
+        raise ValueError("weight must be 1..2000000")
+    whole, fraction = divmod(weight * _UNIT_PRICE_UNITS["standard"], 1_000_000)
+    return f"{whole}.{fraction:06}".rstrip("0").rstrip(".")
+
+
+def valid_batch(tier: str, weight: int, requests: int) -> bool:
+    return (type(requests) is int and requests >= 1 and
+            (requests <= 10_000_000 if weight == weight_for_tier(tier) else requests * weight <= 100_000_000))
+
+
+def weighted_minimum(weight: int, minimum: Optional[int]) -> int:
+    micros = weight * _UNIT_PRICE_UNITS["standard"]
+    return ((MIN_BATCH_UNITS if minimum is None else minimum) + micros - 1) // micros

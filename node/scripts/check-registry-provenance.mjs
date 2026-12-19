@@ -13,27 +13,49 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE = "@aifinpay/deployments";
-const ARTIFACTS = [
-  "registry/splitter/evm/v1.4/deployments.json",
-  "registry/splitter/solana/deployments.json",
-];
+const ARTIFACTS = ["registry/splitter/evm/v1.4/deployments.json", "registry/splitter/solana/deployments.json"];
+
+// pnpm v9 lockfile, read narrowly: the importer's declaration of PACKAGE and
+// its package resolution. pnpm 11+ writes one YAML document for its own
+// packageManager pin, then one for the project. Anything else fails closed.
+export function readPnpmLock(text) {
+  const documents = text.split(/^---$/m).filter((document) => document.trim());
+  const found = documents.map(readPnpmLockDocument).filter((lock) => lock.specifier !== undefined);
+  return found.length === 1 ? found[0] : {};
+}
+
+function readPnpmLockDocument(text) {
+  if (!/^lockfileVersion: '9\.0'$/m.test(text)) throw new Error("Unsupported pnpm lockfile version");
+  const escaped = PACKAGE.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  const importers = text.slice(text.indexOf("\nimporters:\n"), text.indexOf("\npackages:\n"));
+  const declarations = [
+    ...importers.matchAll(new RegExp(`^ {6}'${escaped}':\\n {8}specifier: (\\S+)\\n {8}version: (\\S+)$`, "gm")),
+  ];
+  if (declarations.length !== 1) return {};
+  const [, specifier, version] = declarations[0];
+  const resolutions = [
+    ...text.matchAll(
+      new RegExp(`^ {2}'${escaped}@([^']+)':\\n {4}resolution: \\{integrity: (\\S+?)(?:, tarball: (\\S+?))?\\}$`, "gm")
+    ),
+  ].filter((match) => match[1] === version);
+  if (resolutions.length !== 1) return { specifier, version };
+  const [, , integrity, tarball] = resolutions[0];
+  return { specifier, version, integrity, tarball };
+}
 
 export async function checkRegistryProvenance({ root = ROOT, fetchImpl = fetch } = {}) {
   const json = (path) => JSON.parse(readFileSync(path, "utf8"));
   const manifest = json(join(root, "package.json"));
-  const lockfile = json(join(root, "package-lock.json"));
-  const lock = lockfile.packages?.[`node_modules/${PACKAGE}`];
+  const lock = readPnpmLock(readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
   const packageRoot = join(root, "node_modules", PACKAGE);
   const installed = json(join(packageRoot, "package.json"));
   const declared = manifest.dependencies?.[PACKAGE] ?? manifest.devDependencies?.[PACKAGE];
-  const lockedDeclaration =
-    lockfile.packages?.[""]?.dependencies?.[PACKAGE] ?? lockfile.packages?.[""]?.devDependencies?.[PACKAGE];
-  // npm ci checks semver satisfaction before this gate. Preserve the manifest
-  // range; provenance always resolves to the lock's exact installed version.
-  const version = lock?.version;
+  // pnpm install --frozen-lockfile checks semver satisfaction before this gate. Preserve
+  // the manifest range; provenance always resolves to the lock's exact installed version.
+  const version = lock.version;
   if (
     !declared ||
-    declared !== lockedDeclaration ||
+    declared !== lock.specifier ||
     !/^\d+\.\d+\.\d+$/.test(version ?? "") ||
     installed.name !== PACKAGE ||
     installed.version !== version
@@ -41,7 +63,11 @@ export async function checkRegistryProvenance({ root = ROOT, fetchImpl = fetch }
     throw new Error("Deployment manifest declaration, lock and installed version disagree");
   }
   const tarballUrl = `https://registry.npmjs.org/@aifinpay/deployments/-/deployments-${version}.tgz`;
-  if (lock.resolved !== tarballUrl || !/^sha512-[A-Za-z0-9+/]{86}==$/.test(lock.integrity ?? "")) {
+  // pnpm records a tarball only when it differs from the default npm registry.
+  if (
+    (lock.tarball !== undefined && lock.tarball !== tarballUrl) ||
+    !/^sha512-[A-Za-z0-9+/]{86}==$/.test(lock.integrity ?? "")
+  ) {
     throw new Error("Deployment lock must pin the canonical npm tarball and SHA-512 integrity");
   }
   const download = async (url, limit) => {

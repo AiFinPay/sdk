@@ -57,7 +57,7 @@ export async function startControlPlane({ fixtures, operators, uaClasses, jwk, d
     ...(state.profile?.operator_rules ? { operator_rules: state.profile.operator_rules, operator_default: state.profile.operator_default } : {}),
   });
   const registered = () => (state.profile?.resources ?? []).map((r, i) => ({
-    id: `res_${String(i).padStart(12, "0")}`, route_pattern: r.pattern, type: "page", paywall_enabled: r.paywall !== false, tier: r.tier, unit_weight: null, name: null, created_at: "2026-11-06T00:00:00.000Z",
+    id: `res_${String(i).padStart(12, "0")}`, route_pattern: r.pattern, type: "page", paywall_enabled: r.paywall !== false, tier: r.tier, unit_weight: r.weight ?? null, name: null, created_at: "2026-11-06T00:00:00.000Z",
   }));
   const handler = async (req, res) => {
     state.requests++;

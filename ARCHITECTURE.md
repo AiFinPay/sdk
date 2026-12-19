@@ -20,6 +20,8 @@ build orchestrator. Package instructions and lockfiles are authoritative.
 - `mcp/` adapts the public Node SDK to stdio tools. It consumes the published Node
   package; source changes require a packed SDK integration test. Operator config,
   wallet loading, SSRF-safe fetch, and tool dispatch are separate boundaries.
+  Agent skills are not bundled or served here; see
+  [ADR 0009](docs/adr/0009-mcp-does-not-bundle-skill.md).
 - `gate/` implements merchant paywall discovery and receipt access control.
   `python-gate/` is its Python port (ASGI/WSGI middleware); its tests replay
   scenarios recorded from the Node gate.

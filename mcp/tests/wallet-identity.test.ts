@@ -348,21 +348,6 @@ describe("persistent wallet identity", () => {
       // Always listed; without owner limits it only reports the setup status.
       expect(tools).toContain("payable_fetch");
       expect(tools).toContain("payment_setup_status");
-      const resources = await client.listResources();
-      expect(resources.resources.map((resource) => resource.uri)).toContain("aifinpay://skill");
-      const skill = await client.readResource({ uri: "aifinpay://skill" });
-      expect(skill.contents[0]).toMatchObject({
-        uri: "aifinpay://skill",
-        mimeType: "text/markdown",
-      });
-      // The bundled skill must describe the payments this server ships. It used
-      // to say MCP was read-only and payments were "release pending" — this line
-      // asserted exactly that — and agents following it refused to pay.
-      const skillText = String((skill.contents[0] as { text?: string }).text);
-      expect(skillText).toBe(readFileSync(new URL("../skills/SKILL.md", import.meta.url), "utf8"));
-      expect(skillText).toContain("payable_fetch");
-      expect(skillText).toContain("agent_claim_self");
-      expect(skillText).not.toMatch(/not yet released/);
       f.write([{ id: "one", seed_hash: seedB }]);
       const result = await client.callTool({ name: "agent_reload", arguments: {} });
       expect(result.isError).not.toBe(true);

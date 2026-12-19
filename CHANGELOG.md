@@ -6,6 +6,17 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.17.3, Python Gate 0.11.3 and MCP 2.23.1
+
+- Both gates use billing units for custom weights. See the [Node](gate/README.md#custom-billing-weights) and [Python](python-gate/README.md) guides.
+- MCP isolates its transport test and uses the public agent package for history tests. See [MCP changes](mcp/CHANGELOG.md).
+
+## Node agent 4.0.3 — the User-Agent names the right version
+
+- `@aifinpay/agent` 4.0.3 sets `SDK_VERSION` and the User-Agent to the package
+  version; 4.0.2 sent `aifinpay-agent-node/4.0.1`. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
 ## @aifinpay/gate 0.17.2 — hostedDetect and long signature headers
 
 - `hostedDetect` forwards signature headers up to 8192 characters and keys its
@@ -19,6 +30,33 @@ from the corresponding CI or payment artifacts.
   hosted 402. `/v1/quote` refuses a body without it (`AIFP-401-QUOTE-PAYER`),
   so a client that followed the old text could not get a price. See
   [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
+## MCP 2.23.0 — skills stay in `@aifinpay/skill`
+
+- `@aifinpay/mcp` 2.23.0 no longer depends on, bundles, or serves
+  `@aifinpay/skill` (`aifinpay://skill` removed). See
+  [ADR 0009](docs/adr/0009-mcp-does-not-bundle-skill.md) and
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
+## MCP 2.22.0 — agent 4.0.2, skill 2.16.0 and pnpm
+
+- `@aifinpay/mcp` 2.22.0 installs `@aifinpay/agent` 4.0.2 and bundles skill
+  `^2.16.0`, and CI installs it with pnpm from `mcp/pnpm-lock.yaml`. The `ws`
+  and `cross-spawn` security pins live in `mcp/pnpm-workspace.yaml`, which pnpm
+  reads in place of npm's `overrides`. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
+## Wallet 2.1.2 — noble 2.x and pnpm
+
+- `@aifinpay/wallet` moves to `@noble/curves` and `@noble/hashes` 2.x, as
+  `@aifinpay/agent` already is, and CI installs it with pnpm from
+  `wallet/pnpm-lock.yaml`. Derived addresses and keystores are unchanged. See
+  [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
+
+## Node agent 4.0.1 — deployments registry is build-time only
+
+- `@aifinpay/agent` 4.0.1 declares `@aifinpay/deployments` as a dev dependency;
+  CI installs and audits `node/` with pnpm from `node/pnpm-lock.yaml`. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
 
 ## Python agent 2.15.0 — Python 3.11 or later
 

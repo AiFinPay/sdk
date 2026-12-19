@@ -9,18 +9,18 @@ import { fileURLToPath } from "node:url";
 import { inspect } from "node:util";
 import { createCipheriv, createDecipheriv, scryptSync, randomBytes, randomFillSync } from "node:crypto";
 import { deriveWallet, newWallet, walletFromSeed } from "../src";
-import { sha3_256 } from "@noble/hashes/sha3";
-import { secp256k1 } from "@noble/curves/secp256k1";
+import { sha3_256 } from "@noble/hashes/sha3.js";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import nacl from "tweetnacl";
 import bs58 from "bs58";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const SEEDS = ["11".repeat(32), "ab".repeat(32), "0f".repeat(32), "00".repeat(31) + "01"];
 
 describe("key material protection", () => {
   const SEED = "ab".repeat(32);
   const CHAINS = ["evm", "solana", "near", "aptos", "tron"] as const;
   const toHex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+  const fromHex = (h: string) => Uint8Array.from(Buffer.from(h, "hex"));
 
   it("keeps every secret out of JSON, inspect, spread and structuredClone", () => {
     const w = deriveWallet(SEED, { index: 3 });
@@ -44,8 +44,8 @@ describe("key material protection", () => {
     for (const c of CHAINS) expect(w[c].chain).toBe(c);
     const evmKey = w.evm.exportPrivateKey();
     expect(evmKey).toMatch(/^0x[0-9a-f]{64}$/);
-    expect(toHex(secp256k1.getPublicKey(evmKey.slice(2), true))).toBe(w.evm.publicKey);
-    expect(toHex(secp256k1.getPublicKey(w.tron.exportPrivateKey(), true))).toBe(w.tron.publicKey);
+    expect(toHex(secp256k1.getPublicKey(fromHex(evmKey.slice(2)), true))).toBe(w.evm.publicKey);
+    expect(toHex(secp256k1.getPublicKey(fromHex(w.tron.exportPrivateKey()), true))).toBe(w.tron.publicKey);
     expect(bs58.encode(bs58.decode(w.solana.exportPrivateKey()).slice(32))).toBe(w.solana.address);
     for (const c of ["near", "aptos"] as const) {
       const pub = nacl.sign.keyPair.fromSeed(Buffer.from(w[c].exportPrivateKey(), "hex")).publicKey;
@@ -114,36 +114,6 @@ describe("derivation", () => {
     await expect(newWallet(legacy)).rejects.toThrow("removed in @aifinpay/wallet 2.0.0");
     expect(deriveWallet("cd".repeat(32), { mode: "standard" } as never)).toEqual(deriveWallet("cd".repeat(32)));
   });
-});
-
-// @aifinpay/agent is not a dependency of this package, so in CI these report as
-// skipped rather than passing without checking anything. The pinned vectors in
-// cli-and-derivation.test.ts check the same addresses without the SDK.
-const full: {
-  fromSeed: (
-    s: string,
-    options?: { derivationIndex?: number }
-  ) => Promise<{ solanaAddress: string; evmAddress: string }>;
-} | null = await import("@aifinpay/agent").then(
-  (mod) => mod.AiFinPayAgent as never,
-  () => null
-);
-
-describe("backwards-compatible with @aifinpay/agent", () => {
-  for (const seed of SEEDS) {
-    it.skipIf(!full)(`seed ${seed.slice(0, 6)}… keeps the SDK's unindexed EVM address`, async () => {
-      const agent = await full!.fromSeed(seed);
-      expect(deriveWallet(seed).evm.address).toBe(agent.evmAddress);
-    });
-
-    it.skipIf(!full)(`indexed seed ${seed.slice(0, 6)}… matches the full SDK`, async () => {
-      const index = 0;
-      const agent = await full!.fromSeed(seed, { derivationIndex: index });
-      const wallet = deriveWallet(seed, { index });
-      expect(wallet.solana.address).toBe(agent.solanaAddress);
-      expect(wallet.evm.address).toBe(agent.evmAddress);
-    });
-  }
 });
 
 describe("the install stays light", () => {

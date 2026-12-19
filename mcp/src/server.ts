@@ -3,8 +3,6 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
-  ListResourcesRequestSchema,
-  ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { readFileSync } from "node:fs";
 import { payOptions, type McpConfig } from "./config.js";
@@ -163,35 +161,12 @@ export async function createServer(config: McpConfig = {}) {
       name: "@aifinpay/mcp",
       version: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version,
     },
-    { capabilities: { tools: {}, resources: {} }, instructions: INSTRUCTIONS }
+    { capabilities: { tools: {} }, instructions: INSTRUCTIONS }
   );
   // The client names itself at initialize. Logging it is how an unlisted name
   // gets found: the 2026-10-19 Codex payment showed as "Independent" because
   // "codex-mcp-client" was not in the table and nothing said what was sent.
   server.oninitialized = () => log("info", clientFrameworkLine(server.getClientVersion()?.name));
-
-  server.setRequestHandler(ListResourcesRequestSchema, async () => ({
-    resources: [
-      {
-        uri: "aifinpay://skill",
-        name: "AiFinPay skill",
-        mimeType: "text/markdown",
-        description: "Wallet source priority, payment history routes, reconnect behavior and dev testing limits",
-      },
-    ],
-  }));
-  server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    if (request.params.uri !== "aifinpay://skill") throw new Error("Unknown resource");
-    return {
-      contents: [
-        {
-          uri: "aifinpay://skill",
-          mimeType: "text/markdown",
-          text: readFileSync(new URL("../skills/SKILL.md", import.meta.url), "utf8"),
-        },
-      ],
-    };
-  });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [

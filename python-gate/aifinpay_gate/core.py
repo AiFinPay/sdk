@@ -24,7 +24,7 @@ from .identity import VERSION, charge_of
 from .license import license_headers, receipt_license
 from .operator_policy import decide_operator, normalize_operator_policy
 from .path import before_mark, inspect_path, spelled_as_path
-from .pricing import weight_for_tier
+from .pricing import valid_batch, weight_for_tier, weighted_minimum, weighted_price
 from .reporter import GateReporter, GateReporterV2, _context, _utc_now
 from .scope import pattern_covers, scope_covers
 from .stores import MemoryStore
@@ -102,8 +102,8 @@ class Route:
             raise ValueError(f'only a trailing "/*" wildcard is supported: {self.pattern!r}')
         if self.tier not in TIERS:
             raise ValueError(f"tier must be one of {TIERS}: {self.tier!r}")
-        if self.weight is not None and (not isinstance(self.weight, int) or self.weight < 1):
-            raise ValueError("weight must be a positive integer")
+        if self.weight is not None:
+            weighted_price(self.weight)
         if self.methods is not None:
             # A bare string is one method. Iterating it would gate "P", "O",
             # "S", "T", match nothing, and leave a paid route free.
@@ -215,7 +215,9 @@ class Gate:
         self.merchant_id = merchant_id
         self.resource = resource
         self.tier = tier
-        self.mount_weight = weight if isinstance(weight, int) and weight > 0 else weight_for_tier(tier)
+        if weight is not None:
+            weighted_price(weight)
+        self.mount_weight = weight if weight is not None else weight_for_tier(tier)
         # "enforce" (the default, and what every install without a mode has
         # always done) answers 402 / 403 / 503. "shadow" makes exactly the same
         # decision and emits exactly the same event, then serves the request
@@ -228,6 +230,11 @@ class Gate:
         self.key_prefix = key_prefix
         self.api_base = api_base
         self.min_batch_units = min_batch_units
+        prices = ([(tier, self.mount_weight)] if self.routes is None else
+                  [(r.tier, r.weight or weight_for_tier(r.tier)) for r in self.routes if r.paywall])
+        for route_tier, units in prices:
+            if not valid_batch(route_tier, units, weighted_minimum(units, min_batch_units)):
+                raise ValueError("weighted batch outside supported billing units")
         self.replay = replay
         # A caller naming someone other than the payer is refused; a caller naming
         # nobody is served. Anti-accident, not anti-theft: the header is a claim.
@@ -301,8 +308,10 @@ class Gate:
 
     def discovery_resources(self) -> List[Dict[str, Any]]:
         if self.routes is None:
-            return [{"resource": self.resource, "tier": self.tier}] if self.resource else []
-        return [{"resource": r.pattern, "tier": r.tier} for r in self.routes if r.paywall]
+            custom = {"weight": self.mount_weight} if self.mount_weight != weight_for_tier(self.tier) else {}
+            return [{"resource": self.resource, "tier": self.tier, **custom}] if self.resource else []
+        return [{"resource": r.pattern, "tier": r.tier, **({"weight": r.weight} if r.weight is not None else {})}
+                for r in self.routes if r.paywall]
 
     # ── helpers ─────────────────────────────────────────────────────────────
 

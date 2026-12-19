@@ -31,10 +31,11 @@ do not ungate them or bypass runtime verification.
   allowlist); a value that would widen one is refused with a message, never
   clipped. Any new default that can move money needs the same argument.
 - No new runtime deps without justification; keep stdio transport working (`bin/aifinpay-mcp.js`).
-- `skills/` ships in the published files — keep it in sync if tools change.
+- Do not bundle or serve `@aifinpay/skill` here — that lives in the separate
+  AiFinPay/skill package ([ADR 0009](../docs/adr/0009-mcp-does-not-bundle-skill.md)).
 - Tests go in `tests/`; no live network, mock via `src/safe-fetch.ts` patterns.
-- Tests cover behavior and bundled skill consistency, not exact package versions
-  in manifests or documentation. Keep protocol and contract version checks.
+- Tests cover behavior, not exact package versions in manifests or documentation.
+  Keep protocol and contract version checks.
 
 
 ## Runtime and release evidence

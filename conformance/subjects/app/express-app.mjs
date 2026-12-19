@@ -21,8 +21,9 @@ const app = express();
 app.get("/__conformance/flush", async (_req, res) => { await reporter.flush(); res.json({ ok: true }); });
 app.get("/__conformance/flush-traffic", async (_req, res) => { await reporter.flushTraffic(); res.json({ ok: true }); });
 app.use(G.aifpDiscovery({
+  registry,
   merchantId: env.AIFP_MERCHANT_ID, apiBase: env.AIFP_API,
-  resources: profile.resources.filter((r) => r.paywall !== false).map((r) => ({ resource: r.pattern, tier: r.tier, scope: "prefix" })),
+  resources: profile.resources.filter((r) => r.paywall !== false).map((r) => ({ resource: r.pattern, tier: r.tier, scope: "exact" })),
 }));
 app.use(G.aifpGate({
   merchantId: env.AIFP_MERCHANT_ID, registry, apiBase: env.AIFP_API, jwksUri: env.AIFP_JWKS_URI, mode: profile.mode,

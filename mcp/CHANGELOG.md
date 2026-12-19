@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.23.1 — isolated tests
+
+- Declare the viem test dependency, mock the transport in the allowlist test and exercise payment history through the public agent package.
+
+## 2.23.0 — skills stay in `@aifinpay/skill`
+
+- Stops bundling and serving `@aifinpay/skill`. Agent skills live only in the
+  separate `@aifinpay/skill` package; MCP no longer depends on it, no longer
+  copies `skills/SKILL.md`, and no longer exposes `aifinpay://skill`. Decision:
+  [ADR 0009](../docs/adr/0009-mcp-does-not-bundle-skill.md).
+- `server.json` and `smithery.yaml` carry 2.23.0.
+
+## 2.22.0 — agent 4.0.2, skill 2.16.0; pnpm for development
+
+- Installs `@aifinpay/agent` 4.0.2 (was 3.0.1) and bundles `@aifinpay/skill`
+  `^2.16.0` (was `^2.13.0`). Agent 4 supports splitter v1.4 only and moves to
+  `@solana/web3.js` 3 and `@noble/*` 2; its breaking changes are listed in
+  [node/CHANGELOG.md](../node/CHANGELOG.md).
+- Development and CI install from `pnpm-lock.yaml` (`packageManager` pins
+  pnpm); `package-lock.json` is removed. pnpm does not read npm's `overrides`
+  key, so the `ws` and `cross-spawn` security pins moved to
+  `pnpm-workspace.yaml`; without them the lock resolved `ws` 8.21.0, which
+  `pnpm audit --prod` reports as high (GHSA-37g9-w4hg-h9qr). The `jayson`
+  `uuid` pin is dropped: the dependency tree no longer contains `jayson`.
+- `server.json` and `smithery.yaml` carry 2.22.0.
+- The Solana signed-recovery test builds its keypairs and signs through the
+  asynchronous `@solana/web3.js` 3 API. Test only; no runtime change.
+
 ## 2.21.1 — directory `quote_cost` follows the published fee profile
 
 - The read-only directory server's `quote_cost` no longer wraps the legacy
