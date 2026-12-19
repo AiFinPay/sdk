@@ -1,12 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("./check-version-bump.mjs", import.meta.url));
+
+test("every package on the list lives in this repository", () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const dirs = [...readFileSync(script, "utf8").matchAll(/^ {4}dir: "([^"]+)"/gm)].map((m) => m[1]);
+  assert.ok(dirs.length > 0);
+  for (const dir of dirs)
+    assert.ok(["package.json", "pyproject.toml"].some((f) => existsSync(join(root, dir, f))), dir);
+});
 
 for (const dir of ["gate", "python-gate", "mcp"]) {
   test(`${dir}: reject unchanged and regressive versions, accept next patch`, (t) => {
