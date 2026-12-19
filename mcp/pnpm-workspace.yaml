@@ -7,6 +7,3 @@ overrides:
   ws@>=7.0.0 <7.5.14: ^7.5.14
   ws@>=8.0.0 <8.23.0: ^8.23.0
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
-# Tests sign with viem, which only the agent depends on; pnpm hides it otherwise.
-publicHoistPattern:
-  - viem
