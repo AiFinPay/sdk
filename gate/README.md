@@ -638,6 +638,58 @@ weight 7 the default minimum requires 6 calls, so request 42 billing units.
 Use whole calls and at most 100,000,000 units per quote. Check the returned
 amount before authorizing settlement.
 
+### Standard x402 buyers
+
+By default only an AIFP-1 client can pay this gate. Set `standardX402` and any
+x402 v2 client can pay too, without an AiFinPay SDK:
+
+```ts
+aifpGate({
+  merchantId: process.env.AIFP_MERCHANT_ID,
+  resource: "/api/search",
+  tier: "complex",
+  standardX402: {
+    payTo: process.env.X402_PAY_TO, // your own wallet
+    asset: {
+      network: "eip155:<chainId>", // CAIP-2
+      asset: "0x<token contract>", // a 6-decimal USD stablecoin with EIP-3009
+      name: "<token EIP-712 name>",
+      version: "<token EIP-712 version>",
+    },
+    facilitatorUrl: "https://<your x402 facilitator>",
+    facilitatorHeaders: () => ({ Authorization: `Bearer ${process.env.X402_FACILITATOR_KEY}` }), // if it needs one
+    origin: "https://your-site.example",
+  },
+});
+```
+
+What changes, and what does not:
+
+- The 402 gains a `PAYMENT-REQUIRED` header: one call of this resource under
+  the `exact` scheme, at the same per-call price the AIFP-1 body states. The
+  body itself is unchanged.
+- A request with `PAYMENT-SIGNATURE` is checked against that offer, sent to the
+  facilitator's `/verify` and `/settle`, and served only after settlement, with
+  `PAYMENT-RESPONSE`. A header that was already settled buys nothing.
+- The money moves from the buyer to `payTo` directly. AiFinPay is not in the
+  flow, takes no fee on it and issues no receipt: `req.aifp.receipt_id` is
+  `x402:<transaction>`, and every call is a separate payment, not a batch.
+- The facilitator is yours to choose and to trust: the gate serves when it
+  reports `success`. If it does not answer, the caller gets the 402 again.
+- Operator rules, `shouldCharge` and shadow mode apply first, as for any
+  request. An `AIFP-Receipt` on the same request wins.
+- One settled transaction opens one call. The gate remembers it in your store
+  for 30 days, so use a shared store when you run more than one process.
+- Settlement comes before your handler. A buyer has paid and got nothing when
+  your handler then fails, or when the facilitator settles but its answer is
+  lost on the way; the gate cannot tell either from a failure and sends no
+  money back. `refundOnError` does not apply to these calls.
+- `networkMode` is not applied: the option takes whatever token you configure,
+  on a test site too.
+- Refunds and disputes for these payments are between you and the buyer.
+
+Node gate only; the Python gate and the hosted gateway do not have it.
+
 ### Options worth knowing
 
 | Option              | Default       | Why you would change it                                                                                                                                                                                          |

@@ -45,6 +45,15 @@ import type { DiscoveryLinkSetting } from "./discovery-link.js";
 import { chargeOf, GATE_VERSION, linkedSlot, type GateInfo } from "./identity.js";
 import { edgeCounted, HEADER_EDGE_COUNTED, type TrafficOutcome, type TrafficSender } from "./traffic.js";
 import type { PageAbout } from "./about.js";
+import {
+  HEADER_PAYMENT_REQUIRED,
+  HEADER_PAYMENT_RESPONSE,
+  HEADER_PAYMENT_SIGNATURE,
+  paymentRequiredHeader,
+  settleStandardX402,
+  validateStandardX402,
+  type StandardX402Options,
+} from "./standard-x402.js";
 
 export interface GateOptions {
   /** "mrch_…" — must equal the receipt's `aud`, which is what stops a receipt
@@ -91,6 +100,8 @@ export interface GateOptions {
    *  to name an absolute AiFinPay URL — a relative path would send the agent
    *  looking for a quote endpoint on your own server. */
   apiBase?: string;
+  /** Also accept standard x402 v2 buyers: paid per call, straight to `payTo`, with no AiFinPay fee. Off unless set. */
+  standardX402?: StandardX402Options;
   /** Minimum batch the 402 advertises, in 6-dp stable minor units. Default
    *  20000 ($0.02). Set it only to match the server's AIFP_MIN_BATCH_UNITS:
    *  a smaller number is refused at /v1/quote. */
@@ -218,6 +229,7 @@ export const HEADER_MODE = "AIFP-Mode";
 /** On a shadow response the gate would have refused: the status it decided on. */
 export const HEADER_SHADOW_STATUS = "AIFP-Shadow-Status";
 /** On an answer that depends on who asked: a shared cache keyed by URL must not hand it to the next caller. */
+const X402_SEEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const NO_STORE = "private, no-store, max-age=0";
 /** These outrank Cache-Control at the cache they address, so a paid answer must not carry them. */
 export const CDN_CACHE_HEADERS = [
@@ -245,6 +257,9 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
   if (options.reporting && options.onEvent) {
     throw new Error("createGate: select reporting v2 or onEvent; producer dual-send is not supported");
   }
+
+  const standardX402 = options.standardX402;
+  if (standardX402 !== undefined) validateStandardX402(standardX402);
 
   const mode: GateMode = options.mode ?? "enforce";
   // "Shadow" with a capital, "observe", "off": a mode the gate does not know
@@ -426,7 +441,15 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
       return refuse(resource, weight, {
         ok: false,
         status: 402,
-        headers: { "Content-Type": "application/json", "Cache-Control": NO_STORE },
+        headers: {
+          "Content-Type": "application/json",
+          "Cache-Control": NO_STORE,
+          ...(standardX402
+            ? {
+                [HEADER_PAYMENT_REQUIRED]: paymentRequiredHeader(standardX402, String(req.path ?? "/"), weight, detail),
+              }
+            : {}),
+        },
         body: buildChallenge({
           merchantId,
           resource,
@@ -656,7 +679,45 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
 
     // ── 3. No receipt → the 402 that teaches an agent how to pay ──────────
     const token = req.header("AIFP-Receipt");
-    if (!token) return challenge(resource, weight, effectiveTier);
+    if (!token) {
+      const signed = standardX402 && mode === "enforce" ? req.header(HEADER_PAYMENT_SIGNATURE) : undefined;
+      if (!standardX402 || !signed) return challenge(resource, weight, effectiveTier);
+      if (
+        options.allow &&
+        !(await safeAllow(options.allow, { path, resource, weight, agent: agentHeader, receipt_id: null }))
+      ) {
+        return forbid(resource, weight, "blocked by merchant policy");
+      }
+      const paid = await settleStandardX402(standardX402, signed, weight);
+      if (!paid.ok) return challenge(resource, weight, effectiveTier, paid.detail);
+      const receiptId = `x402:${paid.transaction}`;
+      // One settled transaction opens one call, whatever the facilitator answers a second time.
+      try {
+        const seenTimes = await store.incrBy(`${keyPrefix}x402:${paid.transaction.toLowerCase()}`, 1, X402_SEEN_TTL_MS);
+        if (seenTimes !== 1) return challenge(resource, weight, effectiveTier, "x402 payment was already used");
+      } catch (e) {
+        if (onStoreError !== "open") {
+          note({ kind: "meter_error", resource, weight, detail: e instanceof Error ? e.message : String(e) });
+          return challenge(resource, weight, effectiveTier, "x402 payment settled but could not be recorded");
+        }
+      }
+      note({ kind: "serve", resource, weight, agent: paid.payer, receipt_id: receiptId, detail: "x402" });
+      return {
+        ok: true,
+        status: 200,
+        headers: { [HEADER_PAYMENT_RESPONSE]: paid.responseHeader, "Cache-Control": NO_STORE },
+        aifp: {
+          agent: paid.payer,
+          receipt_id: receiptId,
+          resource,
+          weight,
+          unit_quota: weight,
+          used: weight,
+          remaining: 0,
+          mode: "paid",
+        },
+      };
+    }
 
     // ── 4. Verify locally ─────────────────────────────────────────────────
     const v = await verify(token);
@@ -1086,6 +1147,8 @@ async function safeAllow(
  *  default (a refund after the response has gone out is a unit served free). */
 export async function refundUnits(store: GateStore, ctx: AifpContext, keyPrefix = "aifp:"): Promise<void> {
   if (ctx.mode !== "paid" || ctx.weight <= 0) return;
+  // An x402 call spent no counter; its money is not the gate's to return.
+  if (ctx.receipt_id.startsWith("x402:")) return;
   const admission = journalRefunds.get(ctx);
   if (admission) {
     try {
