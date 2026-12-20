@@ -1,5 +1,12 @@
 # Changelog
 
+## @aifinpay/gate 0.18.0 — standard x402 buyers
+
+- New option `standardX402`, off unless set. With it the 402 also carries an x402 v2 `PAYMENT-REQUIRED` header offering one call under the `exact` scheme, and a request with `PAYMENT-SIGNATURE` is verified and settled through the facilitator you name, then served with `PAYMENT-RESPONSE`. See [Standard x402 buyers](README.md#standard-x402-buyers).
+- Such a payment goes straight to your `payTo` wallet. AiFinPay is not in that flow and takes no fee on it; it buys one call, not a batch, and issues no AIFP-1 receipt.
+- Settlement comes before the handler, and one settled transaction opens one call; `allow` is asked before anything is settled.
+- The AIFP-1 body of the 402, receipts and metering are unchanged, and an `AIFP-Receipt` wins over an x402 header on the same request.
+
 ## @aifinpay/gate 0.17.4 — the package names AiFinPay
 
 - `author`, `LICENSE` and the README name AiFinPay instead of CoinSecurities (SECCO). No code change since 0.17.3, which was not published.
