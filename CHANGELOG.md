@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.18.0 — standard x402 buyers
+
+- The Node gate can also accept standard x402 v2 buyers, paid per call straight
+  to the merchant's wallet with no AiFinPay fee. Opt-in; AIFP-1 is unchanged.
+  See [gate/CHANGELOG.md](gate/CHANGELOG.md). The Python gate does not have it.
+
 ## Gate 0.17.4, Python Gate 0.11.4 and MCP 2.23.2 — the packages name AiFinPay
 
 - The author and licence lines name AiFinPay instead of CoinSecurities (SECCO).
