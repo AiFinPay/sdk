@@ -1,5 +1,10 @@
 # Changelog
 
+## @aifinpay/analytics 0.2.2
+
+- Development dependency refresh (TypeScript 7.1, vitest 5, `@types/node` 26);
+  `PACKAGE_VERSION` is 0.2.2. No runtime change.
+
 ## @aifinpay/analytics 0.2.1
 
 - The install id follows `HOME` (`USERPROFILE` on Windows) as it is when

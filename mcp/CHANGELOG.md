@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.23.3 — viem 2.58.15; development tools latest
+
+- `viem` moves to `^2.58.15` (was a 2.58.8 pin); development tools move to
+  the latest majors (vitest 5, TypeScript 7.1.2, `@types/node` 26). Still
+  installs the published `@aifinpay/agent` 4.0.3 and `@aifinpay/analytics`
+  0.2.1. `server.json` and `smithery.yaml` carry 2.23.3.
+
 ## 2.23.2 — agent 4.0.3; the package names AiFinPay
 
 - Installs `@aifinpay/agent` 4.0.3, whose User-Agent names the right version.

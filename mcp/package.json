@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/mcp",
-  "version": "2.23.2",
+  "version": "2.23.3",
   "mcpName": "io.github.daochild/aifinpay",
   "description": "AiFinPay MCP: persistent local agent wallets, owner-configured EVM and Solana payment adapters, durable budgets and receipt recovery.",
   "type": "module",
@@ -75,20 +75,21 @@
   "dependencies": {
     "@aifinpay/agent": "4.0.3",
     "@aifinpay/analytics": "0.2.1",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "bs58": "^6.0.0",
     "tweetnacl": "^1.0.3"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^22.0.0",
-    "eslint": "^10.10.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.14.0",
-    "prettier": "^3.10.1",
-    "typescript": "^7.0.2",
-    "viem": "2.58.8",
-    "vitest": "^4.1.5"
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "typescript-eslint": "^8.77.0",
+    "viem": "^2.58.15",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"

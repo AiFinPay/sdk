@@ -6,6 +6,22 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Dependency refresh — analytics 0.2.2, deployments 2.2.3, gate 0.18.1, wallet 2.1.3, agent 4.0.4, MCP 2.23.3
+
+- Every package installs the latest dependency versions; the only source change
+  is version constants. All suites pass with the same counts as before.
+- `@aifinpay/agent` 4.0.4 moves `@aptos-labs/ts-sdk` to `^8.0.2` (was 7.5.0),
+  `viem` to `^2.58.15` and `@noble/*` to 2.5.x. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+- `@aifinpay/gate` 0.18.1 moves `jose` to `^6.3.1`; tests move to vitest 5.
+  See [gate/CHANGELOG.md](gate/CHANGELOG.md).
+- `@aifinpay/mcp` 2.23.3 moves `viem` to `^2.58.15`; still installs the
+  published `@aifinpay/agent` 4.0.3. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+- `@aifinpay/wallet` 2.1.3 moves `@noble/curves` to `^2.5.2` and
+  `@noble/hashes` to `^2.5.1`. See [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
+- `@aifinpay/analytics` 0.2.2 and `@aifinpay/deployments` 2.2.3 are a
+  development dependency refresh with no runtime change.
+
 ## Gate 0.18.0 — standard x402 buyers
 
 - The Node gate can also accept standard x402 v2 buyers, paid per call straight

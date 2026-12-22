@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.0.4 — dependency refresh: Aptos SDK 8
+
+- `@aptos-labs/ts-sdk` moves to `^8.0.2` (was a 7.5.0 pin), `viem` to
+  `^2.58.15`, `@noble/curves` to `^2.5.2` and `@noble/hashes` to `^2.5.1`;
+  development tools move to the latest majors (vitest 5, TypeScript 7.1,
+  `@types/node` 26). No source change besides `SDK_VERSION`; the suite passes
+  with the same 1167 tests.
+
 ## 4.0.3 — `SDK_VERSION` matches the package
 
 - `SDK_VERSION` and the User-Agent (`aifinpay-agent-node/4.0.3`) match

@@ -1,5 +1,11 @@
 # Changelog
 
+## @aifinpay/gate 0.18.1 — dependency refresh
+
+- `jose` moves to `^6.3.1`; development tools move to the latest majors
+  (vitest 5, the ESLint 10 stack, `@types/node` 26). `GATE_VERSION` is 0.18.1.
+  The 743-test suite is unchanged.
+
 ## @aifinpay/gate 0.18.0 — standard x402 buyers
 
 - New option `standardX402`, off unless set. With it the 402 also carries an x402 v2 `PAYMENT-REQUIRED` header offering one call under the `exact` scheme, and a request with `PAYMENT-SIGNATURE` is verified and settled through the facilitator you name, then served with `PAYMENT-RESPONSE`. See [Standard x402 buyers](README.md#standard-x402-buyers).
