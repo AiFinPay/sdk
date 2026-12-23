@@ -6,6 +6,8 @@
   the latest majors (vitest 5, TypeScript 7.1.2, `@types/node` 26). Still
   installs the published `@aifinpay/agent` 4.0.3 and `@aifinpay/analytics`
   0.2.1. `server.json` and `smithery.yaml` carry 2.23.3.
+- `payable_fetch` returns `headers.location` for a redirect, so an agent sees
+  the paid address a site sends it to. Redirects are still not followed.
 
 ## 2.23.2 — agent 4.0.3; the package names AiFinPay
 
