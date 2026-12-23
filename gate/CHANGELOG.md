@@ -1,5 +1,11 @@
 # Changelog
 
+## @aifinpay/gate 0.18.1 — AIFP-2 fee documentation
+
+- Clarify that the current AIFP-2/x402 fee is 0%, that a future non-zero fee
+  requires a versioned settlement profile, and that it is deducted from the
+  provider price rather than raising what the agent pays.
+
 ## @aifinpay/gate 0.18.0 — standard x402 buyers
 
 - New option `standardX402`, off unless set. With it the 402 also carries an x402 v2 `PAYMENT-REQUIRED` header offering one call under the `exact` scheme, and a request with `PAYMENT-SIGNATURE` is verified and settled through the facilitator you name, then served with `PAYMENT-RESPONSE`. See [Standard x402 buyers](README.md#standard-x402-buyers).

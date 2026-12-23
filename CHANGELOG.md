@@ -6,6 +6,11 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.18.1 — AIFP-2 fee documentation
+
+- Clarify that the provider receives the whole price at the current 0% AIFP-2
+  fee and that a future non-zero fee must use a versioned settlement profile.
+
 ## Gate 0.18.0 — standard x402 buyers
 
 - The Node gate can also accept standard x402 v2 buyers, paid per call straight
