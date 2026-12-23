@@ -6,6 +6,13 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.19.0 — network cost for standard x402 buyers
+
+- `standardX402.gasAmount` lets a facilitator's network cost be stated and paid
+  by the buyer on top of the price.
+- Clarify that the provider receives the whole price at the current 0% AIFP-2
+  fee and that a future non-zero fee must use a versioned settlement profile.
+
 ## Gate 0.18.0 — standard x402 buyers
 
 - The Node gate can also accept standard x402 v2 buyers, paid per call straight
