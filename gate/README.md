@@ -600,10 +600,9 @@ merchant and the protocol.
 | `complex`  |                    $0.002 |                      4 |
 | `premium`  |                    $0.005 |                     10 |
 
-AIFP-2/x402 is a separate route: the provider receives 100% of its
-provider-defined price, while any AiFinPay AIFP-2 fee is payer-side/on-top. The
-current AIFP-2 fee is 0%; a future non-zero fee requires a versioned AIFP-2
-settlement profile and must not reduce the provider amount.
+AIFP-2/x402 is a separate route with a current fee of 0%: the provider receives
+its whole price. A non-zero fee requires a versioned AIFP-2 settlement profile;
+it is deducted from the price and never raises what the agent pays.
 
 > **Which splitter a merchant settles on.** The gross-inclusive model above is
 > what a v1.4 quote settles: the backend publishes the gross and the fee bps,
