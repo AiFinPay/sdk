@@ -602,7 +602,7 @@ merchant and the protocol.
 
 AIFP-2/x402 is a separate route with a current fee of 0%: the provider receives
 its whole price. A non-zero fee requires a versioned AIFP-2 settlement profile;
-it is deducted from the price and never raises what the agent pays.
+it is deducted from the price, and only a stated network cost may come on top.
 
 > **Which splitter a merchant settles on.** The gross-inclusive model above is
 > what a v1.4 quote settles: the backend publishes the gross and the fee bps,
@@ -658,6 +658,7 @@ aifpGate({
     facilitatorUrl: "https://<your x402 facilitator>",
     facilitatorHeaders: () => ({ Authorization: `Bearer ${process.env.X402_FACILITATOR_KEY}` }), // if it needs one
     origin: "https://your-site.example",
+    // gasAmount: "2000", // only if your facilitator charges the buyer for the network cost
   },
 });
 ```
@@ -666,7 +667,8 @@ What changes, and what does not:
 
 - The 402 gains a `PAYMENT-REQUIRED` header: one call of this resource under
   the `exact` scheme, at the same per-call price the AIFP-1 body states. The
-  body itself is unchanged.
+  body itself is unchanged. With `gasAmount` the offer is that price plus the
+  stated network cost, shown in `extra.gasAmount`.
 - A request with `PAYMENT-SIGNATURE` is checked against that offer, sent to the
   facilitator's `/verify` and `/settle`, and served only after settlement, with
   `PAYMENT-RESPONSE`. A header that was already settled buys nothing.

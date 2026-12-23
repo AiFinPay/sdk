@@ -34,6 +34,12 @@ export interface StandardX402Options {
   facilitatorHeaders?: () => Record<string, string> | Promise<Record<string, string>>;
   /** The site's public origin, e.g. "https://example.com"; names the resource in the 402. */
   origin: string;
+  /**
+   * What the buyer pays on top of the price for the network cost, in the token's
+   * base units ("2000" = 0.002). Set it only to the value your facilitator gives
+   * you together with `payTo`; without it the buyer pays the price alone.
+   */
+  gasAmount?: string;
   /** How long a signed payment stays valid. Default 60. */
   maxTimeoutSeconds?: number;
   /** Per facilitator call. Default 10000. */
@@ -48,7 +54,7 @@ export interface X402Requirements {
   amount: string;
   payTo: string;
   maxTimeoutSeconds: number;
-  extra: { name: string; version: string };
+  extra: { name: string; version: string; gasAmount?: string };
 }
 
 export type X402Settlement =
@@ -58,6 +64,8 @@ export type X402Settlement =
 const UNIT_MICROS = 500;
 const MAX_HEADER_BYTES = 16 * 1024;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+/** At most $1: a slip of the decimal point would be charged to every buyer. */
+const GAS_AMOUNT = /^(0|[1-9][0-9]{0,5}|1000000)$/;
 const CAIP2_EVM = /^eip155:[1-9][0-9]{0,17}$/;
 
 export function validateStandardX402(o: StandardX402Options): void {
@@ -86,6 +94,8 @@ export function validateStandardX402(o: StandardX402Options): void {
     if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) fail(`${key} must be an absolute http(s) URL`);
   }
   if (new URL(o.origin).pathname !== "/" || new URL(o.origin).search) fail("origin must have no path or query");
+  if (o.gasAmount !== undefined && !(typeof o.gasAmount === "string" && GAS_AMOUNT.test(o.gasAmount)))
+    fail('gasAmount must be base units as a string, from "0" to "1000000"');
   if (
     o.maxTimeoutSeconds !== undefined &&
     !(Number.isSafeInteger(o.maxTimeoutSeconds) && o.maxTimeoutSeconds >= 10 && o.maxTimeoutSeconds <= 3600)
@@ -95,16 +105,17 @@ export function validateStandardX402(o: StandardX402Options): void {
     fail("timeoutMs must be 100..60000");
 }
 
-/** What one call of `weight` units costs, as the `exact` scheme states it. */
+/** What one call of `weight` units costs, plus any network cost, as the `exact` scheme states it. */
 export function x402Requirements(o: StandardX402Options, weight: number): X402Requirements {
+  const gas = Number(o.gasAmount ?? 0);
   return {
     scheme: "exact",
     network: o.asset.network,
     asset: o.asset.asset,
-    amount: String(weight * UNIT_MICROS),
+    amount: String(weight * UNIT_MICROS + gas),
     payTo: o.payTo,
     maxTimeoutSeconds: o.maxTimeoutSeconds ?? 60,
-    extra: { name: o.asset.name, version: o.asset.version },
+    extra: { name: o.asset.name, version: o.asset.version, ...(gas ? { gasAmount: String(gas) } : {}) },
   };
 }
 

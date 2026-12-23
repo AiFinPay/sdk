@@ -129,6 +129,35 @@ describe("standard x402 buyers", () => {
     expect(unb64(r.headers[HEADER_PAYMENT_REQUIRED]!).accepts[0].amount).toBe("3500");
   });
 
+  it("states the network cost and adds it to the amount, and settles only that amount", async () => {
+    const { calls, fetchImpl } = facilitator();
+    const { gate } = await gateWith({ gasAmount: "2000", fetch: fetchImpl });
+    const r = await gate(req("/api/search"));
+    if (r.ok) throw new Error("expected a 402");
+    const [offer] = unb64(r.headers[HEADER_PAYMENT_REQUIRED]!).accepts;
+    const { gate: plain } = await gateWith({});
+    const p = await plain(req("/api/search"));
+    if (p.ok) throw new Error("expected a 402");
+    const [without] = unb64(p.headers[HEADER_PAYMENT_REQUIRED]!).accepts;
+    expect(Number(offer.amount)).toBe(Number(without.amount) + 2000);
+    expect(offer.extra.gasAmount).toBe("2000");
+    expect(without.extra).toEqual({ name: ASSET.name, version: ASSET.version });
+
+    const short = await gate(
+      req("/api/search", { [HEADER_PAYMENT_SIGNATURE]: await signedFor(gate, { amount: without.amount }) })
+    );
+    expect(short.ok).toBe(false);
+    expect(calls).toHaveLength(0);
+    const paid = await gate(req("/api/search", { [HEADER_PAYMENT_SIGNATURE]: await signedFor(gate) }));
+    expect(paid.ok).toBe(true);
+    expect(calls.map((c) => c.body.paymentRequirements.amount)).toEqual([offer.amount, offer.amount]);
+  });
+
+  it("refuses a network cost that is not a small whole number of base units", async () => {
+    for (const gasAmount of ["", "-1", "0.002", "1000001", "02", 2000 as unknown as string])
+      await expect(gateWith({ gasAmount })).rejects.toThrow(/gasAmount/);
+  });
+
   it("verifies, settles, then serves; the facilitator sees this resource's own requirements", async () => {
     const f = facilitator();
     const { gate, events } = await gateWith({
