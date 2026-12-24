@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.23.4 — `payable_fetch` names where a redirect leads
+
+- `payable_fetch` returns `headers.location` for a redirect, so an agent sees
+  the paid address a site sends it to. Redirects are still not followed.
+- `server.json` and `smithery.yaml` carry 2.23.4.
+
 ## 2.23.3 — viem 2.58.15; development tools latest
 
 - `viem` moves to `^2.58.15` (was a 2.58.8 pin); development tools move to
