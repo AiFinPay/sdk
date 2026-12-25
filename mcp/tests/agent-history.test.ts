@@ -32,6 +32,8 @@ const passportBackend = (calls: string[], history: () => Response) =>
 
 for (const implementation of ["MCP", "SDK"])
   describe(`${implementation} payment history`, () => {
+    // The published agent predates /v1/passports; node/tests/agent-history-passport.test.ts covers the SDK.
+    const passportIt = it.skipIf(implementation === "SDK");
     async function run(args: any, fetchImpl: typeof fetch) {
       if (implementation === "SDK") return getAgentHistory({ ...args, baseUrl: "https://api.aifinpay.io", fetchImpl });
       const result = await runAgentHistory(
@@ -59,7 +61,7 @@ for (const implementation of ["MCP", "SDK"])
       expect(result.items[0].total_amount).toBe((2n ** 255n).toString());
       expect(result.next_offset).toBe(6);
     });
-    it("resolves a passport through its verified token first, without the API host double-prefix", async () => {
+    passportIt("resolves a passport through its verified token first, without the API host double-prefix", async () => {
       const calls: string[] = [];
       vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
       try {
@@ -75,7 +77,7 @@ for (const implementation of ["MCP", "SDK"])
         vi.useRealTimers();
       }
     });
-    it("refuses an address that is not the passport's wallet before fetching history", async () => {
+    passportIt("refuses an address that is not the passport's wallet before fetching history", async () => {
       const calls: string[] = [];
       vi.useFakeTimers({ now: NOW * 1000, toFake: ["Date"] });
       try {
