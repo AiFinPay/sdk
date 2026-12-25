@@ -1,3 +1,45 @@
+## 2.16.0 — Agent Passport client for `/v1/passports`
+
+Added `aifinpay.passport`, the Python client for the backend's `/v1/passports`
+routes, at parity with `@aifinpay/agent` 4.1.0 and replaying the same contract
+fixture (`contract-fixtures/passport/`). It needs only the base dependencies,
+so it also works on the `legacy` install. Nothing was removed: this package had
+no earlier passport helpers.
+
+Added, exported from `aifinpay`:
+
+- `AgentPassportError` (`code`, `status`, `reason`), a subclass of
+  `AiFinPayError`.
+- `verify_agent_passport_token`, `resolve_agent_passport`,
+  `find_agent_passport_by_wallet`.
+- `issue_agent_passport`, `get_agent_passport`, `get_agent_passport_addresses`,
+  `update_agent_passport`, `get_agent_passport_token`,
+  `list_agent_passport_events`.
+- `bind_agent_passport_wallet`, `revoke_agent_passport_wallet`,
+  `rotate_agent_passport_holder_key`.
+- `report_agent_passport_device`, `list_agent_passport_devices`,
+  `validate_agent_passport_device_manifest`,
+  `minimal_agent_passport_device_manifest`, `agent_passport_device_id_hash`.
+- `normalize_agent_passport_identifier`, `normalize_agent_passport_wallet`,
+  `generate_agent_passport_holder_keypair`,
+  `sign_agent_passport_holder_message`, `agent_passport_request_signature`,
+  `agent_passport_issue_message`, `agent_passport_bind_wallet_message`,
+  `agent_passport_rotate_key_message`.
+
+Behaviour:
+
+- A passport token is verified against the JWKS of the configured issuer
+  (`<base_url>/.well-known/jwks.json`, default `https://api.aifinpay.io`, the
+  receipt issuer) or a `jwks` passed in; no issuer key is pinned. A resolved
+  public view is returned only when it agrees with its verified token.
+- Before the holder key or `sign_wallet` signs a challenge, the client rebuilds
+  the message from its own inputs and refuses any other text.
+- Signed requests carry `AIFP-Passport-Signature` over the exact body bytes
+  sent, with a fresh nonce per request.
+- The receipt check of the paid-fetch flow refuses a passport token, and the
+  passport verifier refuses a receipt; tests prove both with the backend's
+  fixtures.
+
 ## 2.15.0 — Python 3.11 or later
 
 - `requires-python` is `>=3.11`, the oldest Python release still supported

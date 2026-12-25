@@ -276,6 +276,64 @@ signature = agent.sign_dashboard_claim(challenge)
 and refuses any other text. The owner then sees the agent's balance, payments
 and receipts.
 
+## Agent Passport
+
+The client for the backend's `/v1/passports` routes, described in the backend's
+`docs/api/agent-passport.md`. The backend serves them only while its passport
+flag is on; elsewhere they answer `404`, which surfaces as an
+`AgentPassportError`. It needs only the base dependencies, so it also works on
+the `legacy` install.
+
+```python
+from aifinpay import (
+    bind_agent_passport_wallet,
+    generate_agent_passport_holder_keypair,
+    issue_agent_passport,
+    resolve_agent_passport,
+)
+
+holder = generate_agent_passport_holder_keypair()  # keep private_key_b64 secret
+me = issue_agent_passport(holder, display_name="Weather Bot")
+auth = {"agent_id": me["agent_id"], "holder_private_key": holder["private_key_b64"]}
+bind_agent_passport_wallet(
+    auth,
+    chain_family="evm",
+    address="0x…",
+    sign_wallet=my_eip191_signer,  # your wallet signs; the SDK never sees its key
+)
+result = resolve_agent_passport("@weather-bot")  # {"view", "claims", "verified"}
+```
+
+- Trust: `passport_token` is verified against the JWKS of the configured
+  issuer, `<base_url>/.well-known/jwks.json` (default `https://api.aifinpay.io`),
+  or against a `jwks` you pass; no issuer key is pinned in the SDK. Only
+  `EdDSA`, header `typ` `aifp-passport+jwt`, a `kid` in the key set, `iss`
+  equal to `base_url`, `typ_aifp` `passport`, a lifetime of at most 600 s and
+  an `agt_` subject are accepted. `resolve_agent_passport` returns the public
+  view only when every field it shares with the token agrees
+  (`passport_view_mismatch` otherwise), unless called with `verify=False`,
+  which marks the result `"verified": False`.
+- Challenges: before the holder key or `sign_wallet` signs, the client rebuilds
+  the issue, bind or rotate message from its own inputs and the server's nonce
+  and expiry, and refuses anything else (`challenge_message_unexpected`).
+- Requests to `/v1/passports/me…` carry `AIFP-Passport-Signature`, signed by
+  the holder key over the exact body bytes sent, with a fresh nonce each time.
+- Wallet signatures: EIP-191 hex for `evm`; Ed25519 in base58 for `solana` and
+  `near` (with `wallet_public_key` `ed25519:<base58>`), in hex for `aptos`
+  (with the 32-byte hex key) and `casper`, unless `wallet_signature_encoding`
+  names another.
+- Devices: `minimal_agent_passport_device_manifest()` reports platform,
+  architecture and SDK version only; `agent_passport_device_id_hash(raw_id)`
+  hashes a hardware identifier before it is put in a manifest.
+- Every function takes `base_url`, `session` (anything with requests'
+  `request(method, url, **kwargs)`) and `now` (a callable returning Unix
+  seconds) as keyword arguments.
+- Errors: one `AgentPassportError` with `code` (the backend's `error`, or
+  `challenge_message_unexpected`, `passport_token_invalid` with `reason`,
+  `passport_view_mismatch`, `invalid_argument`, `invalid_response`,
+  `network_error`) and `status` (HTTP status, or `0`). It never carries the
+  response body, a token or a signature.
+
 ## Loading an existing keypair
 
 ```python

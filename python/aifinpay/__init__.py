@@ -52,6 +52,36 @@ from .facilitators import (
     PayOptions,
 )
 
+# Agent Passport: needs only the base dependencies, so it stays importable on the legacy install.
+from .passport import (
+    AgentPassportError,
+    agent_passport_bind_wallet_message,
+    agent_passport_device_id_hash,
+    agent_passport_issue_message,
+    agent_passport_request_signature,
+    agent_passport_rotate_key_message,
+    bind_agent_passport_wallet,
+    find_agent_passport_by_wallet,
+    generate_agent_passport_holder_keypair,
+    get_agent_passport,
+    get_agent_passport_addresses,
+    get_agent_passport_token,
+    issue_agent_passport,
+    list_agent_passport_devices,
+    list_agent_passport_events,
+    minimal_agent_passport_device_manifest,
+    normalize_agent_passport_identifier,
+    normalize_agent_passport_wallet,
+    report_agent_passport_device,
+    resolve_agent_passport,
+    revoke_agent_passport_wallet,
+    rotate_agent_passport_holder_key,
+    sign_agent_passport_holder_message,
+    update_agent_passport,
+    validate_agent_passport_device_manifest,
+    verify_agent_passport_token,
+)
+
 
 # Phase 1+ unified surface — at parity with @aifinpay/agent JS SDK.
 # Lazy import so installs without the EVM/Solana extras keep working with
@@ -154,4 +184,31 @@ __all__ = [
     "bridge_quote",
     "bridge_execute",
     "bridge_wait_for_arrival",
+    # Agent Passport
+    "AgentPassportError",
+    "agent_passport_bind_wallet_message",
+    "agent_passport_device_id_hash",
+    "agent_passport_issue_message",
+    "agent_passport_request_signature",
+    "agent_passport_rotate_key_message",
+    "bind_agent_passport_wallet",
+    "find_agent_passport_by_wallet",
+    "generate_agent_passport_holder_keypair",
+    "get_agent_passport",
+    "get_agent_passport_addresses",
+    "get_agent_passport_token",
+    "issue_agent_passport",
+    "list_agent_passport_devices",
+    "list_agent_passport_events",
+    "minimal_agent_passport_device_manifest",
+    "normalize_agent_passport_identifier",
+    "normalize_agent_passport_wallet",
+    "report_agent_passport_device",
+    "resolve_agent_passport",
+    "revoke_agent_passport_wallet",
+    "rotate_agent_passport_holder_key",
+    "sign_agent_passport_holder_message",
+    "update_agent_passport",
+    "validate_agent_passport_device_manifest",
+    "verify_agent_passport_token",
 ]
