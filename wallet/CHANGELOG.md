@@ -1,5 +1,12 @@
 # @aifinpay/wallet — changelog
 
+## 2.1.3 — @noble/* 2.5.x
+
+- `@noble/curves` `^2.5.2` and `@noble/hashes` `^2.5.1` (was `^2.4.0`);
+  development tools move to the latest majors (TypeScript 7.1, vitest 5,
+  `@types/node` 26). Derivation is unchanged: the vectors pinned in
+  `tests/cli-and-derivation.test.ts` pass unchanged.
+
 ## 2.1.2 — `@noble/*` 2.x; pnpm for development
 
 - Depends on `@noble/curves` and `@noble/hashes` `^2.4.0` (was `^1.x`), the

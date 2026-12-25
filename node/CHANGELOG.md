@@ -57,6 +57,20 @@ Tests replay the backend's contract fixture
 (`contract-fixtures/passport/`) and prove that a passport token is never
 accepted as a payment receipt, nor a receipt as a passport token.
 
+## 4.0.4 — dependency refresh: Aptos SDK 8
+
+- `@aptos-labs/ts-sdk` moves to `^8.0.2` (was a 7.5.0 pin), `viem` to
+  `^2.58.15`, `@noble/curves` to `^2.5.2` and `@noble/hashes` to `^2.5.1`;
+  development tools move to the latest majors (vitest 5, TypeScript 7.1,
+  `@types/node` 26). No source change besides `SDK_VERSION`; the suite passes
+  with the same 1167 tests.
+
+## 4.0.3 — `SDK_VERSION` matches the package
+
+- `SDK_VERSION` and the User-Agent (`aifinpay-agent-node/4.0.3`) match
+  `package.json` again. 4.0.2 (`@aifinpay/wallet` 2.1.2) shipped with
+  `SDK_VERSION` `4.0.1`, so it sent `aifinpay-agent-node/4.0.1`.
+
 ## 4.0.1 — @aifinpay/deployments is a build-time dependency
 
 - `@aifinpay/deployments` moves from `dependencies` to `devDependencies`. The

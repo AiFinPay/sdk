@@ -258,8 +258,9 @@ app.use("/articles", aifpGate({ merchantId, registry, shouldCharge }));
   an outage does not cost every visitor the timeout. The first call after the
   pause decides whether it resumes.
 - **It caches.** An answer is reused for the same address, User-Agent and
-  forwarded headers (`Signature`, `Signature-Agent` and `Signature-Input` only
-  as present or absent; `AIFP-Edge-Signal` only by its `vb`, `cat` and `score`)
+  forwarded headers (`Signature` and `Signature-Agent` only as present or
+  absent, `Signature-Input` only by whether it declares an agent;
+  `AIFP-Edge-Signal` only by its `vb`, `cat` and `score`)
   for the time the service allows, in memory, at most `cacheMax` (10000) entries.
 - **What leaves your server:** the visitor's address, User-Agent, the request
   method, the path without its query and the headers in `DETECT_HEADERS`.
@@ -568,10 +569,10 @@ of a redeploy when we rotate keys).
   "no_minimum_fee": true,
   "settlement_terms_from": "POST https://api.aifinpay.io/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
   "how_to_pay": [
-    "POST https://api.aifinpay.io/v1/quote {\"merchant_id\":\"mrch_acme\",\"resource\":\"/api/search\",\"tier\":\"complex\",\"scope\":\"exact\",\"requests\":10,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST https://api.aifinpay.io/v1/quote {\"merchant_id\":\"mrch_acme\",\"resource\":\"/api/search\",\"tier\":\"complex\",\"scope\":\"exact\",\"requests\":10,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in https://api.aifinpay.io/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST https://api.aifinpay.io/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
-    "retry this request with header: AIFP-Receipt: <receipt JWT>"
+    "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
   ],
   "no_wallet": "npx @aifinpay/mcp init — creates or selects a local wallet; read instructions_url for supported clients and payment availability. Wallet setup alone does not enable settlement."
 }
@@ -622,6 +623,72 @@ Weight is always price ÷ base price. That equality is what lets one prepaid
 batch be spent across endpoints of different tiers and still drain at each
 endpoint's real rate. Override per route with `unit_weight` when a call is
 genuinely more expensive than its tier.
+
+### Custom billing weights
+
+Set `weight` to a whole number from 1 through 2,000,000. For static
+mounts, repeat that value in `DiscoveryResource.weight`. For dashboard
+routes, pass the same `registry` to `aifpDiscovery` and `aifpGate` so a
+change to `unit_weight` also changes the advertised price.
+
+When the weight differs from the tier preset, send `units` in the
+`POST /v1/quote` body in place of `tier` and `requests`. Keep the merchant,
+resource, scope, payer and signed `quote_authorization`. For example, at
+weight 7 the default minimum requires 6 calls, so request 42 billing units.
+Use whole calls and at most 100,000,000 units per quote. Check the returned
+amount before authorizing settlement.
+
+### Standard x402 buyers
+
+By default only an AIFP-1 client can pay this gate. Set `standardX402` and any
+x402 v2 client can pay too, without an AiFinPay SDK:
+
+```ts
+aifpGate({
+  merchantId: process.env.AIFP_MERCHANT_ID,
+  resource: "/api/search",
+  tier: "complex",
+  standardX402: {
+    payTo: process.env.X402_PAY_TO, // your own wallet
+    asset: {
+      network: "eip155:<chainId>", // CAIP-2
+      asset: "0x<token contract>", // a 6-decimal USD stablecoin with EIP-3009
+      name: "<token EIP-712 name>",
+      version: "<token EIP-712 version>",
+    },
+    facilitatorUrl: "https://<your x402 facilitator>",
+    facilitatorHeaders: () => ({ Authorization: `Bearer ${process.env.X402_FACILITATOR_KEY}` }), // if it needs one
+    origin: "https://your-site.example",
+  },
+});
+```
+
+What changes, and what does not:
+
+- The 402 gains a `PAYMENT-REQUIRED` header: one call of this resource under
+  the `exact` scheme, at the same per-call price the AIFP-1 body states. The
+  body itself is unchanged.
+- A request with `PAYMENT-SIGNATURE` is checked against that offer, sent to the
+  facilitator's `/verify` and `/settle`, and served only after settlement, with
+  `PAYMENT-RESPONSE`. A header that was already settled buys nothing.
+- The money moves from the buyer to `payTo` directly. AiFinPay is not in the
+  flow, takes no fee on it and issues no receipt: `req.aifp.receipt_id` is
+  `x402:<transaction>`, and every call is a separate payment, not a batch.
+- The facilitator is yours to choose and to trust: the gate serves when it
+  reports `success`. If it does not answer, the caller gets the 402 again.
+- Operator rules, `shouldCharge` and shadow mode apply first, as for any
+  request. An `AIFP-Receipt` on the same request wins.
+- One settled transaction opens one call. The gate remembers it in your store
+  for 30 days, so use a shared store when you run more than one process.
+- Settlement comes before your handler. A buyer has paid and got nothing when
+  your handler then fails, or when the facilitator settles but its answer is
+  lost on the way; the gate cannot tell either from a failure and sends no
+  money back. `refundOnError` does not apply to these calls.
+- `networkMode` is not applied: the option takes whatever token you configure,
+  on a test site too.
+- Refunds and disputes for these payments are between you and the buyer.
+
+Node gate only; the Python gate and the hosted gateway do not have it.
 
 ### Options worth knowing
 
@@ -725,7 +792,7 @@ of that cache, or run the decision in front of it.
 - [`@aifinpay/mcp`](https://www.npmjs.com/package/@aifinpay/mcp) — MCP server
   for agents that pay through an MCP host.
 
-MIT © CoinSecurities (SECCO)
+MIT © AiFinPay
 
 ## Agent instructions and route discovery
 

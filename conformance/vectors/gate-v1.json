@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "reference": "@aifinpay/gate 0.15.0",
+ "reference": "@aifinpay/gate 0.18.1",
  "fixtures": {
   "merchant_id": "mrch_0123456789abcdef",
   "other_merchant_id": "mrch_fedcba9876543210",
@@ -85,6 +85,19 @@
     {
      "pattern": "/report",
      "tier": "standard"
+    }
+   ]
+  },
+  "weighted-enforce": {
+   "network_mode": "live",
+   "site_verified": true,
+   "mode": "enforce",
+   "charge": "agents",
+   "resources": [
+    {
+     "pattern": "/paid/*",
+     "tier": "standard",
+     "weight": 7
     }
    ]
   },
@@ -345,8 +358,8 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
@@ -369,12 +382,57 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"complex\",\"scope\":\"exact\",\"requests\":10,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"complex\",\"scope\":\"exact\",\"requests\":10,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
    "no_wallet": "npx @aifinpay/mcp init — creates or selects a local wallet; read instructions_url for supported clients and payment availability. Wallet setup alone does not enable settlement."
+  },
+  "challenge.weighted": {
+   "error": "AIFP-402",
+   "detail": "Payment Required — prepay a batch of requests and retry with the AIFP-Receipt header",
+   "protocol": "AIFP-1",
+   "documentation_url": "https://github.com/AiFinPay/sdk/blob/main/AGENT-FLOW.md",
+   "instructions_url": "https://raw.githubusercontent.com/AiFinPay/skill/main/agent/skills/aifinpay/SKILL.md",
+   "merchant_instructions_url": "https://raw.githubusercontent.com/AiFinPay/skill/main/agent/skills/aifinpay-merchant/SKILL.md",
+   "merchant_id": "mrch_0123456789abcdef",
+   "resource": "/paid/*",
+   "tier": "standard",
+   "unit_weight": 7,
+   "unit_price_usd": "0.0035",
+   "min_requests": 6,
+   "scope": "exact",
+   "no_minimum_fee": true,
+   "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
+   "how_to_pay": [
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"scope\":\"exact\",\"units\":42,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise units to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
+    "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
+    "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
+   ],
+   "no_wallet": "npx @aifinpay/mcp init — creates or selects a local wallet; read instructions_url for supported clients and payment availability. Wallet setup alone does not enable settlement."
+  },
+  "discovery.weighted": {
+   "x402_version": 1,
+   "protocol": "AIFP-1",
+   "merchant_id": "mrch_0123456789abcdef",
+   "quote_endpoint": "{{api}}/v1/quote",
+   "pay_endpoint": "{{api}}/v1/pay",
+   "onboarding": "npx @aifinpay/mcp init",
+   "documentation_url": "https://github.com/AiFinPay/sdk/blob/main/AGENT-FLOW.md",
+   "instructions_url": "https://raw.githubusercontent.com/AiFinPay/skill/main/agent/skills/aifinpay/SKILL.md",
+   "merchant_instructions_url": "https://raw.githubusercontent.com/AiFinPay/skill/main/agent/skills/aifinpay-merchant/SKILL.md",
+   "resources": [
+    {
+     "resource": "/paid/*",
+     "tier": "standard",
+     "scope": "exact",
+     "unit_weight": 7,
+     "unit_price_usd": "0.0035"
+    }
+   ],
+   "settlement_terms_from": "{{api}}/v1/quote"
   },
   "challenge.premium": {
    "error": "AIFP-402",
@@ -393,8 +451,8 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"premium\",\"scope\":\"exact\",\"requests\":4,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"premium\",\"scope\":\"exact\",\"requests\":4,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
@@ -417,8 +475,8 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
@@ -441,8 +499,8 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
@@ -469,8 +527,8 @@
    "no_minimum_fee": true,
    "settlement_terms_from": "POST {{api}}/v1/quote — returns accepted_chains, accepted_assets, amount, order_id and expiry",
    "how_to_pay": [
-    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\"} — payer is required; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
-    "settle the quoted batch on-chain from your own wallet (order_id = quote_id)",
+    "POST {{api}}/v1/quote {\"merchant_id\":\"mrch_0123456789abcdef\",\"resource\":\"/paid/*\",\"tier\":\"standard\",\"scope\":\"exact\",\"requests\":40,\"payer\":\"<your wallet address>\",\"quote_authorization\":\"<signed by the payer wallet>\"} — payer and quote_authorization are required: quote_authorization is {payer, nonce, expires_at, signature}, the payer wallet's signature of the statement documented for POST /v1/quote in {{api}}/openapi.json; raise requests to buy more than the minimum batch; check amount, scope, expiry and payer before paying",
+    "settle the quoted batch on-chain from your own wallet by sending the quote's settlement_call exactly as returned; a quote without settlement_call is not payable",
     "POST {{api}}/v1/pay {quote_id, chain, asset, tx_ref, payment_authorization} + Idempotency-Key header -> quota receipt (wallet-signature-v1). Keep the quote until you hold the receipt; on a timeout retry with the same key and tx_ref — never pay again",
     "retry this request with headers: AIFP-Receipt: <receipt JWT> and AIFP-Agent-Id: <the address that paid>"
    ],
@@ -632,6 +690,34 @@
         "unit_price_usd": "0.005",
         "min_requests": 4
        }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "challenge.weighted",
+   "group": "challenge",
+   "level": "must",
+   "profile": "weighted-enforce",
+   "title": "Seven units per call require six calls and a 42-unit quote",
+   "steps": [
+    {
+     "request": {
+      "method": "GET",
+      "path": "/paid/a",
+      "ua": "gptbot"
+     },
+     "expect": {
+      "status": 402,
+      "origin": false,
+      "body": {
+       "subset": {
+        "unit_weight": 7,
+        "unit_price_usd": "0.0035",
+        "min_requests": 6
+       },
+       "golden": "challenge.weighted"
       }
      }
     }
@@ -6337,6 +6423,29 @@
        "subset": {
         "protocol": "AIFP-1"
        }
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "discovery.weighted",
+   "group": "discovery",
+   "level": "must",
+   "profile": "weighted-enforce",
+   "title": "Discovery uses the registered weight and gross price",
+   "steps": [
+    {
+     "request": {
+      "method": "GET",
+      "path": "/.well-known/x402.json",
+      "ua": "gptbot"
+     },
+     "expect": {
+      "status": 200,
+      "origin": false,
+      "body": {
+       "golden": "discovery.weighted"
       }
      }
     }

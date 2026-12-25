@@ -1,5 +1,59 @@
 # Changelog
 
+## @aifinpay/gate 0.18.1 — dependency refresh
+
+- `jose` moves to `^6.3.1`; development tools move to the latest majors
+  (vitest 5, the ESLint 10 stack, `@types/node` 26). `GATE_VERSION` is 0.18.1.
+  The 743-test suite is unchanged.
+
+## @aifinpay/gate 0.18.0 — standard x402 buyers
+
+- New option `standardX402`, off unless set. With it the 402 also carries an x402 v2 `PAYMENT-REQUIRED` header offering one call under the `exact` scheme, and a request with `PAYMENT-SIGNATURE` is verified and settled through the facilitator you name, then served with `PAYMENT-RESPONSE`. See [Standard x402 buyers](README.md#standard-x402-buyers).
+- Such a payment goes straight to your `payTo` wallet. AiFinPay is not in that flow and takes no fee on it; it buys one call, not a batch, and issues no AIFP-1 receipt.
+- Settlement comes before the handler, and one settled transaction opens one call; `allow` is asked before anything is settled.
+- The AIFP-1 body of the 402, receipts and metering are unchanged, and an `AIFP-Receipt` wins over an x402 header on the same request.
+
+## @aifinpay/gate 0.17.4 — the package names AiFinPay
+
+- `author`, `LICENSE` and the README name AiFinPay instead of CoinSecurities (SECCO). No code change since 0.17.3, which was not published.
+
+## @aifinpay/gate 0.17.3 — custom billing weights
+
+- Discovery and the 402 use the configured billing weight. Custom batches request units at the quote endpoint. See [Custom billing weights](README.md#custom-billing-weights).
+- `createGate` throws a `RangeError` when `weight` is not an integer from 1 to
+  2,000,000, or when the minimum batch it gives with `minBatchUnits` is outside
+  the billing units the quote endpoint accepts. A zero, negative or fractional
+  `weight` used to fall back silently to the tier's weight.
+- The exported `buildChallenge` throws a `RangeError` on a `minRequests` that is
+  fractional, below 1 or over the cap (10,000,000 requests at a tier weight,
+  100,000,000 billing units at a custom one), on a fractional or non-positive
+  `minBatchUnits`, and on a `unitPriceUsd` that disagrees with a custom weight.
+  It used to return a 402 body with those values.
+- In registry mode a resource whose weight or batch the gate cannot quote
+  answers an agent 503 `AIFP-503-PRICING`; a reader that `shouldCharge`
+  exempts is still served.
+
+## @aifinpay/gate 0.17.2 — hostedDetect forwards long signature headers and keys the cache on declaration
+
+- `hostedDetect` sends `Signature`, `Signature-Agent` and `Signature-Input`
+  whole up to 8192 characters, and a longer one cut to 8193, so the service
+  still reads it as too long. They were dropped above 512, so an agent with a
+  longer signature header was not declared. Every other header keeps 512.
+- The answer cache keys `Signature-Input` on whether it declares an agent (a
+  `web-bot-auth`, `agent-browser-auth`, `agent-payer-auth` or `agent-pay-auth`
+  tag, or a field that cannot be read whole) instead of on its presence, so a
+  declaring request no longer inherits the free answer of a non-declaring one
+  from the same address and User-Agent. A signature header of any length now
+  counts in the key.
+
+## @aifinpay/gate 0.17.1 — the 402 asks for `quote_authorization`
+
+- `how_to_pay` step 1 includes `quote_authorization` and says what it is;
+  step 2 settles by the quote's `settlement_call`. The text is the hosted
+  402's, word for word. `/v1/quote` refuses a body without
+  `quote_authorization` (`AIFP-401-QUOTE-PAYER`), so a client that followed
+  the old text could not get a price. No API change.
+
 ## @aifinpay/gate 0.18.0 — dependency security overrides
 
 - `overrides` pins `cross-spawn` to `^7.1.0` (GHSA-ghv9-86vm-4v8m, critical; reached only

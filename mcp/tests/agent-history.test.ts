@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { runAgentHistory } from "../src/tools/agent-history.js";
-import { getAgentHistory } from "../../node/src/agent/history.js";
+import { getAgentHistory } from "@aifinpay/agent";
 import type { ToolContext } from "../src/server.js";
 import { NOW, V, fixtureClaims } from "./passport-fixture.js";
 

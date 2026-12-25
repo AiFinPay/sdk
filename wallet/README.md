@@ -113,7 +113,7 @@ When working from the source tree (without publishing to npm):
 
 ```bash
 cd wallet/
-npm ci
+pnpm install --frozen-lockfile
 npm run build
 
 node dist/cli.js new

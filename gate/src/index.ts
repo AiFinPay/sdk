@@ -80,6 +80,16 @@ export { matchResource } from "./match.js";
 export { inspectPath, spelledAsPath } from "./path.js";
 export type { InspectedPath } from "./path.js";
 export { buildChallenge } from "./challenge.js";
+export {
+  HEADER_PAYMENT_REQUIRED,
+  HEADER_PAYMENT_RESPONSE,
+  HEADER_PAYMENT_SIGNATURE,
+  paymentRequiredHeader,
+  x402Requirements,
+  type StandardX402Asset,
+  type StandardX402Options,
+  type X402Requirements,
+} from "./standard-x402.js";
 export { ABOUT_DESCRIPTION_MAX, ABOUT_TITLE_MAX, pageAbout, plainText } from "./about.js";
 export type { PageAbout } from "./about.js";
 export { HEADER_LICENSE, licenseHeaders, receiptLicense } from "./license.js";

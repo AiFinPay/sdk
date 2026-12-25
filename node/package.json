@@ -93,26 +93,27 @@
   "bugs": "https://github.com/AiFinPay/sdk/issues",
   "dependencies": {
     "@aifinpay/wallet": "2.1.2",
-    "@noble/curves": "^2.4.0",
-    "@noble/hashes": "^2.4.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
     "@solana/web3.js": "^3.2.1",
     "bs58": "^6.0.0",
     "tweetnacl": "^1.0.0",
-    "viem": "^2.21.0"
+    "viem": "^2.58.15"
   },
   "devDependencies": {
     "@aifinpay/deployments": "2.2.2",
-    "@aptos-labs/ts-sdk": "7.5.0",
+    "@aptos-labs/ts-sdk": "^8.0.2",
     "@eslint/js": "^10.0.1",
     "@near-js/crypto": "2.5.1",
     "@near-js/transactions": "2.5.1",
-    "@types/node": "^22.20.5",
-    "eslint": "^10.16.0",
-    "eslint-config-prettier": "^10.1.9",
-    "globals": "^17.15.0",
-    "prettier": "^3.10.2",
-    "typescript": "^7.0.2",
-    "vitest": "^4.1.5"
+    "@types/node": "^26.6.12",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=22"

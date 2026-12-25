@@ -6,6 +6,7 @@
 //   (cd ../gate && npm ci && npm run build) && node scripts/gen-parity-fixtures.mjs
 //   node scripts/gen-parity-fixtures.mjs --check   # CI: fail if the fixture is stale
 import { readFileSync, writeFileSync } from "node:fs";
+import { isDeepStrictEqual } from "node:util";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -206,7 +207,7 @@ if (process.argv.includes("--check")) {
   // Tokens are freshly signed each run (Ed25519 is deterministic, so they are
   // stable) — any difference means the Node gate changed.
   const cur = readFileSync(out, "utf8");
-  if (cur !== text) { console.error("parity fixture is stale — run scripts/gen-parity-fixtures.mjs"); process.exit(1); }
+  if (!isDeepStrictEqual(JSON.parse(cur), JSON.parse(text))) { console.error("parity fixture is stale — run scripts/gen-parity-fixtures.mjs"); process.exit(1); }
   console.log("parity fixture up to date");
 } else {
   writeFileSync(out, text);

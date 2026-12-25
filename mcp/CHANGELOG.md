@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.22.0 — Agent Passport on `/v1/passports`
+## 2.24.0 — Agent Passport on `/v1/passports`
 
 - `agent_passport_resolve` reads `GET /v1/passports/:identifier` (was
   `/api/agent/resolve/:id`, never served) and returns the view only when its
@@ -24,9 +24,56 @@
   agent's own passport is read through `/v1/passports/me/addresses`, another
   only when its wallets are public.
 - `src/passport.ts` mirrors the checks of the `@aifinpay/agent` passport
-  module (this package still depends on the published 3.0.1) and replays
+  module (this package still depends on the published 4.0.3) and replays
   `contract-fixtures/passport/`.
+- `server.json` and `smithery.yaml` carry 2.24.0.
+
+## 2.23.4 — `payable_fetch` names where a redirect leads
+
+- `payable_fetch` returns `headers.location` for a redirect, so an agent sees
+  the paid address a site sends it to. Redirects are still not followed.
+- `server.json` and `smithery.yaml` carry 2.23.4.
+
+## 2.23.3 — viem 2.58.15; development tools latest
+
+- `viem` moves to `^2.58.15` (was a 2.58.8 pin); development tools move to
+  the latest majors (vitest 5, TypeScript 7.1.2, `@types/node` 26). Still
+  installs the published `@aifinpay/agent` 4.0.3 and `@aifinpay/analytics`
+  0.2.1. `server.json` and `smithery.yaml` carry 2.23.3.
+
+## 2.23.2 — agent 4.0.3; the package names AiFinPay
+
+- Installs `@aifinpay/agent` 4.0.3, whose User-Agent names the right version.
+- The author is AiFinPay instead of CoinSecurities (SECCO).
+- `server.json` and `smithery.yaml` carry 2.23.2. 2.23.1 was not published.
+
+## 2.23.1 — isolated tests
+
+- Declare the viem test dependency, mock the transport in the allowlist test and exercise payment history through the public agent package.
+
+## 2.23.0 — skills stay in `@aifinpay/skill`
+
+- Stops bundling and serving `@aifinpay/skill`. Agent skills live only in the
+  separate `@aifinpay/skill` package; MCP no longer depends on it, no longer
+  copies `skills/SKILL.md`, and no longer exposes `aifinpay://skill`. Decision:
+  [ADR 0009](../docs/adr/0009-mcp-does-not-bundle-skill.md).
+- `server.json` and `smithery.yaml` carry 2.23.0.
+
+## 2.22.0 — agent 4.0.2, skill 2.16.0; pnpm for development
+
+- Installs `@aifinpay/agent` 4.0.2 (was 3.0.1) and bundles `@aifinpay/skill`
+  `^2.16.0` (was `^2.13.0`). Agent 4 supports splitter v1.4 only and moves to
+  `@solana/web3.js` 3 and `@noble/*` 2; its breaking changes are listed in
+  [node/CHANGELOG.md](../node/CHANGELOG.md).
+- Development and CI install from `pnpm-lock.yaml` (`packageManager` pins
+  pnpm); `package-lock.json` is removed. pnpm does not read npm's `overrides`
+  key, so the `ws` and `cross-spawn` security pins moved to
+  `pnpm-workspace.yaml`; without them the lock resolved `ws` 8.21.0, which
+  `pnpm audit --prod` reports as high (GHSA-37g9-w4hg-h9qr). The `jayson`
+  `uuid` pin is dropped: the dependency tree no longer contains `jayson`.
 - `server.json` and `smithery.yaml` carry 2.22.0.
+- The Solana signed-recovery test builds its keypairs and signs through the
+  asynchronous `@solana/web3.js` 3 API. Test only; no runtime change.
 
 ## 2.21.1 — directory `quote_cost` follows the published fee profile
 

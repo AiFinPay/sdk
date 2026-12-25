@@ -15,9 +15,9 @@ from the corresponding CI or payment artifacts.
   removed and added exports are listed in
   [node/CHANGELOG.md](node/CHANGELOG.md).
 
-## MCP 2.22.0 — Agent Passport tools
+## MCP 2.24.0 — Agent Passport tools
 
-- `@aifinpay/mcp` 2.22.0 adds `agent_passport_issue`, `agent_passport_status`,
+- `@aifinpay/mcp` 2.24.0 adds `agent_passport_issue`, `agent_passport_status`,
   `agent_passport_update`, `agent_passport_bind_wallet`,
   `agent_passport_revoke_wallet`, `agent_passport_token` and
   `agent_passport_rotate_key`. The holder key is kept in an encrypted file
@@ -34,6 +34,72 @@ from the corresponding CI or payment artifacts.
   contract fixture. It needs only the base dependencies, so the `legacy`
   install keeps it. Nothing is removed; the added exports are listed in
   [python/CHANGELOG.md](python/CHANGELOG.md).
+
+## Dependency refresh — analytics 0.2.2, deployments 2.2.3, gate 0.18.1, wallet 2.1.3, agent 4.0.4, MCP 2.23.3
+
+- Every package installs the latest dependency versions; the only source change
+  is version constants. All suites pass with the same counts as before.
+- `@aifinpay/agent` 4.0.4 moves `@aptos-labs/ts-sdk` to `^8.0.2` (was 7.5.0),
+  `viem` to `^2.58.15` and `@noble/*` to 2.5.x. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+- `@aifinpay/gate` 0.18.1 moves `jose` to `^6.3.1`; tests move to vitest 5.
+  See [gate/CHANGELOG.md](gate/CHANGELOG.md).
+- `@aifinpay/mcp` 2.23.3 moves `viem` to `^2.58.15`; still installs the
+  published `@aifinpay/agent` 4.0.3. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+- `@aifinpay/wallet` 2.1.3 moves `@noble/curves` to `^2.5.2` and
+  `@noble/hashes` to `^2.5.1`. See [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
+- `@aifinpay/analytics` 0.2.2 and `@aifinpay/deployments` 2.2.3 are a
+  development dependency refresh with no runtime change.
+
+## Gate 0.18.0 — standard x402 buyers
+
+- The Node gate can also accept standard x402 v2 buyers, paid per call straight
+  to the merchant's wallet with no AiFinPay fee. Opt-in; AIFP-1 is unchanged.
+  See [gate/CHANGELOG.md](gate/CHANGELOG.md). The Python gate does not have it.
+
+## Gate 0.17.4, Python Gate 0.11.4 and MCP 2.23.2 — the packages name AiFinPay
+
+- The author and licence lines name AiFinPay instead of CoinSecurities (SECCO).
+- MCP installs `@aifinpay/agent` 4.0.3. See [MCP changes](mcp/CHANGELOG.md).
+
+## Gate 0.17.3, Python Gate 0.11.3 and MCP 2.23.1
+
+- Both gates use billing units for custom weights. See the [Node](gate/README.md#custom-billing-weights) and [Python](python-gate/README.md) guides.
+- MCP isolates its transport test and uses the public agent package for history tests. See [MCP changes](mcp/CHANGELOG.md).
+
+## Node agent 4.0.3 — the User-Agent names the right version
+
+- `@aifinpay/agent` 4.0.3 sets `SDK_VERSION` and the User-Agent to the package
+  version; 4.0.2 sent `aifinpay-agent-node/4.0.1`. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
+## @aifinpay/gate 0.17.2 — hostedDetect and long signature headers
+
+- `hostedDetect` forwards signature headers up to 8192 characters and keys its
+  cache on whether `Signature-Input` declares an agent. See
+  [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
+## Gate 0.17.1 / Python gate 0.11.2 — the 402 asks for `quote_authorization`
+
+- `how_to_pay` now shows `quote_authorization` in the `/v1/quote` example and
+  names settlement by the quote's `settlement_call`, word for word as the
+  hosted 402. `/v1/quote` refuses a body without it (`AIFP-401-QUOTE-PAYER`),
+  so a client that followed the old text could not get a price. See
+  [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
+## MCP 2.23.0 — skills stay in `@aifinpay/skill`
+
+- `@aifinpay/mcp` 2.23.0 no longer depends on, bundles, or serves
+  `@aifinpay/skill` (`aifinpay://skill` removed). See
+  [ADR 0009](docs/adr/0009-mcp-does-not-bundle-skill.md) and
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
+## MCP 2.22.0 — agent 4.0.2, skill 2.16.0 and pnpm
+
+- `@aifinpay/mcp` 2.22.0 installs `@aifinpay/agent` 4.0.2 and bundles skill
+  `^2.16.0`, and CI installs it with pnpm from `mcp/pnpm-lock.yaml`. The `ws`
+  and `cross-spawn` security pins live in `mcp/pnpm-workspace.yaml`, which pnpm
+  reads in place of npm's `overrides`. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
 
 ## Wallet 2.1.2 — noble 2.x and pnpm
 
