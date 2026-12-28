@@ -1,6 +1,6 @@
 # aifinpay-agent (Python)
 
-Version `2.8.0` (source candidate): agent identity (EVM and Solana addresses from one seed), native
+Agent identity (EVM and Solana addresses from one seed), native
 request authentication, linking an agent to its owner's dashboard, and paying
 Agent identity (EVM and Solana addresses from one seed), native request
 authentication, linking an agent to its owner's dashboard, and paying
