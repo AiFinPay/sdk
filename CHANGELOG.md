@@ -6,6 +6,11 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.19.1 — 0.19.0 with the refreshed dependencies
+
+- `@aifinpay/gate` 0.19.1 joins the network cost option of 0.19.0 with `jose` 6
+  from 0.18.1. No other change.
+
 ## The remaining packages name AiFinPay
 
 - `@aifinpay/agent` 4.1.1, `aifinpay-agent` 2.16.1, `@aifinpay/analytics` 0.2.3
@@ -56,6 +61,13 @@ from the corresponding CI or payment artifacts.
   `@noble/hashes` to `^2.5.1`. See [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
 - `@aifinpay/analytics` 0.2.2 and `@aifinpay/deployments` 2.2.3 are a
   development dependency refresh with no runtime change.
+
+## Gate 0.19.0 — network cost for standard x402 buyers
+
+- `standardX402.gasAmount` lets a facilitator's network cost be stated and paid
+  by the buyer on top of the price.
+- Clarify that the provider receives the whole price at the current 0% AIFP-2
+  fee and that a future non-zero fee must use a versioned settlement profile.
 
 ## Gate 0.18.0 — standard x402 buyers
 
