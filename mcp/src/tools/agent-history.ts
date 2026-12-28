@@ -2,6 +2,14 @@ import { AGENT_RECEIPT_FIELDS, AGENT_TRANSACTION_FIELDS } from "@aifinpay/agent"
 import type { ToolContext } from "../server.js";
 import { apiUrl } from "../api.js";
 import {
+  AgentPassportError,
+  getAgentPassportAddresses,
+  normalizeAgentPassportIdentifier,
+  openHolderFile,
+  resolveAgentPassport,
+} from "../passport.js";
+import { holderContext, passportFailure, passportOptions, type PassportToolOptions } from "./agent-passport.js";
+import {
   isSolanaPublicKey,
   solanaHistorySelection,
   assertSolanaReadContext,
@@ -12,7 +20,7 @@ export function agentHistoryTool() {
   return {
     name: "agent_history",
     description:
-      "Read an agent's indexed AiFinPay payment history by wallet address, public passport identifier, or both. Defaults to the configured payment chain and its local wallet. Solana history requires the owner-selected cluster; arbitrary wallet transfers are excluded. Receipts include retained prepaid batches and test payments. Never pass a seed, private key or API secret as a passport.",
+      "Read an agent's indexed AiFinPay payment history by wallet address, public passport identifier, or both. Defaults to the configured payment chain and its local wallet. A passport gives the wallet of the requested chain family (evm for every EVM network): this agent's own passport through its holder key, another passport only when it made its wallets public and its token verifies. Solana history requires the owner-selected cluster; arbitrary wallet transfers are excluded. Receipts include retained prepaid batches and test payments. Never pass a seed, private key or API secret as a passport.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
@@ -20,7 +28,7 @@ export function agentHistoryTool() {
         address: { type: "string" },
         passport: {
           type: "string",
-          description: "Public @username, AIFP-… number or aifp_agent_… identifier",
+          description: "Public @username, AIFP-<digits> or agt_<32 hex> identifier",
         },
         network: {
           type: "string",
@@ -36,7 +44,45 @@ export function agentHistoryTool() {
   };
 }
 
-export async function runAgentHistory(ctx: ToolContext, args: Record<string, unknown>) {
+/** The agent's own passport through /me/addresses; another passport's public wallets from its verified token. */
+async function passportWallets(ctx: ToolContext, identifier: unknown, options: PassportToolOptions) {
+  let id: string;
+  try {
+    id = normalizeAgentPassportIdentifier(identifier);
+  } catch {
+    throw new Error("passport must be a public @username, AIFP-<digits> or agt_<32 hex> id; never a secret");
+  }
+  const opts = passportOptions(ctx, options);
+  try {
+    const { view } = await resolveAgentPassport(id, opts);
+    if (view.status !== "active") throw new Error(`This passport is ${view.status}`);
+    const own = ownPassport(ctx);
+    if (own?.agentId === view.agent_id) return (await getAgentPassportAddresses(own, opts)).wallets;
+    if (!view.wallets) throw new Error("This passport keeps its wallets private");
+    return view.wallets;
+  } catch (error) {
+    if (error instanceof AgentPassportError) throw new Error(`Agent Passport: ${passportFailure(error)}`);
+    throw error;
+  }
+}
+
+/** This server's issued passport, when its holder key file opens; otherwise none. */
+function ownPassport(ctx: ToolContext) {
+  const ready = holderContext(ctx);
+  if ("error" in ready) return null;
+  try {
+    const stored = openHolderFile(ready.path, ready.wallets, ready.passphrase);
+    return stored?.agent_id ? { agentId: stored.agent_id, holderPrivateKey: stored.holder.private_key_b64 } : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function runAgentHistory(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  options: PassportToolOptions = {}
+) {
   const base = ctx.config.baseUrl || "https://aifinpay.io";
   const source = args.source ?? "transactions",
     network = args.network ?? ctx.config.payChain ?? "polygon";
@@ -61,10 +107,7 @@ export async function runAgentHistory(ctx: ToolContext, args: Record<string, unk
     const response = await ctx.agent.inner.fetchImpl(apiUrl(base, path), {
       headers: { accept: "application/json" },
     });
-    if (!response.ok)
-      throw new Error(
-        `HTTP ${response.status} from history/resolver; passport resolution requires a deployed Agent Passport backend`
-      );
+    if (!response.ok) throw new Error(`HTTP ${response.status} from history`);
     return (await response.json()) as any;
   }
   try {
@@ -72,22 +115,19 @@ export async function runAgentHistory(ctx: ToolContext, args: Record<string, unk
     const solanaSelection = solana ? solanaHistorySelection(ctx.config) : undefined;
     let address = args.address == null ? undefined : String(args.address);
     if (args.passport) {
-      const identifier = String(args.passport).trim();
-      if (!/^(@[a-z][a-z0-9_]{2,31}|AIFP-\d{1,18}|aifp_agent_[0-9a-f]{32})$/i.test(identifier)) {
-        return failure("passport must be a public @username, AIFP number or aifp_agent_* id; never a secret");
+      const family = solana ? "solana" : "evm";
+      const wallets = await passportWallets(ctx, args.passport, options);
+      const candidates = wallets.filter((w) => w.chain_family === family).map((w) => w.address);
+      if (address !== undefined) {
+        const wanted = solana ? address : address.toLowerCase();
+        if (!candidates.includes(wanted)) throw new Error(`Address is not a public ${family} wallet of this passport`);
+        address = wanted;
+      } else {
+        if (candidates.length === 0) throw new Error(`This passport has no ${family} wallet`);
+        if (candidates.length > 1)
+          throw new Error(`This passport has several ${family} wallets; pass address to choose one`);
+        address = candidates[0]!;
       }
-      const resolved = await get(`/api/agent/resolve/${encodeURIComponent(identifier)}`);
-      if (resolved?.agent?.status !== "active" || !Array.isArray(resolved.agent.wallets))
-        throw new Error("Passport is not active or has no verified wallets");
-      const wallets = resolved.agent.wallets.filter(
-        (w: any) => w.network === network && w.chain_family === (solana ? "solana" : "evm") && Number(w.verified_at) > 0
-      );
-      const wallet = wallets.find((w: any) => w.is_primary) || wallets[0];
-      if (!wallet || typeof wallet.address !== "string")
-        throw new Error("Passport has no verified wallet on the requested network");
-      if (address && (solana ? address !== wallet.address : address.toLowerCase() !== wallet.address.toLowerCase()))
-        throw new Error("Address does not match passport wallet");
-      address = wallet.address;
     }
     address ??= solana ? ctx.agent.solanaAddress : ctx.agent.evmAddress;
     if (solana ? !isSolanaPublicKey(address) : !/^0x[0-9a-fA-F]{40}$/.test(address))

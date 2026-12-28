@@ -49,6 +49,13 @@ Then ask the MCP client to call `agent_reload` and `agent_address`.
 - `agent_quota`
 - `agent_history`
 - `agent_passport_resolve`
+- `agent_passport_issue`
+- `agent_passport_status`
+- `agent_passport_update`
+- `agent_passport_bind_wallet`
+- `agent_passport_revoke_wallet`
+- `agent_passport_token`
+- `agent_passport_rotate_key`
 - `settlement_routes`
 - `settlement_invoice`
 - `settlement_solana`

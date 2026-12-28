@@ -529,6 +529,9 @@ export async function runPayableFetch(ctx: ToolContext, args: Record<string, unk
           const value = response.headers.get(name);
           if (value !== null) headers[name] = redact(value);
         }
+        // A site may send an agent to its paid address; only the agent decides to call it.
+        const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+        if (location !== null && URL.canParse(location, url)) headers.location = redact(new URL(location, url).href);
         const bounded = await boundedBody(response);
         const body = redact(bounded.body);
         const truncated = bounded.truncated;

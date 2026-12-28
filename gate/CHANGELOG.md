@@ -1,11 +1,21 @@
 # Changelog
 
+## @aifinpay/gate 0.19.1 — 0.19.0 with the refreshed dependencies
+
+- Joins the network cost option of 0.19.0 with `jose` 6 from 0.18.1. No other change.
+
 ## @aifinpay/gate 0.19.0 — network cost for standard x402 buyers
 
 - New option `standardX402.gasAmount`, off unless set: a fixed amount in the token's base units that the buyer pays on top of the price for the network cost. The offer states it in `extra.gasAmount`. Use the value your facilitator gives you together with `payTo`.
 - Clarify that the current AIFP-2/x402 fee is 0%, that a future non-zero fee
   requires a versioned settlement profile, and that it is deducted from the
   provider price rather than added to it.
+
+## @aifinpay/gate 0.18.1 — dependency refresh
+
+- `jose` moves to `^6.3.1`; development tools move to the latest majors
+  (vitest 5, the ESLint 10 stack, `@types/node` 26). `GATE_VERSION` is 0.18.1.
+  The 743-test suite is unchanged.
 
 ## @aifinpay/gate 0.18.0 — standard x402 buyers
 

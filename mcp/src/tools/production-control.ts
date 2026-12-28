@@ -2,6 +2,8 @@ import { PAYMENT_CHAINS, V14_DEPLOYMENTS, type Aifp1V14Chain } from "@aifinpay/a
 import type { ToolContext } from "../server.js";
 import { apiUrl } from "../api.js";
 import { PAY_CHAINS } from "../pay-chains.js";
+import { resolveAgentPassport } from "../passport.js";
+import { passportFailure, passportOptions, type PassportToolOptions } from "./agent-passport.js";
 
 const DEFAULT_BASE = "https://aifinpay.io";
 const ROUTES = new Set(["AIFP-1", "AIFP-2"]);
@@ -52,14 +54,14 @@ export function agentPassportResolveTool() {
   return {
     name: "agent_passport_resolve",
     description:
-      "Resolve an AiFinPay Agent Passport by @username, permanent AIFP number, or immutable agent id. " +
-      "Returns verified public wallet bindings only. Resolution never authorizes a payment.",
+      "Resolve an AiFinPay Agent Passport by @username, AIFP number or agt_ id (GET /v1/passports/:identifier). " +
+      "The public view is returned only when its passport token verifies against the AiFinPay issuer's JWKS and agrees with the view; the answer says verified and why. Wallets appear only when the passport made them public. Resolution never authorizes a payment.",
     inputSchema: {
       type: "object",
       properties: {
         identifier: {
           type: "string",
-          description: "@username, AIFP-#########, or aifp_agent_* id",
+          description: "@username, AIFP-<digits>, or agt_<32 hex>",
         },
       },
       required: ["identifier"],
@@ -69,14 +71,25 @@ export function agentPassportResolveTool() {
   };
 }
 
-export async function runAgentPassportResolve(ctx: ToolContext, args: Record<string, unknown>) {
-  const identifier = String(args.identifier || "").trim();
-  if (!identifier) return errorResult("missing required arg: identifier");
+export async function runAgentPassportResolve(
+  ctx: ToolContext,
+  args: Record<string, unknown>,
+  options: PassportToolOptions = {}
+) {
+  if (!String(args.identifier ?? "").trim()) return errorResult("missing required arg: identifier");
   try {
-    const body = await api(ctx, `/api/agent/resolve/${encodeURIComponent(identifier)}`);
-    return result(body);
-  } catch (e) {
-    return errorResult(`Agent Passport resolve failed: ${(e as Error).message}`);
+    const { view, claims } = await resolveAgentPassport(args.identifier, passportOptions(ctx, options));
+    return result({
+      verified: true,
+      reason: null,
+      issuer: claims.iss,
+      token_expires_at: claims.exp,
+      passport: view,
+    });
+  } catch (error) {
+    return errorResult(
+      `Agent Passport resolve failed: ${JSON.stringify({ verified: false, reason: passportFailure(error) })}`
+    );
   }
 }
 

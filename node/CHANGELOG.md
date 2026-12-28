@@ -1,5 +1,75 @@
 # Changelog
 
+## 4.1.1 — package author
+
+The package author is AiFinPay instead of CoinSecurities (SECCO). No
+code change since 4.1.0.
+
+## 4.1.0 — Agent Passport client for `/v1/passports`
+
+The Agent Passport helpers move to the backend's `/v1/passports` contract. The
+previous helpers called `/api/agent/resolve/:id` and `/api/aifp3/*`, which no
+backend serves, and checked a pinned issuer key against an `aifp3.passport.vnext`
+seal.
+
+Removed exports:
+
+- Functions: `createAgentPassport`, `requestAgentPassportWalletBinding`,
+  `confirmAgentPassportWalletBinding`, `verifyAgentPassportIssuerSignature`,
+  `agentPassportWallet`.
+- Types: `AgentPassportNetwork`, `AgentPassportWalletStatus`,
+  `AgentPassportWalletBinding`, `AgentPassportIssuerProof`,
+  `AgentPassportIdentity`, `AgentPassportWalletChallenge`.
+
+Changed, same name:
+
+- `resolveAgentPassport(identifier, options)` takes options (`baseUrl`,
+  `fetch`, `now`, `jwks`, `verify`) instead of positional base URL and fetch,
+  reads `GET /v1/passports/:identifier`, verifies `passport_token` against the
+  issuer's JWKS and requires the view to agree with it; it returns
+  `{ view, claims, verified }`.
+- `issueAgentPassport({ holder, displayName?, username? }, options)` runs the
+  challenge and signs only the message it rebuilt.
+- `normalizeAgentPassportIdentifier` accepts `@username`, `AIFP-<digits>` and
+  `agt_<32 hex>`; `aifp_agent_…` and bare usernames are refused.
+- `AgentPassportError` is `(code, status, reason?)`; `code` is the backend's
+  `error` or a client code, `status` the HTTP status or `0`.
+- `getAgentHistory({ passport })` picks the passport's public wallet by chain
+  family from a verified token; `AgentHistoryOptions.network` and
+  `QuotaOptions.network` are typed `AgentHistoryNetwork`.
+- Unchanged: `generateAgentPassportHolderKeypair`,
+  `signAgentPassportHolderMessage`, `AgentPassportHolderKeypair`,
+  `AgentPassportChainFamily`, `AgentPassportStatus`.
+
+Added exports:
+
+- Functions: `normalizeAgentPassportWallet`, `agentPassportRequestSignature`,
+  `agentPassportIssueMessage`, `agentPassportBindWalletMessage`,
+  `agentPassportRotateKeyMessage`, `verifyAgentPassportToken`,
+  `findAgentPassportByWallet`, `getAgentPassport`, `getAgentPassportAddresses`,
+  `updateAgentPassport`, `getAgentPassportToken`, `listAgentPassportEvents`,
+  `bindAgentPassportWallet`, `revokeAgentPassportWallet`,
+  `rotateAgentPassportHolderKey`, `agentPassportDeviceIdHash`,
+  `validateAgentPassportDeviceManifest`, `minimalAgentPassportDeviceManifest`,
+  `reportAgentPassportDevice`, `listAgentPassportDevices`.
+- Types: `AgentPassportVerificationLevel`, `AgentPassportPublicView`,
+  `AgentPassportView`, `AgentPassportWallet`, `AgentPassportBinding`,
+  `AgentPassportTokenClaims`, `AgentPassportAuth`, `AgentPassportEvent`,
+  `AgentPassportDeviceManifest`, `AgentPassportDeviceRecord`,
+  `AgentPassportRequestOptions`, `AgentHistoryNetwork`.
+
+Tests replay the backend's contract fixture
+(`contract-fixtures/passport/`) and prove that a passport token is never
+accepted as a payment receipt, nor a receipt as a passport token.
+
+## 4.0.4 — dependency refresh: Aptos SDK 8
+
+- `@aptos-labs/ts-sdk` moves to `^8.0.2` (was a 7.5.0 pin), `viem` to
+  `^2.58.15`, `@noble/curves` to `^2.5.2` and `@noble/hashes` to `^2.5.1`;
+  development tools move to the latest majors (vitest 5, TypeScript 7.1,
+  `@types/node` 26). No source change besides `SDK_VERSION`; the suite passes
+  with the same 1167 tests.
+
 ## 4.0.3 — `SDK_VERSION` matches the package
 
 - `SDK_VERSION` and the User-Agent (`aifinpay-agent-node/4.0.3`) match

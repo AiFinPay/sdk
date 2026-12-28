@@ -1,0 +1,349 @@
+{
+  "version": 1,
+  "note": "Built by aifinpay-web backend/test/passport-contract-fixtures.test.js from test keys derived from the labels below; never trust these keys outside tests.",
+  "now": 1764806400,
+  "issuer": {
+    "label": "passport-contract-fixture-issuer",
+    "public_jwk": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "x": "ckkJUgK1VvMOT0s_jD3D8HGWBzcoJuLaZTUxpx08nIs",
+      "kid": "passport-contract-fixture",
+      "use": "sig",
+      "alg": "EdDSA"
+    }
+  },
+  "holder": {
+    "label": "passport-contract-fixture-holder",
+    "public_key": "MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw="
+  },
+  "next_holder": {
+    "label": "passport-contract-fixture-next-holder",
+    "public_key": "MCowBQYDK2VwAyEAZAZkCuaMveJdMkNc9RRL62M/iSvwihLI3/a9jIdnhhA="
+  },
+  "agent_id": "agt_320ab714c83b88666db529c7ca3fd662",
+  "request_window_s": 300,
+  "request_signatures": [
+    {
+      "method": "GET",
+      "path": "/v1/passports/me",
+      "body": "",
+      "ts": 1764806400,
+      "nonce": "AQEBAQEBAQEBAQEBAQEBAQ",
+      "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "base_string": "aifp-passport-request-v1\nGET\n/v1/passports/me\n1764806400\nAQEBAQEBAQEBAQEBAQEBAQ\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sig": "oaOLj4hAPjn8nUEJGSwhA7qBSIPdjoX78hizE+qGL7frU3RtDO1zVxamcvhpVy4BFilbxWL/yzGnMxUrBBfECw==",
+      "header": "agent_id=\"agt_320ab714c83b88666db529c7ca3fd662\", ts=\"1764806400\", nonce=\"AQEBAQEBAQEBAQEBAQEBAQ\", sig=\"oaOLj4hAPjn8nUEJGSwhA7qBSIPdjoX78hizE+qGL7frU3RtDO1zVxamcvhpVy4BFilbxWL/yzGnMxUrBBfECw==\""
+    },
+    {
+      "method": "GET",
+      "path": "/v1/passports/me/events?limit=10&cursor=abc",
+      "body": "",
+      "ts": 1764806401,
+      "nonce": "AgICAgICAgICAgICAgICAg",
+      "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "base_string": "aifp-passport-request-v1\nGET\n/v1/passports/me/events?limit=10&cursor=abc\n1764806401\nAgICAgICAgICAgICAgICAg\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sig": "aac26OgsRyyLTdqQ3Da1kOl5M7s4xyrjFzL5xgWn2rQ1ldAcA12irnocW8vrhZ0G1sSClEXW8GmxyySg3ZX8Cw==",
+      "header": "agent_id=\"agt_320ab714c83b88666db529c7ca3fd662\", ts=\"1764806401\", nonce=\"AgICAgICAgICAgICAgICAg\", sig=\"aac26OgsRyyLTdqQ3Da1kOl5M7s4xyrjFzL5xgWn2rQ1ldAcA12irnocW8vrhZ0G1sSClEXW8GmxyySg3ZX8Cw==\""
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/passports/me",
+      "body": "{\"display_name\":\"Research Bot «Ω»\"}",
+      "ts": 1764806402,
+      "nonce": "AwMDAwMDAwMDAwMDAwMDAw",
+      "body_sha256": "73ceb101b0ef6205cb308bfce0bf92835a17816e1c486b2dbe1fb8b1eb6bc35d",
+      "base_string": "aifp-passport-request-v1\nPATCH\n/v1/passports/me\n1764806402\nAwMDAwMDAwMDAwMDAwMDAw\n73ceb101b0ef6205cb308bfce0bf92835a17816e1c486b2dbe1fb8b1eb6bc35d",
+      "sig": "i6STMEAFIbNapnyRO3cjsz9ZHVMCi94p3RKs+nCT4UYxH8GMA9JYOo47zyWEH/+CT2c5rG06zkTV5hpW3DkgBg==",
+      "header": "agent_id=\"agt_320ab714c83b88666db529c7ca3fd662\", ts=\"1764806402\", nonce=\"AwMDAwMDAwMDAwMDAwMDAw\", sig=\"i6STMEAFIbNapnyRO3cjsz9ZHVMCi94p3RKs+nCT4UYxH8GMA9JYOo47zyWEH/+CT2c5rG06zkTV5hpW3DkgBg==\""
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/passports/me/wallets/wbd_abababababababababababab",
+      "body": "",
+      "ts": 1764806403,
+      "nonce": "BAQEBAQEBAQEBAQEBAQEBA",
+      "body_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "base_string": "aifp-passport-request-v1\nDELETE\n/v1/passports/me/wallets/wbd_abababababababababababab\n1764806403\nBAQEBAQEBAQEBAQEBAQEBA\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "sig": "jtTMGjFdNRLqYpk0jmM+/IPUAHKqgp4PuN1XexkqfsjYAke2PescaD6oDiC4lgDr7wGmM4iqIL40r35OfLvkAA==",
+      "header": "agent_id=\"agt_320ab714c83b88666db529c7ca3fd662\", ts=\"1764806403\", nonce=\"BAQEBAQEBAQEBAQEBAQEBA\", sig=\"jtTMGjFdNRLqYpk0jmM+/IPUAHKqgp4PuN1XexkqfsjYAke2PescaD6oDiC4lgDr7wGmM4iqIL40r35OfLvkAA==\""
+    }
+  ],
+  "challenge_messages": {
+    "issue": {
+      "holder_public_key": "MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=",
+      "nonce": "111111111111111111111111111111111111111111111111",
+      "expires_at": 1764806700,
+      "message": "AiFinPay Agent Passport — issue\nholder_public_key: MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=\nnonce: 111111111111111111111111111111111111111111111111\nexpires_at: 1764806700",
+      "holder_signature": "3XVkBJY8MSxST8ev93iChM5uTyQzQYFRP99FfvYF73KjRgbowSbDCQxc5ikGZe7HIZjliJGRNx6Y/nzZTUMUAA=="
+    },
+    "bind_wallet": [
+      {
+        "chain_family": "evm",
+        "address": "0xa2118dde507556f491e102b8ab223f61ba995fab",
+        "wallet_label": "passport-contract-fixture-evm",
+        "nonce": "222222222222222222222222222222222222222222222222",
+        "expires_at": 1764806700,
+        "message": "AiFinPay Agent Passport — bind wallet\nagent_id: agt_320ab714c83b88666db529c7ca3fd662\nchain_family: evm\naddress: 0xa2118dde507556f491e102b8ab223f61ba995fab\nnonce: 222222222222222222222222222222222222222222222222\nexpires_at: 1764806700",
+        "wallet_signature_scheme": "eip191_personal_sign",
+        "holder_signature": "aBTptuwX9TK/pSlEY8U5iRKw+HmSwC21mqq5xEZSo0jMzJtECKEVHFhxAkFxjOK0l4om8yNwYh1KY0Pjp/h/Bw==",
+        "wallet_signature": "0xe811e7f3e010014034655f672f953eff2a8ca9c83f6c4320aa2b07f34e0816fc17c476681c54852870b85502fd4f6e2392400f50bd137251eeb930959f128d021b"
+      },
+      {
+        "chain_family": "solana",
+        "address": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+        "wallet_label": "passport-contract-fixture-solana-44",
+        "nonce": "333333333333333333333333333333333333333333333333",
+        "expires_at": 1764806700,
+        "message": "AiFinPay Agent Passport — bind wallet\nagent_id: agt_320ab714c83b88666db529c7ca3fd662\nchain_family: solana\naddress: BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg\nnonce: 333333333333333333333333333333333333333333333333\nexpires_at: 1764806700",
+        "wallet_signature_scheme": "ed25519_raw",
+        "holder_signature": "CA9ZTCm8Fu8mP37sOaPImp6sVUNtFapi/qBrgPZs6DaVwZL4i/c6hjNLpjK2r+uYt5ezSD6PKkqC4/5vqRQmAg==",
+        "wallet_signature": "5NdZgJQ8gw4Z9TPog2MLrRuRkbEYPYn92LG2712hVCNeRfwmkmmXZSaJCPBb6VbQQXaJEPMtFS8FDHA7M7H1BZ7b"
+      }
+    ],
+    "rotate_key": {
+      "old_holder_public_key": "MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=",
+      "new_holder_public_key": "MCowBQYDK2VwAyEAZAZkCuaMveJdMkNc9RRL62M/iSvwihLI3/a9jIdnhhA=",
+      "nonce": "444444444444444444444444444444444444444444444444",
+      "expires_at": 1764806700,
+      "message": "AiFinPay Agent Passport — rotate key\nagent_id: agt_320ab714c83b88666db529c7ca3fd662\nold_holder_public_key: MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=\nnew_holder_public_key: MCowBQYDK2VwAyEAZAZkCuaMveJdMkNc9RRL62M/iSvwihLI3/a9jIdnhhA=\nnonce: 444444444444444444444444444444444444444444444444\nexpires_at: 1764806700",
+      "old_holder_signature": "Aye+KJnSMbaepkmFMn7ONqSlCaT9p2nz2tnhzNjBcX198lo0gN9buuK3dqDxuGHMLzgBqoRd3pa3jFyQ0o8dCA==",
+      "new_holder_signature": "NCES1oXcvgdzkYGmv5VyBoXXeNtE7SEvSl5CQWq2vHRok+0c52mG66JXRUX1gUtoJvbMK6Ejbwco3lyFJgYsCQ=="
+    }
+  },
+  "addresses": [
+    {
+      "chain_family": "evm",
+      "address": "0xAbCdEf0123456789aBcDeF0123456789AbCdEf01",
+      "normalized": "0xabcdef0123456789abcdef0123456789abcdef01"
+    },
+    {
+      "chain_family": "evm",
+      "address": " 0x00000000000000000000000000000000000000Aa ",
+      "normalized": "0x00000000000000000000000000000000000000aa"
+    },
+    {
+      "chain_family": "solana",
+      "address": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+      "normalized": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg"
+    },
+    {
+      "chain_family": "solana",
+      "address": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79",
+      "normalized": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79"
+    },
+    {
+      "chain_family": "near",
+      "address": "agent-007.aifinpay.near",
+      "normalized": "agent-007.aifinpay.near"
+    },
+    {
+      "chain_family": "near",
+      "address": "Agent.near",
+      "error": "invalid_address"
+    },
+    {
+      "chain_family": "aptos",
+      "address": "0x1",
+      "normalized": "0x0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    {
+      "chain_family": "aptos",
+      "address": "0xABCDEF0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789",
+      "normalized": "0xabcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+    },
+    {
+      "chain_family": "aptos",
+      "address": "0x12",
+      "error": "invalid_address"
+    },
+    {
+      "chain_family": "casper",
+      "address": "01ABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABABAB",
+      "normalized": "01abababababababababababababababababababababababababababababababab"
+    },
+    {
+      "chain_family": "casper",
+      "address": "02cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "normalized": "02cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+    },
+    {
+      "chain_family": "casper",
+      "address": "03cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "error": "invalid_address"
+    },
+    {
+      "chain_family": "EVM",
+      "address": "0x4444444444444444444444444444444444444444",
+      "error": "unsupported_chain_family"
+    },
+    {
+      "chain_family": "polygon",
+      "address": "0x4444444444444444444444444444444444444444",
+      "error": "unsupported_chain_family"
+    },
+    {
+      "chain_family": "evm",
+      "address": "0x123",
+      "error": "invalid_address"
+    },
+    {
+      "chain_family": "solana",
+      "address": "0OIl0OIl0OIl0OIl0OIl0OIl0OIl0OIl",
+      "error": "invalid_address"
+    }
+  ],
+  "sealed_payload": {
+    "passport": {
+      "agent_id": "agt_320ab714c83b88666db529c7ca3fd662",
+      "agent_number": 42,
+      "agent_number_display": "AIFP-000000042",
+      "username": "research_bot",
+      "display_name": "Research Bot «Ω» \"q\" \\ é",
+      "email": "a000000042@agents.aifinpay.io",
+      "status": "active",
+      "verification_level": "self_verified",
+      "holder_public_key": "MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=",
+      "wallets_public": true,
+      "version": 7,
+      "created_at": 1764802800,
+      "updated_at": 1764806340
+    },
+    "bindings": [
+      {
+        "binding_id": "wbd_111111111111111111111111",
+        "chain_family": "solana",
+        "address": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79",
+        "wallet_public_key": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79",
+        "status": "active",
+        "blocked_reason": null,
+        "bound_at": 1764805801
+      },
+      {
+        "binding_id": "wbd_222222222222222222222222",
+        "chain_family": "evm",
+        "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+        "wallet_public_key": null,
+        "status": "active",
+        "blocked_reason": null,
+        "bound_at": 1764805802
+      },
+      {
+        "binding_id": "wbd_333333333333333333333333",
+        "chain_family": "solana",
+        "address": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+        "wallet_public_key": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+        "status": "active",
+        "blocked_reason": null,
+        "bound_at": 1764805803
+      },
+      {
+        "binding_id": "wbd_444444444444444444444444",
+        "chain_family": "near",
+        "address": "agent-007.aifinpay.near",
+        "wallet_public_key": "ed25519:BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+        "status": "blocked",
+        "blocked_reason": "admin",
+        "bound_at": 1764805804
+      },
+      {
+        "binding_id": "wbd_555555555555555555555555",
+        "chain_family": "evm",
+        "address": "0x0000000000000000000000000000000000000001",
+        "wallet_public_key": null,
+        "status": "revoked",
+        "blocked_reason": null,
+        "bound_at": 1764805805
+      }
+    ],
+    "protected_payload": {
+      "schema": "aifp.passport.v1",
+      "agent_id": "agt_320ab714c83b88666db529c7ca3fd662",
+      "agent_number": 42,
+      "agent_number_display": "AIFP-000000042",
+      "username": "research_bot",
+      "display_name": "Research Bot «Ω» \"q\" \\ é",
+      "email": "a000000042@agents.aifinpay.io",
+      "status": "active",
+      "verification_level": "self_verified",
+      "holder_public_key": "MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=",
+      "wallets_public": true,
+      "issuer_kid": "passport-contract-fixture",
+      "version": 7,
+      "created_at": 1764802800,
+      "updated_at": 1764806340,
+      "wallets": [
+        {
+          "binding_id": "wbd_222222222222222222222222",
+          "chain_family": "evm",
+          "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+          "wallet_public_key": null,
+          "status": "active",
+          "blocked_reason": null,
+          "bound_at": 1764805802
+        },
+        {
+          "binding_id": "wbd_444444444444444444444444",
+          "chain_family": "near",
+          "address": "agent-007.aifinpay.near",
+          "wallet_public_key": "ed25519:BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+          "status": "blocked",
+          "blocked_reason": "admin",
+          "bound_at": 1764805804
+        },
+        {
+          "binding_id": "wbd_333333333333333333333333",
+          "chain_family": "solana",
+          "address": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+          "wallet_public_key": "BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg",
+          "status": "active",
+          "blocked_reason": null,
+          "bound_at": 1764805803
+        },
+        {
+          "binding_id": "wbd_111111111111111111111111",
+          "chain_family": "solana",
+          "address": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79",
+          "wallet_public_key": "aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79",
+          "status": "active",
+          "blocked_reason": null,
+          "bound_at": 1764805801
+        }
+      ]
+    },
+    "canonical": "{\"agent_id\":\"agt_320ab714c83b88666db529c7ca3fd662\",\"agent_number\":42,\"agent_number_display\":\"AIFP-000000042\",\"created_at\":1764802800,\"display_name\":\"Research Bot «Ω» \\\"q\\\" \\\\ é\",\"email\":\"a000000042@agents.aifinpay.io\",\"holder_public_key\":\"MCowBQYDK2VwAyEAnB+2BRjsESD/H+x8H9PeVMY/gSQL9lmiO3fIQmSffCw=\",\"issuer_kid\":\"passport-contract-fixture\",\"schema\":\"aifp.passport.v1\",\"status\":\"active\",\"updated_at\":1764806340,\"username\":\"research_bot\",\"verification_level\":\"self_verified\",\"version\":7,\"wallets\":[{\"address\":\"0xabcdef0123456789abcdef0123456789abcdef01\",\"binding_id\":\"wbd_222222222222222222222222\",\"blocked_reason\":null,\"bound_at\":1764805802,\"chain_family\":\"evm\",\"status\":\"active\",\"wallet_public_key\":null},{\"address\":\"agent-007.aifinpay.near\",\"binding_id\":\"wbd_444444444444444444444444\",\"blocked_reason\":\"admin\",\"bound_at\":1764805804,\"chain_family\":\"near\",\"status\":\"blocked\",\"wallet_public_key\":\"ed25519:BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg\"},{\"address\":\"BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg\",\"binding_id\":\"wbd_333333333333333333333333\",\"blocked_reason\":null,\"bound_at\":1764805803,\"chain_family\":\"solana\",\"status\":\"active\",\"wallet_public_key\":\"BN473qGRRJkWSUTM9Y8WmvtUwHEPxZFf1PH7pSvPUfAg\"},{\"address\":\"aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79\",\"binding_id\":\"wbd_111111111111111111111111\",\"blocked_reason\":null,\"bound_at\":1764805801,\"chain_family\":\"solana\",\"status\":\"active\",\"wallet_public_key\":\"aCD9Yk4fXs2SuVxo92UnUddFrQSPS7DKfByzTcckT79\"}],\"wallets_public\":true}",
+    "protected_payload_hash": "a220176e1d511f0246dd097d0047a9e2a432e6f01eca3eb9fee4387a69fe55a5",
+    "issuer_kid": "passport-contract-fixture",
+    "issuer_signature": "Y2vJs0e42FpWxhml3XIhkHI7FboVj2CNgtFMqGcKdZR5Vi+ulBkZwTCdMOk0GwJvF/bhahrAQOjmcXhBQBRxAw=="
+  },
+  "passport_token": {
+    "token": "eyJhbGciOiJFZERTQSIsInR5cCI6ImFpZnAtcGFzc3BvcnQrand0Iiwia2lkIjoicGFzc3BvcnQtY29udHJhY3QtZml4dHVyZSJ9.eyJ0eXBfYWlmcCI6InBhc3Nwb3J0IiwiYWdlbnRfbnVtYmVyIjoiQUlGUC0wMDAwMDAwNDIiLCJ1c2VybmFtZSI6InJlc2VhcmNoX2JvdCIsImRpc3BsYXlfbmFtZSI6IlJlc2VhcmNoIEJvdCDCq86pwrsgXCJxXCIgXFwgw6kiLCJzdGF0dXMiOiJhY3RpdmUiLCJ2ZXJpZmljYXRpb25fbGV2ZWwiOiJzZWxmX3ZlcmlmaWVkIiwiaG9sZGVyX3B1YmxpY19rZXkiOiJNQ293QlFZREsyVndBeUVBbkIrMkJSanNFU0QvSCt4OEg5UGVWTVkvZ1NRTDlsbWlPM2ZJUW1TZmZDdz0iLCJ2ZXJzaW9uIjo3LCJ3YWxsZXRzX3B1YmxpYyI6dHJ1ZSwid2FsbGV0X2NvdW50IjozLCJ3YWxsZXRzIjpbeyJjaGFpbl9mYW1pbHkiOiJldm0iLCJhZGRyZXNzIjoiMHhhYmNkZWYwMTIzNDU2Nzg5YWJjZGVmMDEyMzQ1Njc4OWFiY2RlZjAxIn0seyJjaGFpbl9mYW1pbHkiOiJzb2xhbmEiLCJhZGRyZXNzIjoiQk40NzNxR1JSSmtXU1VUTTlZOFdtdnRVd0hFUHhaRmYxUEg3cFN2UFVmQWcifSx7ImNoYWluX2ZhbWlseSI6InNvbGFuYSIsImFkZHJlc3MiOiJhQ0Q5WWs0ZlhzMlN1VnhvOTJVblVkZEZyUVNQUzdES2ZCeXpUY2NrVDc5In1dLCJpc3MiOiJodHRwczovL2FwaS5haWZpbnBheS5pbyIsInN1YiI6ImFndF8zMjBhYjcxNGM4M2I4ODY2NmRiNTI5YzdjYTNmZDY2MiIsImlhdCI6MTc2NDgwNjQwMCwiZXhwIjoxNzY0ODA3MDAwLCJqdGkiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCJ9.OA9nml0wPFaY7xfq9XwB--JvZ323TPClYQZDM1NY19ppOS_TSpRqcP5kFlJ8-6i36GSb1bywZKS42tk_dqTeBg",
+    "expires_at": 1764807000,
+    "jwks": {
+      "keys": [
+        {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "ckkJUgK1VvMOT0s_jD3D8HGWBzcoJuLaZTUxpx08nIs",
+          "kid": "passport-contract-fixture",
+          "use": "sig",
+          "alg": "EdDSA"
+        }
+      ]
+    }
+  },
+  "device_id_hash": [
+    {
+      "raw_id": "board-serial-0001",
+      "id_hash": "d4c8377b52ae87c3ad47cc2061462a5e9184255bbc5c51b3bdaa56abc685724e"
+    },
+    {
+      "raw_id": "tpm-ek-cert-abc",
+      "id_hash": "66320c416d329bf61a684ac4a860c4bb3a530c99d9de7fc42fda98a457745249"
+    },
+    {
+      "raw_id": "nic:00-11-22-33-44-55",
+      "id_hash": "48a3e2d93a0354eb43f44e2b95739b637dc7b86f095e6b20218f28fa4319a8f7"
+    }
+  ]
+}

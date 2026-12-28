@@ -194,6 +194,22 @@ describe("reviewed AIFP-1 payable_fetch", () => {
     expect(output(result).body).toContain("[redacted receipt]");
     expect(output(result).body).toContain("[redacted token]");
   });
+  it("names where a site redirects, without following it or paying there", async () => {
+    const f = fixture();
+    const answer = async (status: number, location: string) => {
+      f.fetchPaid.mockResolvedValueOnce(new Response(null, { status, headers: { location } }));
+      return output(await runPayableFetch(f.ctx, args));
+    };
+    const paid = "https://gateway.aifinpay.io/acme-news/data?x=1";
+    expect(await answer(307, paid)).toMatchObject({ status: 307, ok: false, headers: { location: paid } });
+    expect((await answer(302, "/moved")).headers.location).toBe(origin + "/moved");
+    expect((await answer(200, paid)).headers.location).toBeUndefined();
+    expect((await answer(302, "https://[")).headers.location).toBeUndefined();
+    const jwt = "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJhZ2VudCJ9.signature";
+    expect((await answer(302, `${paid}&t=${jwt}`)).headers.location).toContain("[redacted token]");
+    expect(f.fetchPaid).toHaveBeenCalledTimes(5);
+    expect(f.innerPay).not.toHaveBeenCalled();
+  });
   it("bounds merchant content and never exposes cached bearer tokens", async () => {
     const f = fixture();
     f.fetchPaid.mockImplementation(async () => {

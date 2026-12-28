@@ -6,6 +6,62 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.19.1 — 0.19.0 with the refreshed dependencies
+
+- `@aifinpay/gate` 0.19.1 joins the network cost option of 0.19.0 with `jose` 6
+  from 0.18.1. No other change.
+
+## The remaining packages name AiFinPay
+
+- `@aifinpay/agent` 4.1.1, `aifinpay-agent` 2.16.1, `@aifinpay/analytics` 0.2.3
+  and the unreleased `@aifinpay/wallet` 2.1.3 name AiFinPay as the author
+  instead of CoinSecurities (SECCO). No code change.
+
+## Node agent 4.1.0 — Agent Passport client for `/v1/passports`
+
+- `@aifinpay/agent` 4.1.0 replaces the Agent Passport helpers for the unserved
+  `/api/agent/resolve` and `/api/aifp3/*` routes with a client for
+  `/v1/passports`: issuer-JWKS token verification, signed agent requests,
+  rebuilt challenges, wallets bound per chain family and device records. The
+  removed and added exports are listed in
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+
+## MCP 2.24.0 — Agent Passport tools
+
+- `@aifinpay/mcp` 2.24.0 adds `agent_passport_issue`, `agent_passport_status`,
+  `agent_passport_update`, `agent_passport_bind_wallet`,
+  `agent_passport_revoke_wallet`, `agent_passport_token` and
+  `agent_passport_rotate_key`. The holder key is kept in an encrypted file
+  beside the wallet keystore and needs `AIFINPAY_WALLET_PASSPHRASE`.
+  `agent_passport_resolve` moves to `/v1/passports` and returns the view only
+  when its passport token verifies (`verified` and the reason);
+  `agent_history` takes a passport and uses its verified wallets. No new
+  runtime dependency. Details in [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
+## Python agent 2.16.0 — Agent Passport client for `/v1/passports`
+
+- `aifinpay-agent` 2.16.0 adds `aifinpay.passport`, the Python client for
+  `/v1/passports` at parity with `@aifinpay/agent` 4.1.0, replaying the same
+  contract fixture. It needs only the base dependencies, so the `legacy`
+  install keeps it. Nothing is removed; the added exports are listed in
+  [python/CHANGELOG.md](python/CHANGELOG.md).
+
+## Dependency refresh — analytics 0.2.2, deployments 2.2.3, gate 0.18.1, wallet 2.1.3, agent 4.0.4, MCP 2.23.3
+
+- Every package installs the latest dependency versions; the only source change
+  is version constants. All suites pass with the same counts as before.
+- `@aifinpay/agent` 4.0.4 moves `@aptos-labs/ts-sdk` to `^8.0.2` (was 7.5.0),
+  `viem` to `^2.58.15` and `@noble/*` to 2.5.x. See
+  [node/CHANGELOG.md](node/CHANGELOG.md).
+- `@aifinpay/gate` 0.18.1 moves `jose` to `^6.3.1`; tests move to vitest 5.
+  See [gate/CHANGELOG.md](gate/CHANGELOG.md).
+- `@aifinpay/mcp` 2.23.3 moves `viem` to `^2.58.15`; still installs the
+  published `@aifinpay/agent` 4.0.3. See [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+- `@aifinpay/wallet` 2.1.3 moves `@noble/curves` to `^2.5.2` and
+  `@noble/hashes` to `^2.5.1`. See [wallet/CHANGELOG.md](wallet/CHANGELOG.md).
+- `@aifinpay/analytics` 0.2.2 and `@aifinpay/deployments` 2.2.3 are a
+  development dependency refresh with no runtime change.
+
 ## Gate 0.19.0 — network cost for standard x402 buyers
 
 - `standardX402.gasAmount` lets a facilitator's network cost be stated and paid

@@ -182,9 +182,10 @@ on-chain by the AiFinPay Safe.
   (`@aifinpay/agent`), and an MCP server (`@aifinpay/mcp`).
 - Discovery: appearance on the public dashboard and `aifinpay.io`
   marketplace pages.
-- Identity: agents can carry an AiFinPay Agent Passport — an
-  issuer-signed identity record with verified wallet bindings — that you
-  can check without doing your own KYC.
+- Identity: agents can carry an AiFinPay Agent Passport — a permanent
+  agent id with the wallets the agent proved it controls, shown only if
+  it made them public, and a short-lived passport token you verify
+  against AiFinPay's public JWKS.
 - Webhooks for downstream events.
 - Client-side x402 support in the SDKs: the AiFinPay-native flow in both,
   and the standard x402 `exact` (EIP-3009) flow in the Node SDK. The

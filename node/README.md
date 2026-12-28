@@ -447,12 +447,68 @@ or `AIFP-<3 digits>`.
 ```ts
 import { getAgentHistory } from "@aifinpay/agent";
 const history = await getAgentHistory({ address: "0x…", source: "transactions" });
-// Or { passport: 'AIFP-000000042', network: 'polygon', source: 'receipts' }
+// Or { passport: "@weather-bot", network: "polygon", source: "receipts" }
 ```
 
 `transactions` covers indexed AiFinPay Polygon settlements, not arbitrary
 wallet transfers. `receipts` covers retained prepaid batches, including test
-payments. Follow `next_offset` with `limit`/`offset`. A passport requires a
-backend with the verified-wallet resolver deployed; passing both address and
-passport checks their match. Never pass a holder private key or API secret as
-an identifier. Public history does not return bearer receipt tokens.
+payments. Follow `next_offset` with `limit`/`offset`. A passport (`@username`,
+`AIFP-<digits>` or `agt_<32 hex>`) is resolved and its token verified first;
+its wallet is chosen by chain family (`evm` for every EVM network) among the
+wallets it makes public. A passport that keeps its wallets private, or holds
+several of the family without `address` choosing one, is refused. Passing both
+address and passport checks their match. Never pass a holder private key or API
+secret as an identifier. Public history does not return bearer receipt tokens.
+
+### Agent Passport
+
+The client for the backend's `/v1/passports` routes, described in the backend's
+`docs/api/agent-passport.md`. The backend serves them only while its passport
+flag is on; elsewhere they answer `404`, which surfaces as an
+`AgentPassportError`.
+
+```ts
+import {
+  bindAgentPassportWallet,
+  generateAgentPassportHolderKeypair,
+  issueAgentPassport,
+  resolveAgentPassport,
+} from "@aifinpay/agent";
+
+const holder = generateAgentPassportHolderKeypair(); // keep private_key_b64 secret
+const me = await issueAgentPassport({ holder, displayName: "Weather Bot" });
+const auth = { agentId: me.agent_id, holderPrivateKey: holder.private_key_b64 };
+await bindAgentPassportWallet(auth, {
+  chainFamily: "evm",
+  address: "0x…",
+  signWallet: (message) => wallet.signMessage({ message }), // EIP-191
+});
+const { view, claims } = await resolveAgentPassport("@weather-bot");
+```
+
+- Trust: `passport_token` is verified against the JWKS of the configured
+  issuer, `<baseUrl>/.well-known/jwks.json` (default `https://api.aifinpay.io`),
+  or against `options.jwks`; no issuer key is pinned in the SDK. Only `EdDSA`,
+  header `typ` `aifp-passport+jwt`, a `kid` in the key set, `iss` equal to
+  `baseUrl`, `typ_aifp` `passport`, a lifetime of at most 600 s and an
+  `agt_` subject are accepted. `resolveAgentPassport` returns the public view
+  only when every field it shares with the token agrees
+  (`passport_view_mismatch` otherwise), unless called with `verify: false`,
+  which marks the result `verified: false`.
+- Challenges: before the holder key or `signWallet` signs, the client rebuilds
+  the issue, bind or rotate message from its own inputs and the server's nonce
+  and expiry, and refuses anything else (`challenge_message_unexpected`).
+- Requests to `/v1/passports/me…` carry `AIFP-Passport-Signature`, signed by
+  the holder key over the exact body bytes sent, with a fresh nonce each time.
+- Wallet signatures: EIP-191 hex for `evm`; Ed25519 in base58 for `solana` and
+  `near` (with `walletPublicKey` `ed25519:<base58>`), in hex for `aptos` (with
+  the 32-byte hex key) and `casper`, unless `walletSignatureEncoding` names
+  another. The SDK never sees wallet keys.
+- Devices: `minimalAgentPassportDeviceManifest()` reports platform,
+  architecture and SDK version only; `agentPassportDeviceIdHash(rawId)` hashes
+  a hardware identifier before it is put in a manifest.
+- Errors: one `AgentPassportError` with `code` (the backend's `error`, or
+  `challenge_message_unexpected`, `passport_token_invalid` with `reason`,
+  `passport_view_mismatch`, `invalid_argument`, `invalid_response`,
+  `network_error`) and `status` (HTTP status, or `0`). It never carries the
+  response body, a token or a signature.
