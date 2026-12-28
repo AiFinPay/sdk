@@ -1,5 +1,10 @@
 # Changelog
 
+## @aifinpay/analytics 0.2.3
+
+- The author and licence lines name AiFinPay instead of CoinSecurities (SECCO).
+  No runtime change.
+
 ## @aifinpay/analytics 0.2.2
 
 - Development dependency refresh (TypeScript 7.1, vitest 5, `@types/node` 26);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.1 — package author
+
+The package author is AiFinPay instead of CoinSecurities (SECCO). No
+code change since 4.1.0.
+
 ## 4.1.0 — Agent Passport client for `/v1/passports`
 
 The Agent Passport helpers move to the backend's `/v1/passports` contract. The

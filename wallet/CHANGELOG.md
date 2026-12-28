@@ -6,6 +6,7 @@
   development tools move to the latest majors (TypeScript 7.1, vitest 5,
   `@types/node` 26). Derivation is unchanged: the vectors pinned in
   `tests/cli-and-derivation.test.ts` pass unchanged.
+- The author is AiFinPay instead of CoinSecurities (SECCO).
 
 ## 2.1.2 — `@noble/*` 2.x; pnpm for development
 

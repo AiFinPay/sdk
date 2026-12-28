@@ -1,6 +1,6 @@
 {
   "name": "@aifinpay/analytics",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Zero-dependency SDK telemetry for AiFinPay packages — on unless turned off, sanitized, fire-and-forget.",
   "type": "module",
   "main": "dist/index.js",
@@ -30,7 +30,7 @@
     "telemetry",
     "analytics"
   ],
-  "author": "CoinSecurities (SECCO) <contact@aifinpay.io>",
+  "author": "AiFinPay <contact@aifinpay.io>",
   "license": "MIT",
   "homepage": "https://github.com/AiFinPay/sdk#readme",
   "repository": {

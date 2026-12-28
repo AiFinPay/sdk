@@ -42,7 +42,7 @@
     "derive",
     "keypair"
   ],
-  "author": "CoinSecurities (SECCO) <contact@aifinpay.io>",
+  "author": "AiFinPay <contact@aifinpay.io>",
   "homepage": "https://github.com/AiFinPay/sdk/tree/main/wallet#readme",
   "contributors": [
     {

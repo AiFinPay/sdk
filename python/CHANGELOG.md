@@ -1,3 +1,8 @@
+## 2.16.1 — package author
+
+The package author is AiFinPay instead of CoinSecurities (SECCO). No
+code change since 2.16.0.
+
 ## 2.16.0 — Agent Passport client for `/v1/passports`
 
 Added `aifinpay.passport`, the Python client for the backend's `/v1/passports`

@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## The remaining packages name AiFinPay
+
+- `@aifinpay/agent` 4.1.1, `aifinpay-agent` 2.16.1, `@aifinpay/analytics` 0.2.3
+  and the unreleased `@aifinpay/wallet` 2.1.3 name AiFinPay as the author
+  instead of CoinSecurities (SECCO). No code change.
+
 ## Node agent 4.1.0 — Agent Passport client for `/v1/passports`
 
 - `@aifinpay/agent` 4.1.0 replaces the Agent Passport helpers for the unserved
