@@ -1,5 +1,16 @@
 # Changelog
 
+## @aifinpay/gate 0.20.0 — a gate that cannot serve paid receipts does not start
+
+- **Breaking for a charging gate without a shared store.** `createGate` and
+  `aifpGate` throw `GateStoreError` in enforce mode unless you pass a
+  `receiptJournal` or a store with `durable: true` and
+  `sharedAcrossProcesses: true` (`redisStore` has both). Since 0.17.1 such a gate
+  quoted a price and answered 503 to the agent that had paid it.
+- Shadow mode is unchanged and needs no store. With a pinned `jwks` the gate
+  warns instead of throwing.
+- A custom store without the two flags is refused as well: set them once both hold.
+
 ## @aifinpay/gate 0.19.1 — 0.19.0 with the refreshed dependencies
 
 - Joins the network cost option of 0.19.0 with `jose` 6 from 0.18.1. No other change.

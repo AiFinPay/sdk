@@ -54,3 +54,15 @@ export class StoreCapacityError extends AifpMeterError {
     );
   }
 }
+
+/** The gate would sell access it cannot serve; thrown when it is built, before anyone can pay. */
+export class GateStoreError extends AifpMeterError {
+  constructor() {
+    super(
+      "@aifinpay/gate: no store here can meter paid receipts, so an agent would pay and then be refused. " +
+        "Pass `store: redisStore(client)` or `receiptJournal: postgresReceiptJournal(pool)`. " +
+        "A custom store must set `durable: true` and `sharedAcrossProcesses: true` once both hold. " +
+        'To watch traffic without charging, use `mode: "shadow"`; it needs no store.'
+    );
+  }
+}

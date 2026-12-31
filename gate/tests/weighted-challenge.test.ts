@@ -7,7 +7,7 @@ import {
   MemoryStore,
   ResourceRegistry,
 } from "../src/index.js";
-import { req } from "./helpers.js";
+import { req, sharedStore } from "./helpers.js";
 
 const route = { merchantId: "mrch_test", resource: "/movies/*", tier: "standard", scope: "prefix" } as const;
 
@@ -75,7 +75,7 @@ describe("weighted configuration parity", () => {
       registry,
       resources: [{ resource: route.resource }, { resource: "/unknown" }],
     };
-    const gate = createGate({ ...opts, store: new MemoryStore(), onStoreError: "open" });
+    const gate = createGate({ ...opts, store: sharedStore(), onStoreError: "open" });
     expect(() => buildDiscoveryDocument(opts)).toThrow(/unavailable/);
     for (const [units, price] of [
       [7, "0.0035"],
@@ -111,7 +111,7 @@ describe("weighted configuration parity", () => {
     const gate = createGate({
       merchantId: route.merchantId,
       registry,
-      store: new MemoryStore(),
+      store: sharedStore(),
       shouldCharge: knownAiAgent,
     });
     const reader = await gate(req("/movies/a", { "User-Agent": "Mozilla/5.0 (Macintosh) Safari/605.1.15" }));
