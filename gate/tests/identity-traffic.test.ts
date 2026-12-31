@@ -28,7 +28,7 @@ import {
   type TrafficClock,
   type TrafficRecord,
 } from "../src/traffic.js";
-import { issuer, req } from "./helpers.js";
+import { issuer, req, sharedStore } from "./helpers.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const read = (name: string) => JSON.parse(readFileSync(resolve(here, "../../conformance/vectors", name), "utf8"));
@@ -165,7 +165,7 @@ describe("gate identity", () => {
       store: new MemoryStore(),
       onEvent: reporter.onEvent,
     });
-    createGate({ merchantId, resource: "/v2", reporting: { version: 2, reporter: v2 } });
+    createGate({ merchantId, resource: "/v2", store: sharedStore(), reporting: { version: 2, reporter: v2 } });
     await registry.refresh();
     expect((await gate(req("/api/x", { "User-Agent": GPTBOT }))).status).toBe(402);
     expect((await gate(req("/api/x", { "AIFP-Receipt": token }))).status).toBe(200);
@@ -196,7 +196,7 @@ describe("gate identity", () => {
     const calls = stubApi();
     const { aifpGate } = await import("../src/express.js");
     const reporter = newReporter();
-    const handler = aifpGate({ merchantId, resource: "/api", onEvent: reporter.onEvent });
+    const handler = aifpGate({ merchantId, resource: "/api", store: sharedStore(), onEvent: reporter.onEvent });
     await new Promise<void>((done) => {
       const res = {
         set: () => res,
@@ -262,7 +262,14 @@ describe("traffic summary rules", () => {
 
 describe("traffic from the gate", () => {
   const contentGate = (reporter: GateReporter, extra = {}) =>
-    createGate({ merchantId, resource: "/blog", shouldCharge: knownAiAgent, onEvent: reporter.onEvent, ...extra });
+    createGate({
+      merchantId,
+      resource: "/blog",
+      store: sharedStore(),
+      shouldCharge: knownAiAgent,
+      onEvent: reporter.onEvent,
+      ...extra,
+    });
   const windows = (calls: Call[]) =>
     calls.filter((c) => c.url.endsWith("/gate-traffic")).map((c) => JSON.parse(c.body));
 
@@ -312,7 +319,13 @@ describe("traffic from the gate", () => {
     const merchant = new AifpMerchant({ merchantId, secret: "test-secret", retries: 0 });
     const registry = new ResourceRegistry({ merchant, refreshMs: 3_600_000 });
     const reporter = newReporter();
-    const gate = createGate({ merchantId, registry, shouldCharge: knownAiAgent, onEvent: reporter.onEvent });
+    const gate = createGate({
+      merchantId,
+      registry,
+      store: sharedStore(),
+      shouldCharge: knownAiAgent,
+      onEvent: reporter.onEvent,
+    });
     await gate(req("/docs/page", { "User-Agent": BROWSER }));
     await reporter.flushTraffic();
     expect(windows(calls)[0].classes).toEqual([["human", "served", 1]]);
@@ -385,13 +398,23 @@ describe("traffic from the gate", () => {
 
   it("an edge-counted request is answered and reported as without the header, and left out of the summary", async () => {
     const iss = await issuer();
-    const token = await iss.sign({ aud: merchantId, unit_quota: 5, receipt_id: "rcpt_00000000000000c7", resource: "/blog" });
+    const token = await iss.sign({
+      aud: merchantId,
+      unit_quota: 5,
+      receipt_id: "rcpt_00000000000000c7",
+      resource: "/blog",
+    });
     const run = async (extra: Record<string, string>) => {
       const calls = stubApi();
       const reporter = newReporter();
       const gate = contentGate(reporter, { jwks: iss.jwks, store: new MemoryStore() });
       const answers = [];
-      for (const headers of [{ "User-Agent": BROWSER }, { "User-Agent": GPTBOT }, { "AIFP-Receipt": token }, { "AIFP-Receipt": token }]) {
+      for (const headers of [
+        { "User-Agent": BROWSER },
+        { "User-Agent": GPTBOT },
+        { "AIFP-Receipt": token },
+        { "AIFP-Receipt": token },
+      ]) {
         answers.push(JSON.stringify(await gate(req("/blog/a", { ...headers, ...extra }))));
       }
       await reporter.flush();

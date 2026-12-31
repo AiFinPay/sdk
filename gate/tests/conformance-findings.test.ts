@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aifpGate, createGate, createGateReporter, NO_STORE, MemoryStore } from "../src/index.js";
 import type { GateEvent, ResourceRegistry } from "../src/index.js";
-import { ISSUER, MERCHANT, issuer, req, signReceipt } from "./helpers.js";
+import { ISSUER, MERCHANT, issuer, req, signReceipt, sharedStore } from "./helpers.js";
 
 const require = createRequire(import.meta.url);
 const express = require("express");
@@ -112,7 +112,13 @@ describe("no answer that depends on who asked can be stored by a shared cache", 
     [
       "writeHead",
       (res: { writeHead: (s: number, h: unknown) => void }) =>
-        res.writeHead(200, { "CDN-Cache-Control": "max-age=600", "Surrogate-Control": "max-age=600", "Edge-Control": "max-age=600", "Akamai-Cache-Control": "max-age=600", "X-Accel-Expires": "600" }),
+        res.writeHead(200, {
+          "CDN-Cache-Control": "max-age=600",
+          "Surrogate-Control": "max-age=600",
+          "Edge-Control": "max-age=600",
+          "Akamai-Cache-Control": "max-age=600",
+          "X-Accel-Expires": "600",
+        }),
     ],
     [
       "a flat writeHead",
@@ -145,7 +151,8 @@ describe("no answer that depends on who asked can be stored by a shared cache", 
       expect(response.status).toBe(200);
       expect(response.headers.get("cdn-cache-control")).toBeNull();
       expect(response.headers.get("surrogate-control")).toBeNull();
-      for (const name of ["edge-control", "akamai-cache-control", "x-accel-expires"]) expect(response.headers.get(name)).toBeNull();
+      for (const name of ["edge-control", "akamai-cache-control", "x-accel-expires"])
+        expect(response.headers.get(name)).toBeNull();
       expect(response.headers.get("cache-control")).toBe(NO_STORE);
     });
   }
@@ -194,7 +201,7 @@ describe("a key set that answers with an error is an outage, not a bad token", (
         merchantId: MERCHANT,
         resource: "/x",
         jwksUri: `${base}/jwks`,
-        store: new MemoryStore(),
+        store: sharedStore(),
       });
       const result = await gate(req("/x", { "AIFP-Receipt": await sign({ resource: "/x" }) }));
       expect(result.status).toBe(503);

@@ -3,7 +3,7 @@
 // exercise the real verification path (jose, EdDSA, iss/aud/exp) without
 // depending on api.aifinpay.io being reachable from CI.
 import * as jose from "jose";
-import type { GateRequest, Scope, Tier } from "../src/index.js";
+import { MemoryStore, type GateRequest, type GateStore, type Scope, type Tier } from "../src/index.js";
 
 export const ISSUER = "https://api.aifinpay.io";
 export const MERCHANT = "mrch_test";
@@ -126,4 +126,16 @@ export async function signActionReceipt(
 export function req(path: string, headers: Record<string, string> = {}): GateRequest {
   const lower = new Map(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   return { path, header: (n: string) => lower.get(n.toLowerCase()) };
+}
+
+/** A store a charging gate accepts; the counting itself stays in memory. */
+export function sharedStore(): GateStore {
+  const memory = new MemoryStore();
+  return {
+    durable: true,
+    sharedAcrossProcesses: true,
+    incrBy: (key, by, ttlMs) => memory.incrBy(key, by, ttlMs),
+    decrBy: (key, by) => memory.decrBy(key, by),
+    get: (key) => memory.get(key),
+  };
 }

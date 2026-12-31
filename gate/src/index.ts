@@ -114,6 +114,7 @@ export {
   AifpValidationError,
   AifpMeterError,
   StoreCapacityError,
+  GateStoreError,
 } from "./errors.js";
 
 export type {

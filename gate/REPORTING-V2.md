@@ -9,7 +9,7 @@ verify a release.
 ## Wiring a merchant gate
 
 ```ts
-import { aifpGate, createGateReporterV2, MemoryStore } from "@aifinpay/gate";
+import { aifpGate, createGateReporterV2 } from "@aifinpay/gate";
 
 const reporter = createGateReporterV2({
   version: 2,
@@ -22,7 +22,7 @@ app.get(
   aifpGate({
     merchantId,
     resource: "/api/search", // must match a registered route pattern
-    store: new MemoryStore(),
+    store, // the gate's shared store, e.g. redisStore(redis)
     reporting: {
       version: 2,
       reporter,
@@ -36,8 +36,8 @@ await reporter.flush();
 await reporter.close();
 ```
 
-Share one producer per merchant/process. The example's in-memory quota store
-is for a single process; retain your existing production quota/JWKS setup.
+Share one producer per merchant/process; keep your existing production store
+and JWKS setup.
 Do not wire the legacy reporter/onEvent simultaneously. Core refuses combined
 `reporting` and `onEvent` wiring. `createGateReporter` continues sending strict
 v1 by default. V2 never calls v1 and legacy events never gain inferred identity.

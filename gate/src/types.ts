@@ -11,7 +11,7 @@
 import type { GateOperator, UaClass } from "./agents.js";
 import type { ReceiptLicense } from "./license.js";
 
-/** The three merchant-selectable price settings. There are no custom prices. */
+/** The three price presets. A custom price is a billing weight: `weight` on the mount or `unit_weight` on the resource. */
 export type Tier = "standard" | "complex" | "premium";
 
 /** Which paths one prepaid batch may be spent on (backend/aifp/scope.js). */

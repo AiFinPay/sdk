@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## Gate 0.20.0 — no price without a store that can serve it
+
+- `@aifinpay/gate` 0.20.0 refuses to start in enforce mode without a receipt
+  journal or a shared durable store. Such a gate took agents to payment and then
+  answered 503. See [gate/CHANGELOG.md](gate/CHANGELOG.md).
+
 ## Gate 0.19.1 — 0.19.0 with the refreshed dependencies
 
 - `@aifinpay/gate` 0.19.1 joins the network cost option of 0.19.0 with `jose` 6
