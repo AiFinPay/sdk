@@ -186,7 +186,7 @@ overrides:
   stream-json@<=3.4.0: ^3.5.0
   stream-json@<=3.5.0: ^3.6.0
   uuid@<11.1.1: ^11.1.1
-  ws@>=8.0.0 <8.23.0: ^8.23.0
+  ws@>=8.0.0 <8.23.4: ^8.23.4
 
 importers:
 
@@ -1509,7 +1509,7 @@ packages:
   isows@1.0.7:
     resolution: {integrity: sha512-I1fSfDCZL5P0v33sVqeTDSpcstAg/N+wF5HS033mogOVIp4B+oHC7oOCsA3axAbBSGTJ8QubbNmnIRN/h8U7hg==}
     peerDependencies:
-      ws: ^8.23.0
+      ws: ^8.23.4
 
   json-schema-traverse@0.4.1:
     resolution: {integrity: sha512-xbbCH5dCYU5T8LcEhhuh7HJ88HXuW3qsI3Y0zOZFKfZEHcpWiHU/Jxzk629Brsab/mMiHQti9wMP+845RPe3Vg==}
@@ -1941,8 +1941,8 @@ packages:
     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
     engines: {node: '>=0.10.0'}
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -2545,7 +2545,7 @@ snapshots:
       '@solana/functional': 8.6.0(typescript@7.1.2)
       '@solana/rpc-subscriptions-spec': 8.6.0(typescript@7.1.2)
       '@solana/subscribable': 8.6.0(typescript@7.1.2)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       typescript: 7.1.2
     transitivePeerDependencies:
@@ -3221,9 +3221,9 @@ snapshots:
 
   isexe@2.0.0: {}
 
-  isows@1.0.7(ws@8.23.1):
+  isows@1.0.7(ws@8.23.4):
     dependencies:
-      ws: 8.23.1
+      ws: 8.23.4
 
   json-schema-traverse@0.4.1: {}
 
@@ -3519,9 +3519,9 @@ snapshots:
       '@scure/bip32': 1.7.0
       '@scure/bip39': 1.6.0
       abitype: 1.2.3(typescript@7.1.2)
-      isows: 1.0.7(ws@8.23.1)
+      isows: 1.0.7(ws@8.23.4)
       ox: 0.16.9(typescript@7.1.2)
-      ws: 8.23.1
+      ws: 8.23.4
     optionalDependencies:
       typescript: 7.1.2
     transitivePeerDependencies:
@@ -3571,6 +3571,6 @@ snapshots:
 
   word-wrap@1.2.5: {}
 
-  ws@8.23.1: {}
+  ws@8.23.4: {}
 
   yocto-queue@0.1.0: {}
