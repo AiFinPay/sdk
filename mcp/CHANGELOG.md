@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.25.0 — buy several requests at once
+
+- `payable_fetch` takes `requests`: how many requests to prepay when a new batch
+  is bought. Before, a request priced at $0.02 or more was always bought one at a
+  time, each with its own transaction and gas. The site's minimum still applies,
+  and the per-payment and daily limits cover the whole batch.
+- The choice of what to pay with now reads the price the gates state
+  (`unit_price_usd`, `min_requests`). It looked for `base_unit_price_usd`, which a
+  402 does not carry, and assumed $0.02, so for a dearer page it could pick an
+  asset the wallet held too little of and stop before paying.
+
 ## 2.24.0 — Agent Passport on `/v1/passports`
 
 - `agent_passport_resolve` reads `GET /v1/passports/:identifier` (was

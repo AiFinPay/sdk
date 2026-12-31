@@ -225,6 +225,12 @@ call. The price, the owner limits and the approved origins do not change. When
 the owner set `AIFINPAY_GATEWAY_ORIGINS`, an origin missing from it is refused
 by name; only the owner can add it.
 
+Each purchase is its own transaction with its own gas. When several calls are
+planned, prepay them together:
+`payable_fetch({"url":"https://merchant.example/api/report","requests":10})`.
+A batch is never smaller than the site's minimum, `requests` is ignored while a
+held receipt still covers the URL, and the owner limits apply to the whole batch.
+
 ### Network access
 
 A sandbox that allowlists outbound hosts must allow `api.aifinpay.io` (quotes and
@@ -349,7 +355,7 @@ refused override with payments on by default leaves the server read-only and
 `payment_setup_status` names it; with an explicit `AIFINPAY_PAYMENTS_ENABLED=1`
 the server refuses to start, as before. An env limit above the ceiling stops
 the start in both cases. It accepts
-only `url`, `max_amount_usd`, `scope` and `expected_merchant_id`; `max_amount_usd`
+only `url`, `max_amount_usd`, `scope`, `requests` and `expected_merchant_id`; `max_amount_usd`
 can lower the owner's per-payment cap for one call, never raise it.
 
 Each gateway site (origin + slug) is pinned to the merchant this wallet first

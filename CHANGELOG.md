@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## MCP 2.25.0 — buy several requests at once
+
+- `@aifinpay/mcp` 2.25.0 adds `requests` to `payable_fetch` and reads the price
+  of a batch from the fields a 402 really carries. See
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
 ## Gate 0.20.0 — no price without a store that can serve it
 
 - `@aifinpay/gate` 0.20.0 refuses to start in enforce mode without a receipt

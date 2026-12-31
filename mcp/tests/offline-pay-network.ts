@@ -9,7 +9,9 @@ export function payableNetwork(opts: {
   url: string;
   balances?: Record<string, bigint | null>;
   merchantChains?: string[];
+  /** Price of the smallest batch at $0.0005 a request; `weight` prices one request at `weight` x $0.0005 instead. */
   priceUsd?: number;
+  weight?: number;
   nativeUsd?: number;
 }) {
   const balance = (chain: string, asset: string) => {
@@ -27,9 +29,12 @@ export function payableNetwork(opts: {
           protocol: "AIFP-1",
           merchant_id: "mrch_offline",
           resource: new URL(opts.url).pathname,
-          unit_weight: 1,
-          base_unit_price_usd: "0.0005",
-          min_units: Math.round((opts.priceUsd ?? 0.02) / 0.0005),
+          // The fields a gate really sends (buildChallenge in ../../gate/src/challenge.ts).
+          unit_weight: opts.weight ?? 1,
+          unit_price_usd: String((opts.weight ?? 1) * 0.0005),
+          min_requests: opts.weight
+            ? Math.ceil(0.02 / (opts.weight * 0.0005))
+            : Math.round((opts.priceUsd ?? 0.02) / 0.0005),
         },
         { status: 402 }
       );

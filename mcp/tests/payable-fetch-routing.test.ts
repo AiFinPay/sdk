@@ -425,7 +425,7 @@ describe("payable_fetch merchant pins", () => {
   );
   it("advertises expected_merchant_id and no blanket merchant-change switch", () => {
     const properties = payableFetchTool().inputSchema.properties;
-    expect(Object.keys(properties)).toEqual(["url", "max_amount_usd", "scope", "expected_merchant_id"]);
+    expect(Object.keys(properties)).toEqual(["url", "max_amount_usd", "scope", "requests", "expected_merchant_id"]);
     expect(JSON.stringify(properties)).not.toMatch(/allow/i);
   });
   it("explains a changed merchant, names both ids and leaves the decision to the owner", async () => {
