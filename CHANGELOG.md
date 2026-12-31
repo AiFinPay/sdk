@@ -6,6 +6,12 @@ versions from manifests/registries, deployment metadata from
 [the package registries](deployments/README.md), and execution results
 from the corresponding CI or payment artifacts.
 
+## MCP 2.25.0 — buy several requests at once
+
+- `@aifinpay/mcp` 2.25.0 adds `requests` to `payable_fetch` and reads the price
+  of a batch from the fields a 402 really carries. See
+  [mcp/CHANGELOG.md](mcp/CHANGELOG.md).
+
 ## Gate 0.19.1 — 0.19.0 with the refreshed dependencies
 
 - `@aifinpay/gate` 0.19.1 joins the network cost option of 0.19.0 with `jose` 6

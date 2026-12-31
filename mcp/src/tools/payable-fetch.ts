@@ -37,6 +37,8 @@ const LICENSE_HEADER =
 const LICENSE_PATH = /^\/v1\/merchants\/([A-Za-z0-9_.:-]{1,64})\/license\/([1-9][0-9]{0,8})$/;
 const LICENSE_NOTICE =
   "This content was sold under this licence. Use it only as its terms allow; the licence text at text_url governs.";
+/** The most requests a gate can state for one batch. */
+const MAX_REQUESTS = 10_000_000;
 const licenseBlocks = new Map<string, Record<string, unknown>>();
 
 export function payableFetchTool() {
@@ -62,6 +64,13 @@ export function payableFetchTool() {
           enum: [...SCOPES],
           description:
             'What a new batch covers. "exact" (default): this one resource. "merchant": every path on this site — use it when the owner asked for access to the site; each request still costs its own listed price. Does not change the price or the owner limits.',
+        },
+        requests: {
+          type: "integer",
+          minimum: 1,
+          maximum: MAX_REQUESTS,
+          description:
+            "How many requests of this resource to prepay if a new batch is bought. Default, and never less than, the site's own minimum. Set it when several calls are planned: each purchase is its own transaction with its own network gas. Ignored while a receipt still covers the URL; the owner limits apply to the whole batch.",
         },
         expected_merchant_id: {
           type: "string",
@@ -108,14 +117,19 @@ export async function runPayableFetch(ctx: ToolContext, args: Record<string, unk
       track("aifp1_pay_failed", { stage: "setup", error_class: errorClass(error) });
       return errorResult((error as Error).message);
     }
-    if (Object.keys(args).some((k) => !["url", "max_amount_usd", "scope", "expected_merchant_id"].includes(k)))
+    if (
+      Object.keys(args).some((k) => !["url", "max_amount_usd", "scope", "requests", "expected_merchant_id"].includes(k))
+    )
       return errorResult(
-        "Only url, max_amount_usd, scope and expected_merchant_id are supported; no facilitator fallback."
+        "Only url, max_amount_usd, scope, requests and expected_merchant_id are supported; no facilitator fallback."
       );
     if (typeof args.url !== "string") return errorResult("url must be an HTTPS resource URL.");
     if (args.scope !== undefined && !SCOPES.includes(args.scope as PayableScope))
       return errorResult('scope must be "exact" or "merchant".');
     const scope: PayableScope = (args.scope as PayableScope | undefined) ?? "exact";
+    const requests = args.requests as number | undefined;
+    if (requests !== undefined && !(Number.isSafeInteger(requests) && requests >= 1 && requests <= MAX_REQUESTS))
+      return errorResult(`requests must be a whole number from 1 to ${MAX_REQUESTS}.`);
     const expectedMerchantId = args.expected_merchant_id;
     if (
       expectedMerchantId !== undefined &&
@@ -338,21 +352,24 @@ export async function runPayableFetch(ctx: ToolContext, args: Record<string, unk
         let option: PayOption | undefined = options[0];
         let offered: OptionState[] | undefined;
         let answered: Response | undefined;
-        if (options.length > 1) {
+        let units: number | undefined;
+        if (options.length > 1 || requests !== undefined) {
           const remembered = options.find(
             (o) => o.chain === state!.paidWith?.chain && o.asset === state!.paidWith?.asset
           );
           option = remembered ?? option;
-          const first = await firstAnswer(ctx, url, parsed, pathMode);
+          const payer = solana ? ctx.agent.solanaAddress : ctx.agent.evmAddress;
+          const first = await firstAnswer(ctx, url, parsed, pathMode, payer, requests !== undefined);
           if (first && "response" in first) answered = first.response;
-          else if (first) {
+          else if (first && requests !== undefined) units = batchUnits(first.challenge, requests);
+          if (first && "challenge" in first && !first.held && options.length > 1) {
             const { challenge } = first;
             const expected =
               expectedMerchantId ??
               (pathMode === "gateway" ? await ctx.agent.aifp1Receipts.merchantPins?.get(parsed.site) : undefined);
             // A site answering as another merchant is refused by the SDK before any quote; let it say so.
             if (expected === undefined || expected === challenge.merchant_id) {
-              const priceUsd = challengeUsd(challenge);
+              const priceUsd = challengeUsd(challenge, requests);
               const merchant = MERCHANT_ID.test(challenge.merchant_id)
                 ? await readMerchant(
                     (input, init) => ctx.agent.inner.fetchImpl(input, init),
@@ -424,6 +441,7 @@ export async function runPayableFetch(ctx: ToolContext, args: Record<string, unk
               gatewayOrigins: origins,
               resourcePathMode: pathMode,
               scope,
+              ...(units !== undefined ? { units } : {}),
               ...(expectedMerchantId !== undefined ? { expectedMerchantId } : {}),
               ...(ctx.framework ? { framework: ctx.framework } : {}),
               // A pending Solana quote pins this owner limit across restarts and
@@ -669,22 +687,26 @@ export async function runPayableFetch(ctx: ToolContext, args: Record<string, unk
 
 type Challenge = {
   merchant_id: string;
+  unit_price_usd?: unknown;
   base_unit_price_usd?: unknown;
   min_units?: unknown;
   min_requests?: unknown;
   unit_weight?: unknown;
 };
 
-/** The SDK's first request, made here: its answer when nothing is to pay, the 402 when it is, null when a held receipt covers. */
+/** The SDK's first request, made here: its answer when nothing is to pay, the 402 when it is, null when a held receipt covers.
+ *  `sizing` reads the 402 even then: a batch that turns out to be spent is replaced at the size asked for. */
 async function firstAnswer(
   ctx: ToolContext,
   url: URL,
   parsed: { site: string; restPath: string },
-  pathMode: "gateway" | "direct"
-): Promise<{ response: Response } | { challenge: Challenge } | null> {
-  const payer = ctx.agent.evmAddress;
-  if (pathMode === "gateway" && ctx.agent.aifp1Receipts.find(parsed.site, parsed.restPath, undefined, payer))
-    return null;
+  pathMode: "gateway" | "direct",
+  payer: string,
+  sizing: boolean
+): Promise<{ response: Response } | { challenge: Challenge; held: boolean } | null> {
+  const gatewayHeld =
+    pathMode === "gateway" && !!ctx.agent.aifp1Receipts.find(parsed.site, parsed.restPath, undefined, payer);
+  if (gatewayHeld && !sizing) return null;
   const response = await ctx.agent.inner.fetchImpl(url.href, {
     method: "GET",
     redirect: "manual",
@@ -710,19 +732,32 @@ async function firstAnswer(
   )
     return { response };
   const site = `direct:${JSON.stringify([url.origin, body.merchant_id])}`;
-  if (pathMode === "direct" && ctx.agent.aifp1Receipts.find(site, parsed.restPath, undefined, payer)) return null;
-  return { challenge: body as Challenge };
+  const held =
+    gatewayHeld || (pathMode === "direct" && !!ctx.agent.aifp1Receipts.find(site, parsed.restPath, undefined, payer));
+  if (held && !sizing) return null;
+  return { challenge: body as Challenge, held };
 }
 
-/** The batch the SDK quotes by default (defaultUnitsFor in @aifinpay/agent), in USD. */
-function challengeUsd(c: Challenge): number {
-  const base = Number(c.base_unit_price_usd);
+const positiveInt = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : undefined);
+
+/** Billing units for `requests` calls, never below the minimum the 402 states. */
+function batchUnits(c: Challenge, requests: number): number {
+  const wanted = Math.max(requests, positiveInt(c.min_requests) ?? 1) * (positiveInt(c.unit_weight) ?? 1);
+  return Math.max(wanted, positiveInt(c.min_units) ?? 1);
+}
+
+/** What the batch will cost in USD: the default one (defaultUnitsFor in @aifinpay/agent) or `requests` calls. */
+function challengeUsd(c: Challenge, requests?: number): number {
+  const weight = positiveInt(c.unit_weight) ?? 1;
+  // The gates state the price of one request; one billing unit is that divided by its weight.
+  const perRequest = Number(c.unit_price_usd);
+  const base = perRequest > 0 ? perRequest / weight : Number(c.base_unit_price_usd);
   if (!Number.isFinite(base) || base <= 0) return SMALLEST_BATCH_USD;
-  const int = (v: unknown) => (typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : undefined);
-  const requests = int(c.min_requests);
+  if (requests !== undefined) return batchUnits(c, requests) * base;
+  const minRequests = positiveInt(c.min_requests);
   const units =
-    int(c.min_units) ??
-    (requests !== undefined ? requests * (int(c.unit_weight) ?? 1) : Math.max(1, Math.ceil(SMALLEST_BATCH_USD / base)));
+    positiveInt(c.min_units) ??
+    (minRequests !== undefined ? minRequests * weight : Math.max(1, Math.ceil(SMALLEST_BATCH_USD / base)));
   return units * base;
 }
 
