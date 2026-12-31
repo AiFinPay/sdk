@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { SignJWT } from "jose";
-import { AifpMerchant, createGate, MemoryStore, type GateStore } from "../src/index.js";
-import { issuer, ISSUER, MERCHANT, req } from "./helpers.js";
+import {
+  AifpMerchant,
+  aifpGate,
+  createGate,
+  GateStoreError,
+  MemoryStore,
+  type GateStore,
+  type ReceiptJournal,
+} from "../src/index.js";
+import { issuer, ISSUER, MERCHANT, req, sharedStore } from "./helpers.js";
 
 async function fixture(store: GateStore, authority: string = "self_hosted") {
   const iss = await issuer();
@@ -67,6 +75,40 @@ describe("v3 offline storage boundary", () => {
     const run = await fixture({ durable: true, sharedAcrossProcesses: true, incrBy }, "central");
     expect((await run()).status).toBe(403);
     expect(incrBy).not.toHaveBeenCalled();
+  });
+});
+
+describe("a gate that cannot serve what it sells does not start", () => {
+  const base = { merchantId: MERCHANT, resource: "/api/search" };
+  const incrBy = async () => 1;
+  const journal = {} as ReceiptJournal;
+
+  it.each([
+    ["no store", {}],
+    ["MemoryStore", { store: new MemoryStore() }],
+    ["a custom store that claims nothing", { store: { incrBy } }],
+    ["a durable store each process keeps to itself", { store: { incrBy, durable: true } }],
+    ["onStoreError: open", { onStoreError: "open" as const }],
+  ])("%s", (_label, options) => {
+    expect(() => createGate({ ...base, ...options })).toThrow(GateStoreError);
+    expect(() => aifpGate({ ...base, ...options })).toThrow(/pay and then be refused.*redisStore.*mode: "shadow"/);
+  });
+  it.each([
+    ["a shared durable store", { store: sharedStore() }],
+    ["a receipt journal", { receiptJournal: journal }],
+    ["shadow mode, which charges nobody", { mode: "shadow" as const }],
+  ])("starts with %s", (_label, options) => {
+    expect(() => createGate({ ...base, ...options })).not.toThrow();
+  });
+  it("a pinned key set may be a test issuer's, so it warns instead", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { jwks } = await issuer();
+    createGate({ ...base, jwks });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("pay and then be refused"));
+    warn.mockClear();
+    createGate({ ...base, jwks, store: sharedStore() });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });
 

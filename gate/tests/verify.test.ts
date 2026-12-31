@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as jose from "jose";
 import { createGate, MemoryStore } from "../src/index.js";
-import { ISSUER, MERCHANT, issuer, req } from "./helpers.js";
+import { ISSUER, MERCHANT, issuer, req, sharedStore } from "./helpers.js";
 
 describe("verification is pinned to EdDSA", () => {
   it("rejects an HS256 token that reuses the JWKS public key bytes as an HMAC secret", async () => {
@@ -56,7 +56,7 @@ describe("when the key set cannot be reached", () => {
       resource: "/api/search",
       issuer: ISSUER,
       jwksUri: "http://127.0.0.1:1/.well-known/jwks.json",
-      store: new MemoryStore(),
+      store: sharedStore(),
     });
 
     const r = await gate(req("/api/search", { "AIFP-Receipt": token }));

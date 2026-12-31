@@ -45,7 +45,11 @@ app.listen(3000);
 
 Before serving v3 receipts, apply the explicit journal migration and configure
 the runtime database permissions in §3. Every replica must share that journal.
-The default memory counter supports only legacy migration traffic.
+
+**A charging gate needs one of the two**: a receipt journal or a shared durable
+store (`redisStore`, §3). Without either, the gate throws `GateStoreError` when
+it is built, because an agent would pay and then get a 503. The default
+`MemoryStore` is enough only for `mode: "shadow"`.
 
 ---
 
@@ -57,7 +61,7 @@ enforce — who asked, which route, what the answer would have been — and then
 serves the request anyway. No 402, no 403, no 503, nothing metered for a call
 it would have refused. With the reporter wired (below), the dashboard shows
 which operators hit your site within minutes; when the numbers say it is worth
-it, flip the one word.
+it, add a store (§3) and flip the one word.
 
 ```js
 app.use(
@@ -66,7 +70,7 @@ app.use(
     merchantId: process.env.AIFP_MERCHANT_ID,
     registry,
     shouldCharge: knownAiAgent,
-    mode: "shadow", // → "enforce" when you are ready to charge
+    mode: "shadow", // → "enforce" when you are ready to charge; that also needs `store` (§3)
     onEvent: reporter.onEvent,
   })
 );
@@ -208,7 +212,7 @@ import { aifpGate, createReaderProof, unprovenPays } from "@aifinpay/gate";
 
 const readerProof = createReaderProof({ key: process.env.AIFP_READER_KEY! }); // 32+ bytes
 app.set("trust proxy", "loopback"); // so req.ip is the client, not your proxy
-app.use("/articles", aifpGate({ merchantId, registry, shouldCharge: unprovenPays({ readerProof }) }));
+app.use("/articles", aifpGate({ merchantId, registry, store, shouldCharge: unprovenPays({ readerProof }) }));
 
 // After your own browser check passes:
 res.setHeader("Set-Cookie", readerProof.setCookie(readerProof.issue(req.get("user-agent"))));
@@ -245,7 +249,7 @@ import { aifpGate, hostedDetect } from "@aifinpay/gate";
 
 app.set("trust proxy", "loopback"); // so req.ip is the visitor, not your proxy
 const shouldCharge = hostedDetect({ merchantId, merchantSecret: process.env.AIFP_MERCHANT_SECRET! });
-app.use("/articles", aifpGate({ merchantId, registry, shouldCharge }));
+app.use("/articles", aifpGate({ merchantId, registry, store, shouldCharge }));
 ```
 
 - **On failure it falls back to a local rule.** A network error, an answer
@@ -288,6 +292,7 @@ is, so an agent can decide whether it is worth buying:
 aifpGate({
   merchantId,
   registry,
+  store,
   about: async (req) => {
     const page = await pages.byPath(req.path); // your own lookup; null when it is not one page
     return page ? { title: page.title, description: page.summary } : null;
@@ -349,8 +354,8 @@ A setup refusal must not be worked around by asking the agent to pay again.
 
 v3 self-hosted receipts are metered by `receiptJournal` when you configure one.
 Without it they are metered by the store, but only by a store that is shared and
-durable (`RedisStore`); a process-local `MemoryStore` returns 503, since every
-worker would hold its own copy of the budget. A configured journal that is
+durable (`redisStore`). With a process-local `MemoryStore` the gate does not start
+in enforce mode, since every worker would hold its own copy of the budget. A configured journal that is
 unavailable returns 503 even with `onStoreError: "open"`. Every replica and
 endpoint covered by a receipt must use the same journal or the same store.
 
@@ -482,7 +487,9 @@ unsafe failover requires stopping admission and reconciliation before resuming;
 this adapter cannot prove history survived a database disaster. JWTs remain
 bearer credentials; durable quota does not bind possession to the payer's key.
 
-**Legacy only — `MemoryStore`.** Correct on one process, and only on one process.
+**Shadow mode and tests — `MemoryStore`.** It cannot meter the receipts AiFinPay
+issues today, so a charging gate refuses to start with it. Correct on one process,
+and only on one process.
 It is genuinely atomic there (the read-add-write runs with no `await` in the
 middle, so the event loop serializes it), it is capped so a flood of receipt ids
 cannot exhaust memory, and it needs no infrastructure.
@@ -493,7 +500,7 @@ cannot exhaust memory, and it needs no infrastructure.
 > request path can detect it. If you run more than one process, use a shared
 > store.
 
-**Legacy shared counter — `redisStore`.** Pass your own client; this package declares no redis
+**The simplest production store — `redisStore`.** Pass your own client; this package declares no redis
 dependency and will not touch your connection policy.
 
 ```js
@@ -512,7 +519,9 @@ overspend race the counter exists to close. `onStoreError` decides what happens
 decides is visible.
 
 **Anything else.** DynamoDB, Postgres, Cloudflare KV — implement `incrBy` and
-prove it before it meters real money:
+prove it before it meters real money. Set `durable: true` when the counters
+survive a restart and `sharedAcrossProcesses: true` when every process sees the
+same ones; a charging gate starts only with both:
 
 ```js
 import { assertStoreContract } from "@aifinpay/gate/testing";
@@ -647,6 +656,7 @@ aifpGate({
   merchantId: process.env.AIFP_MERCHANT_ID,
   resource: "/api/search",
   tier: "complex",
+  store,
   standardX402: {
     payTo: process.env.X402_PAY_TO, // your own wallet
     asset: {
@@ -696,7 +706,7 @@ Node gate only; the Python gate and the hosted gateway do not have it.
 | Option              | Default       | Why you would change it                                                                                                                                                                                          |
 | ------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mode`              | `"enforce"`   | `"shadow"` observes: same decisions and events, every request served, nothing refused or metered for a would-be refusal. See §1a.                                                                                |
-| `store`             | `MemoryStore` | Anything beyond one process. See §3.                                                                                                                                                                             |
+| `store`             | `MemoryStore` | Required to charge, unless you pass `receiptJournal`: `redisStore` or another shared durable store. See §3.                                                                                                      |
 | `registry`          | —             | Path-matched pricing from your registered endpoints, and the operator rules saved on the dashboard (below).                                                                                                      |
 | `operatorPolicy`    | from registry | The merchant's allow / charge / block per operator for a gate without a registry; an object, or a function returning the current one.                                                                            |
 | `onStoreError`      | `"closed"`    | `"open"` trades metering for availability, visibly.                                                                                                                                                              |
@@ -987,7 +997,7 @@ User-Agents, headers, cookies, receipts and agent ids.
 Turn traffic summaries off with `traffic: false` on the gate:
 
 ```ts
-aifpGate({ merchantId, registry, onEvent: reporter.onEvent, traffic: false });
+aifpGate({ merchantId, registry, store, onEvent: reporter.onEvent, traffic: false });
 ```
 
 The identity headers are always sent.

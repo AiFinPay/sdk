@@ -24,6 +24,7 @@ import type {
   OperatorPolicy,
   Tier,
 } from "./types.js";
+import { GateStoreError } from "./errors.js";
 import { MemoryStore } from "./stores/memory.js";
 import type { GateStore } from "./stores/types.js";
 import type { ReceiptJournal, ReceiptRefund } from "./stores/receipt-journal.js";
@@ -296,6 +297,14 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
   const replayMode = options.replay ?? "auto";
   const onStoreError = options.onStoreError ?? "closed";
   const store = options.store ?? new MemoryStore({ warnIfDefaulted: true });
+  const metersV3 = !!options.receiptJournal || (store.durable === true && store.sharedAcrossProcesses === true);
+  // api.aifinpay.io issues only v3 receipts: a gate that cannot meter them would quote a price and then refuse whoever paid it.
+  if (mode === "enforce" && !metersV3) {
+    const problem = new GateStoreError();
+    // A pinned key set may hold the caller's own test key, whose receipts need not be v3.
+    if (!options.jwks) throw problem;
+    console.warn(problem.message);
+  }
 
   const clockToleranceSec = options.clockToleranceSec ?? 30;
   const verify = createVerifier({
@@ -791,7 +800,7 @@ export function createGateOn(options: GateOptions, platform: string): (req: Gate
         return forbid(resource, weight, "v3 quota receipt requires self_hosted metering authority");
       }
       // Without a journal, only one shared durable store may meter v3; a process-local meter gives every worker its own budget.
-      if (!options.receiptJournal && (store.durable !== true || store.sharedAcrossProcesses !== true)) {
+      if (!metersV3) {
         return {
           ok: false,
           status: 503,
