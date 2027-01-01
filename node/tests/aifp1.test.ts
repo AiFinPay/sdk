@@ -16,7 +16,7 @@
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
 import { generateKeyPairSync, sign as signEd25519 } from "node:crypto";
 import { verifyMessage, keccak256, stringToHex, encodeFunctionData, zeroAddress } from "viem";
 import { V14_DEPLOYMENTS } from "../src/generated/v14Deployments.generated.js";
@@ -2285,6 +2285,9 @@ describe("aifp1: onFlowEvent", () => {
   }, 20_000);
 
   it("a hook that throws changes nothing in a paid flow", async () => {
+    // Receipts of both runs carry the same iat.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
     const run = async (onFlowEvent?: (e: Aifp1FlowEvent) => void) => {
       const server = mockServer();
       const { agent, settlements } = await agentFor(server);

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGateReporter, createGate, MemoryStore } from "../src/index.js";
-import { issuer, req } from "./helpers.js";
+import { issuer, req, sharedStore } from "./helpers.js";
 import type { GateReporter } from "../src/index.js";
 const options = { merchantId: "mrch_0123456789abcdef", merchantSecret: "test-secret" };
 let reporters: GateReporter[];
@@ -59,7 +59,7 @@ describe("opt-in gate reporter", () => {
       const gate = createGate({
         merchantId: options.merchantId,
         resource,
-        store: new MemoryStore(),
+        store: sharedStore(),
         onEvent: reporter.onEvent,
       });
       expect((await gate({ path: resource, header: () => undefined })).status).toBe(402);
@@ -84,7 +84,7 @@ describe("opt-in gate reporter", () => {
     const gate = createGate({
       merchantId: options.merchantId,
       resource: "/api",
-      store: new MemoryStore(),
+      store: sharedStore(),
       onEvent: reporter.onEvent,
     });
     expect((await gate({ path: "/api", header: () => undefined })).status).toBe(402);
@@ -99,7 +99,7 @@ describe("opt-in gate reporter", () => {
       merchantId: options.merchantId,
       resource: "/api",
       shouldCharge: () => false,
-      store: new MemoryStore(),
+      store: sharedStore(),
       onEvent: reporter.onEvent,
     });
     expect((await gate({ path: "/api", header: () => undefined })).status).toBe(200);
@@ -136,7 +136,7 @@ describe("opt-in gate reporter", () => {
       merchantId: options.merchantId,
       resource: "/api/search",
       jwks: iss.jwks,
-      store: new MemoryStore(),
+      store: sharedStore(),
       onEvent: reporter.onEvent,
     });
     const call = () => gate(req("/api/search", { "AIFP-Receipt": token }));

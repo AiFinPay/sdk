@@ -266,3 +266,73 @@ describe("payment_setup_status lists the options in order with balances", () => 
     expect(status.next_step).toMatch(/^Fund 0x5656/);
   });
 });
+
+describe("the price and size of a batch come from the 402 the gates send", () => {
+  const units = (f: ReturnType<typeof fixture>) => f.fetchPaid.mock.calls.map((call) => (call[2] as any).units);
+
+  it("a $0.05 request is not mistaken for $0.02: USDC that covers only $0.03 is passed over", async () => {
+    const f = fixture({ weight: 100, balances: { "polygon:USDC": (3n * USDC) / 100n, "polygon:POL": 5n * POL } });
+    const result = await runPayableFetch(f.ctx, { url });
+    expect(result.isError).not.toBe(true);
+    expect(JSON.parse(text(result)).paid_with).toEqual({ chain: "polygon", asset: "POL" });
+  });
+  it("without requests the SDK keeps choosing the site's minimum", async () => {
+    const f = fixture({ weight: 100, balances: { "polygon:POL": 5n * POL } });
+    await runPayableFetch(f.ctx, { url });
+    expect(units(f)).toEqual([undefined]);
+  });
+  it.each([
+    [{ weight: 100 }, 5, 500],
+    [{}, 100, 100],
+    // Fewer than the site sells: its minimum, 40 requests at $0.0005.
+    [{}, 3, 40],
+  ])("%j, %i requests: buys %i billing units", async (network, requests, expected) => {
+    const f = fixture({ ...network, balances: { "polygon:POL": 5n * POL } });
+    const result = await runPayableFetch(f.ctx, { url, requests });
+    expect(result.isError).not.toBe(true);
+    expect(units(f)).toEqual([expected]);
+  });
+  it("one way to pay allowed: requests still sizes the batch", async () => {
+    const f = fixture({ weight: 100, balances: {} }, { payAsset: "USDC" });
+    await runPayableFetch(f.ctx, { url, requests: 4 });
+    expect(units(f)).toEqual([400]);
+    expect(v14(f)[0].asset).toBe("USDC");
+  });
+  it("the whole batch must fit the wallet, not one request of it", async () => {
+    const f = fixture({ weight: 100, balances: { "polygon:USDC": USDC / 10n } });
+    const result = await runPayableFetch(f.ctx, { url, requests: 10 });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("about $0.5");
+    expect(f.fetchPaid).not.toHaveBeenCalled();
+  });
+  it.each([0, -1, 1.5, "10", 10_000_001, null])("refuses requests: %j before any request", async (requests) => {
+    const f = fixture({ balances: { "polygon:POL": 5n * POL } });
+    const result = await runPayableFetch(f.ctx, { url, requests });
+    expect(result.isError).toBe(true);
+    expect(text(result)).toContain("requests must be a whole number");
+    expect(f.fetchImpl).not.toHaveBeenCalled();
+  });
+  it("a held receipt is spent first; if it is used up, its replacement has the size asked for", async () => {
+    const f = fixture({ weight: 100, balances: { "polygon:POL": 5n * POL } });
+    const state = f.store.read();
+    state.receipts = [
+      {
+        site: `direct:${JSON.stringify([origin, "mrch_offline"])}`,
+        merchantId: "mrch_offline",
+        receiptId: "rcpt_held",
+        jwt: "held-token",
+        scope: "exact",
+        resource: "/article",
+        unitQuota: 100,
+        remaining: 100,
+        expiresAt: Date.now() + 3_600_000,
+        amountUsd: 0.05,
+      },
+    ];
+    f.store.save(state);
+    await runPayableFetch(f.ctx, { url, requests: 6 });
+    expect(units(f)).toEqual([600]);
+    // No balance was read: the choice of what to pay with waits for a purchase.
+    expect(balanceOfCalls(f)).toEqual([]);
+  });
+});
