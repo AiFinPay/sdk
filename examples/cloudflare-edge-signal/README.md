@@ -24,9 +24,11 @@ Attach the Worker to every path your gate charges on (`routes` in
 `wrangler.toml` or **Workers Routes** in the dashboard). Your origin keeps using
 [`hostedDetect`](../../gate#aifinpay-decides); nothing changes there.
 
-Set `AIFP_BOT_SCORE = "on"` in `wrangler.toml` only when the zone has Cloudflare
-Bot Management. Without it Cloudflare still tells verified bots apart, and
-AiFinPay decides the rest without a score.
+On every plan the Worker flags a bot Cloudflare verified by its verified-bot
+category (`request.cf.verifiedBotCategory`). Cloudflare Bot Management
+(Enterprise) adds `request.cf.botManagement`: its `verifiedBot` flag and a bot
+score. Set `AIFP_BOT_SCORE = "on"` in `wrangler.toml` only on such a zone;
+without it AiFinPay decides without a score.
 
 ## What it changes
 
